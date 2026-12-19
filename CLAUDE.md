@@ -7,52 +7,53 @@ Guide de développement pour Claude et les contributeurs. Version 0.1, à ajuste
 Bike fitting open source (MIT) à partir de vidéo. Les choix qui comptent, tirés de [docs/RECHERCHE.md](docs/RECHERCHE.md) :
 **fiabilité mesurée d'abord**, conseils en **mm**, **multi-vues / asymétrie**, **mode en direct + suivi avant/après**, **gratuit et privé** (la vidéo reste sur les machines de l'utilisateur).
 
-## Décisions d'architecture (prises)
+## Référence
 
-- **Moteur local en Python (« option B »)** : un programme sur le PC fait la capture, l'inférence et l'analyse. Pas de serveur cloud pour l'inférence.
-- **Inférence avec ONNX Runtime**, environnement d'exécution choisi selon le matériel détecté (TensorRT > CUDA pour NVIDIA, OpenVINO pour Intel, DirectML pour AMD/Intel sous Windows, CoreML sur Apple, CPU en dernier recours).
-- **Interface web** servie par le moteur local (`localhost`) ; le framework UI n'est pas encore choisi.
-- **Le cellulaire comme caméra** : appairage par code QR, flux WebRTC sur le réseau local ; seule la mise en relation passe par Internet.
-- **Modèles de pose choisis par banc d'essai** (latence + précision sur nos angles), pas par popularité.
+**[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) fait foi** : décisions (§17), signatures des ports (§5), schéma des points (§6), protocoles (§11), spikes et jalons (§14-15). En cas de conflit avec ce fichier, c'est ARCHITECTURE.md qui gagne ; mettre ce fichier à jour.
+
+## Décisions clés (résumé)
+
+- Moteur Python local (onnxruntime, accélérateur choisi selon le matériel, packs téléchargés) ; interface **React + TypeScript dans Tauri v2** ; Windows, Linux, macOS.
+- Le moteur possède toutes les sources vidéo ; l'interface n'a aucune logique métier.
+- Téléphone : QR + WebRTC + relais Cloudflare ; repli « importer le fichier ».
+- Direct = valeurs indicatives ; recommandations seulement depuis l'enregistrement, en FP32 de référence.
+- Modèles de pose choisis par banc d'essai.
 
 ## Décisions ouvertes (ne pas trancher sans l'utilisateur)
 
-- Framework UI (React, Svelte, NiceGUI…) et façon d'empaqueter l'application (PyInstaller, Tauri + Python en sidecar…).
-- Service de mise en relation WebRTC (Cloudflare Worker, PeerJS…).
-- Modèle(s) de pose retenu(s) : en attente des résultats du banc d'essai.
+Voir ARCHITECTURE.md §18. Les décisions marquées « à valider par un spike » ne doivent pas être considérées comme définitives avant ce spike.
 
-## Architecture du code : Clean Architecture / hexagonale
-
-La dépendance va toujours vers l'intérieur : `adapters → application → domain`. Le domaine n'importe **jamais** OpenCV, onnxruntime, FastAPI ni rien d'I/O.
+## Organisation du dépôt
 
 ```
-src/openbikefit/
-  domain/        Entités et règles pures : Keypoints, JointAngles, PedalStroke, FitProfile, Recommendation.
-                 Calculs biomécaniques (angles, détection des coups de pédale, conversion px → mm).
-  application/   Cas d'usage (AnalyzeVideo, LiveSession, CalibrateScale, CompareSessions) et ports (interfaces).
-  adapters/      Implémentations des ports : inference/ (onnxruntime + EPs), capture/ (OpenCV, WebRTC),
-                 storage/ (SQLite/fichiers), api/ (FastAPI + WebSocket), hardware/ (détection du matériel).
-  bootstrap.py   Composition root : le seul endroit qui assemble les implémentations concrètes.
-bench/           Banc d'essai et évaluation des modèles (scripts, configs, notebooks, résultats JSON).
-web/             Interface (à venir).
-tests/           Miroir de src/ : unit/, integration/, golden/ (cas de référence en JSON).
-models/          Poids téléchargés par script, jamais commités.
+apps/desktop/         Tauri v2 (src-tauri/ en Rust, src/ en React + TS)
+apps/phone-camera/    Page caméra (Vite + TS)
+engine/               Paquet Python openbikefit
+  src/openbikefit/
+    domain/           Pur : skeleton, camera, geometry, kinematics, quality, fit, entités
+    application/      Cas d'usage, étape de pipeline pure, ports (Protocols)
+    adapters/         api/, inference/, capture/, phone_link/, storage/
+    bootstrap.py      Seul endroit qui assemble les implémentations concrètes
+  tests/              unit/, integration/, golden/
+bench/                Paquet openbikefit_bench (dépend d'engine, jamais l'inverse)
+services/relay/       Cloudflare Worker
+models/manifest.json  Registre des modèles ; poids jamais commités
 ```
 
-Ports principaux (Protocol Python) : `PoseEstimator`, `PersonDetector`, `FrameSource`, `SessionRepository`, `HardwareProbe`, `Clock`.
+Ports (v1) : `FrameSource`, `PoseFrameProcessor`, `PairingService`, `SessionRepository`, `TrackStore`, `VideoStore`. Ne pas créer de port sans au moins deux implémentations réelles ou une fausse implémentation de test.
 
 ## Principes SOLID appliqués ici
 
 - **S** : un module = une raison de changer. Le calcul d'angle ne sait pas d'où viennent les points.
 - **O** : ajouter un modèle ou un environnement d'exécution = ajouter un adaptateur enregistré dans un registre, sans modifier le pipeline.
-- **L** : tout `PoseEstimator` renvoie le même schéma de points (voir Conventions vision), quel que soit le modèle.
+- **L** : tout `PoseFrameProcessor` renvoie le même schéma canonique de points, quel que soit le modèle.
 - **I** : petits ports ciblés plutôt qu'une grosse interface « Engine ».
 - **D** : les cas d'usage reçoivent leurs dépendances par le constructeur ; aucun singleton global, aucune instanciation cachée.
 
 ## Style Python
 
-- Python 3.12, gestion avec **uv** (`pyproject.toml`), options d'installation pour le matériel : `[nvidia]`, `[openvino]`, `[directml]`, `[cpu]`.
-  Attention : `onnxruntime`, `onnxruntime-gpu`, `onnxruntime-openvino` et `onnxruntime-directml` **ne s'installent pas ensemble**.
+- Python 3.12, espace de travail **uv** ; tâches communes avec **`just`** ; TypeScript avec **pnpm**.
+  Attention : `onnxruntime`, `onnxruntime-gpu`, `onnxruntime-openvino` et `onnxruntime-directml` **ne s'installent pas ensemble** : d'où les packs d'accélération (ARCHITECTURE.md §13).
 - **ruff** (lint + format), **pyright en mode strict**, **pytest** (+ hypothesis pour les fonctions géométriques).
 - Typage complet ; `numpy.typing.NDArray` avec le dtype ; `@dataclass(frozen=True, slots=True)` pour les valeurs du domaine.
 - Fonctions courtes, noms explicites, pas de nombres magiques : les seuils vont dans des constantes nommées ou dans la config des profils.
@@ -62,9 +63,10 @@ Ports principaux (Protocol Python) : `PoseEstimator`, `PersonDetector`, `FrameSo
 
 ## Conventions vision numérique
 
-- Coordonnées des points en **pixels de l'image source**, origine en haut à gauche, y vers le bas. Les modèles qui produisent des coordonnées normalisées ou recadrées sont reconvertis dans l'adaptateur.
-- Schéma interne unique de points (`Keypoint`: x, y, confidence), avec un mapping par modèle (COCO-17, Halpe-26, BlazePose-33, WholeBody-133). **Talon et pointe du pied sont nécessaires** à l'angle de cheville : un modèle qui ne les a pas est signalé comme tel.
-- Angles en **degrés** dans le domaine, distances en **mm** après calibration (px avant), temps en **secondes** (float, horloge monotone).
+- Coordonnées des points en **pixels de l'image source, après correction de la distorsion**, origine en haut à gauche, y vers le bas. Les modèles qui produisent des coordonnées normalisées ou recadrées sont reconvertis dans l'adaptateur.
+- Schéma canonique de 19 points (ARCHITECTURE.md §6), avec une correspondance par modèle. **Talon et pointe du pied sont nécessaires** à l'angle de cheville : un point non fourni vaut `NaN` avec une confiance de 0.
+- Angles en **degrés**, distances en **mm** après calibration (px avant), temps en **secondes**. La cinématique utilise `ts_source`, jamais l'indice de l'image ni un fps supposé.
+- Une seule étape pure `process(frame) -> FrameResult`, partagée par le direct, l'enregistrement et le banc d'essai.
 - Images en `uint8` BGR (convention OpenCV) jusqu'à l'adaptateur d'inférence, qui gère son propre prétraitement.
 - Toute mesure renvoyée à l'utilisateur est accompagnée d'un **indice de confiance** ; en dessous du seuil, pas de recommandation.
 

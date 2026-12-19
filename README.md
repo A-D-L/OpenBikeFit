@@ -28,6 +28,7 @@ Les projets open source qui existent sont surtout des scripts ou des projets ét
 ## Documentation
 
 - [Recherche : projets existants, commentaires de la communauté et différenciation](docs/RECHERCHE.md)
+- [Architecture : conteneurs, dépendances, décisions, spikes et jalons](docs/ARCHITECTURE.md)
 
 ## Contribuer
 
