@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Premier lancement</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+a{color:#8DB4FF}a:hover{color:#B5CEFF}
+</style>
+</helmet>
+<div style="min-height: 860px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  <div style="flex: 0 0 232px; display: flex; background: #171B20; border-right: 1px solid #2A3038">
+    <dc-import name="Sidebar" active="home" hint-size="232px,820px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 48px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px; max-width: 980px">
+    <header style="display: flex; flex-direction: column; gap: 10px">
+      <h1 style="margin: 0; font-size: 40px; line-height: 44px; font-weight: 650; letter-spacing: -0.02em">Bienvenue dans OpenBikeFit</h1>
+      <p style="margin: 0; font-size: 17px; line-height: 26px; color: #9AA3AD; max-width: 640px">Mesurez votre position sur home-trainer avec une webcam ou un téléphone. Tout reste sur ce PC : aucun compte, aucune vidéo envoyée en ligne.</p>
+    </header>
+
+    <section aria-labelledby="hw" style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+      <h2 id="hw" style="margin: 0; font-size: 17px; font-weight: 600">Votre matériel</h2>
+      <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 15px">
+        <li style="display: flex; gap: 10px; align-items: center"><span style="color: #3FCF8E; font-weight: 700" aria-hidden="true">✓</span>Moteur d'analyse prêt · CPU, environ 19 images par seconde</li>
+        <li style="display: flex; gap: 10px; align-items: center"><span style="color: #3FCF8E; font-weight: 700" aria-hidden="true">✓</span>Webcam détectée · 1080p</li>
+        <li style="display: flex; gap: 10px; align-items: center"><span style="color: #8DB4FF; font-weight: 700" aria-hidden="true">i</span>Carte NVIDIA détectée : un pack d'accélération est disponible dans les réglages, quand vous voudrez.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="steps" style="display: flex; flex-direction: column; gap: 14px">
+      <h2 id="steps" style="margin: 0; font-size: 17px; font-weight: 600">Trois étapes pour une première mesure</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px">
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+          <div style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 600; color: #C8F03C">{{s.n}}</span>
+            <span style="font-size: 15px; font-weight: 600">{{s.title}}</span>
+            <span style="font-size: 13px; line-height: 19px; color: #9AA3AD">{{s.detail}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+      <a href="Session.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 8px; background: #C8F03C; color: #0F1215; text-decoration: none; font-size: 16px; font-weight: 600">Ajouter mon vélo</a>
+      <a href="Session.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 8px; border: 1px solid #4A535E; color: #E8ECEF; text-decoration: none; font-size: 15px">Essayer avec une vidéo d'exemple</a>
+    </div>
+    <p style="margin: 0; font-size: 12px; line-height: 18px; color: #9AA3AD">OpenBikeFit aide à régler une position ; il ne remplace pas un professionnel de la santé en cas de douleur.</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      steps: [
+        { n: '1', title: 'Décrire le vélo', detail: 'Type, position des mains, taille de roue. Deux minutes.' },
+        { n: '2', title: 'Placer la caméra', detail: 'De profil, à hauteur du pédalier, à environ 3 m. L\u2019appli vérifie le cadrage.' },
+        { n: '3', title: 'Pédaler 30 s', detail: 'À cadence régulière, à l\u2019effort habituel. L\u2019analyse se lance seule.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

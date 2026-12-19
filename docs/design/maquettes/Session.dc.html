@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Nouvelle session – cadrage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+a{color:#8DB4FF}a:hover{color:#B5CEFF}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 920px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  <div style="flex: 0 0 232px; display: flex; background: #171B20; border-right: 1px solid #2A3038">
+    <dc-import name="Sidebar" active="session" hint-size="232px,820px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-direction: column; gap: 12px">
+      <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600">Nouvelle session</h1>
+      <ol aria-label="Étapes" style="margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px">
+        <li style="padding: 6px 12px; border-radius: 4px; background: #12352A; color: #3FCF8E">1 · Vélo et position</li>
+        <li style="padding: 6px 12px; border-radius: 4px; background: #283112; color: #C8F03C; font-weight: 600">2 · Caméra et cadrage</li>
+        <li style="padding: 6px 12px; border-radius: 4px; border: 1px solid #2A3038; color: #9AA3AD">3 · Calibration</li>
+        <li style="padding: 6px 12px; border-radius: 4px; border: 1px solid #2A3038; color: #9AA3AD">4 · Enregistrement</li>
+      </ol>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section aria-labelledby="frame" style="flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px">
+          <h2 id="frame" style="margin: 0; font-size: 17px; font-weight: 600">Cadrage</h2>
+          <span style="font-size: 13px; color: #9AA3AD">Webcam · 1920×1080 · 30 fps</span>
+        </div>
+        <dc-import name="VideoStage" angle="—" show-guides="{{ true }}" hint-size="100%,420px"></dc-import>
+        <p style="margin: 0; font-size: 13px; color: #9AA3AD">Les lignes pointillées marquent l'horizon et l'axe du pédalier : alignez-les avec le vélo.</p>
+
+      <section aria-labelledby="checks" style="min-width: 0; background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <h2 id="checks" style="margin: 0; font-size: 17px; font-weight: 600">Vérifications</h2>
+        <ul style="margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 20px">
+          <sc-for list="{{checks}}" as="c" hint-placeholder-count="6">
+            <li style="display: flex; gap: 10px; align-items: flex-start">
+              <span style="{{c.dotStyle}}" aria-hidden="true">{{c.mark}}</span>
+              <span style="display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 14px; font-weight: 500">{{c.label}}</span>
+                <span style="font-size: 12px; line-height: 16px; color: #9AA3AD">{{c.detail}}</span>
+              </span>
+            </li>
+          </sc-for>
+        </ul>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px">
+          <a href="Calibration.dc.html" style="flex: 1 1 240px; display: flex; justify-content: center; align-items: center; min-height: 44px; border-radius: 8px; background: #C8F03C; color: #0F1215; text-decoration: none; font-size: 15px; font-weight: 600">Continuer vers la calibration</a>
+          <a href="Live.dc.html" style="flex: 1 1 240px; display: flex; justify-content: center; align-items: center; min-height: 44px; border-radius: 8px; border: 1px solid #4A535E; color: #E8ECEF; text-decoration: none; font-size: 15px; font-weight: 500">Passer en direct sans calibrer</a>
+        </div>
+      </section>
+      </section>
+
+      <section aria-labelledby="src" style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 id="src" style="margin: 0; font-size: 17px; font-weight: 600">Source vidéo</h2>
+          <sc-for list="{{sources}}" as="s" hint-placeholder-count="3">
+            <button type="button" onClick="{{s.pick}}" aria-pressed="{{s.pressed}}" style="{{s.style}}">
+              <span style="font-size: 15px; font-weight: 600">{{s.label}}</span>
+              <span style="font-size: 13px; color: #9AA3AD; text-align: left">{{s.hint}}</span>
+            </button>
+          </sc-for>
+          <a href="Pairing.dc.html" style="font-size: 14px; text-decoration: none">Appairer un téléphone →</a>
+        </div>
+        <div style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 600">Vue filmée</h2>
+          <div role="group" aria-label="Vue filmée" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+            <sc-for list="{{views}}" as="v" hint-placeholder-count="4">
+              <button type="button" onClick="{{v.pick}}" aria-pressed="{{v.pressed}}" style="{{v.style}}">{{v.label}}</button>
+            </sc-for>
+          </div>
+          <p style="margin: 0; font-size: 13px; line-height: 18px; color: #9AA3AD">Filmez ensuite l'autre côté dans la même session pour détecter une asymétrie.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":920}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { source: 'webcam', view: 'left' }; }
+  renderVals() {
+    const { source, view } = this.state;
+    const card = 'display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 44px; padding: 12px 14px; border-radius: 8px; cursor: pointer; color: #E8ECEF; ';
+    const sources = [
+      { id: 'webcam', label: 'Webcam', hint: 'Caméra branchée sur ce PC' },
+      { id: 'phone', label: 'Téléphone', hint: 'Par code QR, sur le Wi-Fi' },
+      { id: 'file', label: 'Importer un fichier', hint: 'Vidéo filmée à 60 fps, sans grand-angle' }
+    ].map((s) => ({ ...s, pressed: source === s.id ? 'true' : 'false', pick: () => this.setState({ source: s.id }),
+      style: card + (source === s.id ? 'background: #283112; border: 1px solid #C8F03C' : 'background: #0F1215; border: 1px solid #2A3038') }));
+    const pill = 'min-height: 44px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; ';
+    const views = [
+      { id: 'left', label: 'Côté gauche' }, { id: 'right', label: 'Côté droit' },
+      { id: 'front', label: 'De face' }, { id: 'rear', label: 'De dos' }
+    ].map((v) => ({ ...v, pressed: view === v.id ? 'true' : 'false', pick: () => this.setState({ view: v.id }),
+      style: pill + (view === v.id ? 'background: #C8F03C; color: #0F1215; border: 1px solid #C8F03C' : 'background: #0F1215; color: #E8ECEF; border: 1px solid #4A535E') }));
+    const dot = (bg, fg) => 'flex: none; width: 22px; height: 22px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; background: ' + bg + '; color: ' + fg;
+    const ok = dot('#12352A', '#3FCF8E'), warn = dot('#3A2C0E', '#F5B841');
+    const checks = [
+      { label: 'Caméra de niveau', detail: 'Inclinaison 0,8°', mark: '✓', dotStyle: ok },
+      { label: 'Perpendiculaire au vélo', detail: 'Écart estimé 3°', mark: '✓', dotStyle: ok },
+      { label: 'Cycliste entier dans le cadre', detail: 'Tête et pieds visibles', mark: '✓', dotStyle: ok },
+      { label: 'Pas de grand-angle', detail: 'Distorsion faible', mark: '✓', dotStyle: ok },
+      { label: 'Éclairage', detail: 'Pied droit peu contrasté : ajoutez de la lumière', mark: '!', dotStyle: warn },
+      { label: 'Même emplacement que la dernière fois', detail: 'Repère au sol : 3,0 m du pédalier', mark: '✓', dotStyle: ok }
+    ];
+    return { sources, views, checks };
+  }
+}
+</script>
+</body>
+</html>

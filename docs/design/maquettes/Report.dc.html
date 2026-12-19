@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rapport d'analyse</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+a{color:#8DB4FF}a:hover{color:#B5CEFF}
+</style>
+</helmet>
+<div style="min-height: 1240px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  <div style="flex: 0 0 232px; display: flex; background: #171B20; border-right: 1px solid #2A3038">
+    <dc-import name="Sidebar" active="history" hint-size="232px,820px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1100px">
+    <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; color: #9AA3AD">Vélo de route · Cocottes · Côté gauche · 14 déc. 2026</span>
+        <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600">Rapport d'analyse</h1>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #4A535E; background: transparent; color: #E8ECEF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Exporter en JSON</button>
+        <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #4A535E; background: transparent; color: #E8ECEF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Rapport PDF</button>
+        <a href="Asymmetry.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #4A535E; color: #E8ECEF; text-decoration: none; font-size: 14px; font-weight: 500">Comparer gauche / droite</a>
+        <a href="Adjust.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; background: #C8F03C; color: #0F1215; text-decoration: none; font-size: 14px; font-weight: 600">Refilmer après réglage</a>
+      </div>
+    </header>
+
+    <section aria-label="Fiabilité" style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center; padding: 20px; border-radius: 14px; background: #12352A; border: 1px solid #1F5A43">
+      <div style="display: flex; align-items: baseline; gap: 8px">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 44px; line-height: 48px; font-weight: 600; color: #3FCF8E">86 %</span>
+        <span style="font-size: 15px; font-weight: 600">Fiabilité élevée</span><span style="font-size: 13px; color: #C9D6CF">· seuil de recommandation : 70 %</span>
+      </div>
+      <div style="flex: 1 1 360px; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: #C9D6CF">
+        <span>Articulations visibles : 93 %</span>
+        <span>24 coups de pédale à 60 fps</span>
+        <span>Dispersion du genou : ± 1,2°</span>
+        <span>Cadrage conforme</span>
+        <span>Échelle : 0,412 mm/px (jante 700c)</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="recos" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 id="recos" style="margin: 0; font-size: 17px; font-weight: 600">Recommandations</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 18px 20px; border-radius: 14px; background: #171B20; border: 1px solid #2A3038">
+          <span style="flex: none; width: 36px; height: 36px; border-radius: 18px; background: #3A2C0E; color: #F5B841; display: inline-flex; align-items: center; justify-content: center; font-weight: 700">1</span>
+          <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 17px; font-weight: 600">Remonter le cintre d'environ <span style="font-family: 'JetBrains Mono', monospace; color: #F5B841">10 mm</span> <span style="font-size: 14px; font-weight: 400; color: #9AA3AD">(5 à 15 mm)</span></span>
+            <span style="font-size: 14px; line-height: 20px; color: #9AA3AD">Dos à 38° de l'horizontale, sous la plage 40–55° du profil endurance. Déplacez une entretoise de 10 mm sous la potence, puis refilmez.</span>
+          </div>
+          <a href="Report.dc.html" style="font-size: 14px; font-weight: 500; text-decoration: none">Pourquoi ?</a>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 18px 20px; border-radius: 14px; background: #171B20; border: 1px solid #2A3038">
+          <span style="flex: none; width: 36px; height: 36px; border-radius: 18px; background: #12352A; color: #3FCF8E; display: inline-flex; align-items: center; justify-content: center; font-weight: 700">✓</span>
+          <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 17px; font-weight: 600">Hauteur de selle : ne rien changer</span>
+            <span style="font-size: 14px; line-height: 20px; color: #9AA3AD">Extension du genou de 142° (± 1,2°), au centre de la plage 138–148°. Écart estimé à la cible : 0 mm (± 2 mm).</span>
+          </div>
+          <a href="Report.dc.html" style="font-size: 14px; font-weight: 500; text-decoration: none">Pourquoi ?</a>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="metrics" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 id="metrics" style="margin: 0; font-size: 17px; font-weight: 600">Mesures <span style="font-size: 13px; font-weight: 400; color: #9AA3AD">· profil Route endurance</span></h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px">
+        <sc-for list="{{metrics}}" as="m" hint-placeholder-count="8">
+          <div style="background: #171B20; border: 1px solid #2A3038; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 13px; color: #9AA3AD">{{m.label}}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 28px; line-height: 32px; font-weight: 600">{{m.value}}<span style="font-size: 14px; color: #9AA3AD">{{m.unit}}</span></span>
+            <span style="{{m.noteStyle}}">{{m.note}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-labelledby="chart" style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: baseline">
+        <h2 id="chart" style="margin: 0; font-size: 17px; font-weight: 600">Angle du genou dans le temps</h2>
+        <span style="display: flex; gap: 16px; font-size: 12px; color: #9AA3AD"><span>▬ plage cible</span><span style="color: #C8F03C">● point mort bas détecté</span></span>
+      </div>
+      <svg viewBox="0 0 900 220" role="img" aria-label="Angle du genou sur 8 secondes, 12 coups de pédale, extension entre 140 et 144 degrés" style="width: 100%; height: auto">
+        <rect x="40" y="{{bandY}}" width="850" height="{{bandH}}" fill="#283112"></rect>
+        <line x1="40" y1="200" x2="890" y2="200" stroke="#2A3038"></line>
+        <text x="32" y="{{y150}}" text-anchor="end" fill="#9AA3AD" font-size="11" font-family="JetBrains Mono, monospace">150°</text>
+        <text x="32" y="{{y110}}" text-anchor="end" fill="#9AA3AD" font-size="11" font-family="JetBrains Mono, monospace">110°</text>
+        <text x="32" y="{{y70}}" text-anchor="end" fill="#9AA3AD" font-size="11" font-family="JetBrains Mono, monospace">70°</text>
+        <polyline points="{{line}}" fill="none" stroke="#E8ECEF" stroke-width="1.5"></polyline>
+        <path d="{{peaks}}" fill="#C8F03C"></path>
+      </svg>
+    </section>
+
+    <footer style="font-size: 12px; line-height: 18px; color: #9AA3AD; border-top: 1px solid #2A3038; padding-top: 12px">
+      Reproductible : modèle RTMPose-m (sha256 3f9a…c21) · précision FP32 · algorithme v0.1 · profil Route endurance v1 · vidéo conservée (182 Mo). En cas de douleur, consultez un professionnel de la santé.
+    </footer>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1240}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const Y = (a) => 200 - (a - 60) / 100 * 190;
+    const pts = [], peaks = [];
+    const cycles = 12, n = 480;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const phase = t * cycles * 2 * Math.PI;
+      const a = 107 + 35 * Math.cos(phase) + 1.2 * Math.sin(i * 1.7);
+      pts.push((40 + t * 850).toFixed(1) + ',' + Y(a).toFixed(1));
+    }
+    for (let k = 1; k < cycles; k++) {
+      const x = 40 + (k / cycles) * 850, y = Y(141 + (k % 3));
+      peaks.push('M' + (x - 4).toFixed(1) + ' ' + y.toFixed(1) + 'a4 4 0 1 0 8 0a4 4 0 1 0 -8 0');
+    }
+    const ok = 'font-size: 12px; color: #3FCF8E', warn = 'font-size: 12px; color: #F5B841', mute = 'font-size: 12px; color: #9AA3AD';
+    return {
+      line: pts.join(' '), peaks: peaks.join(' '),
+      bandY: Y(148).toFixed(1), bandH: (Y(138) - Y(148)).toFixed(1),
+      y150: (Y(150) + 4).toFixed(1), y110: (Y(110) + 4).toFixed(1), y70: (Y(70) + 4).toFixed(1),
+      metrics: [
+        { label: 'Genou – extension (bas)', value: '142', unit: '°', note: '✓ cible 138–148°', noteStyle: ok },
+        { label: 'Genou – flexion (haut)', value: '72', unit: '°', note: '✓ ≥ 65°', noteStyle: ok },
+        { label: 'Hanche fermée', value: '47', unit: '°', note: '✓ ≥ 45°', noteStyle: ok },
+        { label: 'Dos / horizontale', value: '38', unit: '°', note: '! cible 40–55°', noteStyle: warn },
+        { label: 'Épaule', value: '88', unit: '°', note: '✓ cible 75–90°', noteStyle: ok },
+        { label: 'Coude', value: '156', unit: '°', note: '✓ cible 145–165°', noteStyle: ok },
+        { label: 'Cheville – amplitude', value: '21', unit: '°', note: 'Information', noteStyle: mute },
+        { label: 'Cadence', value: '89', unit: ' rpm', note: 'Information', noteStyle: mute }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

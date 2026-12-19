@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Asymétrie gauche / droite</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+a{color:#8DB4FF}a:hover{color:#B5CEFF}
+th,td{padding:10px 12px;border-bottom:1px solid #2A3038;text-align:left}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  <div style="flex: 0 0 232px; display: flex; background: #171B20; border-right: 1px solid #2A3038">
+    <dc-import name="Sidebar" active="history" hint-size="232px,820px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1100px">
+    <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; color: #9AA3AD">Vélo de route · Cocottes · Session du 14 déc. 2026</span>
+        <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600">Gauche / droite</h1>
+      </div>
+      <div role="group" aria-label="Vues de la session" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px">
+        <span style="padding: 6px 12px; border-radius: 4px; background: #12352A; color: #3FCF8E">✓ Côté gauche · 86 %</span>
+        <span style="padding: 6px 12px; border-radius: 4px; background: #12352A; color: #3FCF8E">✓ Côté droit · 83 %</span>
+        <a href="Session.dc.html" style="padding: 6px 12px; border-radius: 4px; border: 1px dashed #4A535E; color: #E8ECEF; text-decoration: none">+ Ajouter la vue de face</a>
+      </div>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      <figure style="flex: 1 1 360px; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 8px">
+        <dc-import name="VideoStage" angle="142°" hint-size="100%,260px"></dc-import>
+        <figcaption style="font-size: 13px; color: #9AA3AD">Gauche · image au point mort bas</figcaption>
+      </figure>
+      <figure style="flex: 1 1 360px; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 8px">
+        <div style="transform: scaleX(-1)"><dc-import name="VideoStage" angle="" hint-size="100%,260px"></dc-import></div>
+        <figcaption style="font-size: 13px; color: #9AA3AD">Droite (retournée pour comparer) · genou 136°</figcaption>
+      </figure>
+    </div>
+
+    <section aria-labelledby="sum" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 20px; border-radius: 14px; background: #3A2C0E; border: 1px solid #6B5016">
+      <span style="flex: none; width: 36px; height: 36px; border-radius: 18px; background: #0F1215; color: #F5B841; display: inline-flex; align-items: center; justify-content: center; font-weight: 700" aria-hidden="true">!</span>
+      <div style="flex: 1 1 400px; display: flex; flex-direction: column; gap: 4px">
+        <h2 id="sum" style="margin: 0; font-size: 17px; font-weight: 600">Genou droit moins tendu de 6° (± 2°)</h2>
+        <span style="font-size: 14px; line-height: 20px; color: #E8ECEF">Écart au-dessus du seuil de 4°. Causes fréquentes : cale droite plus avancée, jambe plus courte, bassin qui bascule. La selle se règle pour la jambe la plus courte : vérifiez d'abord les cales.</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="tbl" style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="tbl" style="margin: 0; font-size: 17px; font-weight: 600">Mesure par mesure</h2>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px">
+          <thead><tr style="color: #9AA3AD; font-size: 12px"><th scope="col">Mesure</th><th scope="col">Gauche</th><th scope="col">Droite</th><th scope="col">Écart</th><th scope="col">Verdict</th></tr></thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+              <tr>
+                <th scope="row" style="font-weight: 500">{{r.label}}</th>
+                <td style="font-family: 'JetBrains Mono', monospace">{{r.left}}</td>
+                <td style="font-family: 'JetBrains Mono', monospace">{{r.right}}</td>
+                <td style="font-family: 'JetBrains Mono', monospace">{{r.delta}}</td>
+                <td style="{{r.verdictStyle}}">{{r.verdict}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <p style="margin: 0; font-size: 12px; line-height: 18px; color: #9AA3AD">Les deux vues sont alignées sur la phase de pédalage (manivelle à 6 h). Un écart plus petit que la dispersion de la mesure est noté « symétrique ».</p>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ok = 'color: #3FCF8E', warn = 'color: #F5B841; font-weight: 600';
+    return {
+      rows: [
+        { label: 'Genou – extension', left: '142°', right: '136°', delta: '6° ± 2°', verdict: '! Asymétrique', verdictStyle: warn },
+        { label: 'Genou – flexion', left: '72°', right: '70°', delta: '2° ± 2°', verdict: '✓ Symétrique', verdictStyle: ok },
+        { label: 'Hanche fermée', left: '47°', right: '46°', delta: '1° ± 2°', verdict: '✓ Symétrique', verdictStyle: ok },
+        { label: 'Cheville – amplitude', left: '21°', right: '29°', delta: '8° ± 3°', verdict: '! Asymétrique', verdictStyle: warn },
+        { label: 'Bassin (vue de dos)', left: '—', right: '—', delta: '—', verdict: 'Ajoutez la vue de dos', verdictStyle: 'color: #9AA3AD' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

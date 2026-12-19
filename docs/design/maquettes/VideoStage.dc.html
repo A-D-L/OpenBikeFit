@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Scène vidéo avec squelette</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; aspect-ratio: 16 / 9; background: #080A0C; border-radius: 14px; overflow: hidden; font-family: Inter, system-ui, sans-serif">
+  <svg viewBox="0 0 960 540" role="img" aria-label="Vue de profil d'un cycliste sur home-trainer, squelette détecté et angle du genou : {{angle}}" style="position: absolute; inset: 0; width: 100%; height: 100%">
+    <rect x="0" y="0" width="960" height="540" fill="#0D1013"></rect>
+    <line x1="0" y1="430" x2="960" y2="430" stroke="#1C2127" stroke-width="2"></line>
+    <g opacity="{{guidesOpacity}}">
+      <line x1="0" y1="305" x2="960" y2="305" stroke="#C8F03C" stroke-width="1.5" stroke-dasharray="8 8" opacity="0.55"></line>
+      <line x1="450" y1="20" x2="450" y2="520" stroke="#C8F03C" stroke-width="1.5" stroke-dasharray="8 8" opacity="0.55"></line>
+      <rect x="150" y="40" width="660" height="400" fill="none" stroke="#C8F03C" stroke-width="1.5" stroke-dasharray="4 6" rx="10" opacity="0.4"></rect>
+    </g>
+    <g fill="none" stroke="#3A424C" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M250 430 L300 330 L350 430 M230 430 H370"></path>
+      <circle cx="300" cy="318" r="100"></circle>
+      <circle cx="640" cy="318" r="100"></circle>
+      <path d="M450 305 L300 318 L400 165 L450 305 L605 215 L590 160 L400 165"></path>
+      <path d="M605 215 L640 318"></path>
+      <path d="M590 160 L618 150 L632 162"></path>
+      <path d="M368 147 H422"></path>
+      <circle cx="450" cy="305" r="22"></circle>
+      <path d="M450 305 L452 366"></path>
+    </g>
+    <g stroke="#3DD6F5" stroke-width="5" stroke-linecap="round" opacity="0.35" fill="none">
+      <path d="M385 160 L498 190 L452 245"></path>
+    </g>
+    <g stroke="#3DD6F5" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M540 105 L385 160 L452 252 L450 360 L478 368 M450 360 L424 358"></path>
+      <path d="M540 105 L590 148 L626 165"></path>
+    </g>
+    <circle cx="566" cy="78" r="20" fill="none" stroke="#3DD6F5" stroke-width="4"></circle>
+    <g fill="#3DD6F5" stroke="#080A0C" stroke-width="2">
+      <circle cx="540" cy="105" r="7"></circle>
+      <circle cx="590" cy="148" r="7"></circle>
+      <circle cx="626" cy="165" r="7"></circle>
+      <circle cx="385" cy="160" r="7"></circle>
+      <circle cx="452" cy="252" r="7"></circle>
+      <circle cx="450" cy="360" r="7"></circle>
+      <circle cx="478" cy="368" r="6"></circle>
+      <circle cx="424" cy="358" r="6"></circle>
+    </g>
+    <path d="M451.5 280 A28 28 0 0 1 435.5 229.4" fill="none" stroke="#C8F03C" stroke-width="4" stroke-linecap="round"></path>
+    <rect x="334" y="250" width="74" height="34" rx="8" fill="#080A0C" fill-opacity="0.85" stroke="#C8F03C" stroke-width="1.5"></rect>
+    <text x="371" y="274" text-anchor="middle" fill="#C8F03C" font-family="JetBrains Mono, monospace" font-size="20" font-weight="600">{{angle}}</text>
+  </svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"angle":{"editor":"text","default":"142°"},"showGuides":{"editor":"boolean","default":false},"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const show = this.props.showGuides ?? false;
+    return { angle: this.props.angle ?? '142°', guidesOpacity: show ? 1 : 0 };
+  }
+}
+</script>
+</body>
+</html>

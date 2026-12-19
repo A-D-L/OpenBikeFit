@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rapport – fiabilité insuffisante</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+a{color:#8DB4FF}a:hover{color:#B5CEFF}
+</style>
+</helmet>
+<div style="min-height: 960px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  <div style="flex: 0 0 232px; display: flex; background: #171B20; border-right: 1px solid #2A3038">
+    <dc-import name="Sidebar" active="history" hint-size="232px,820px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1100px">
+    <header style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 13px; color: #9AA3AD">Gravel · Cocottes · Côté droit · 18 déc. 2026</span>
+      <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600">Rapport d'analyse</h1>
+    </header>
+
+    <section aria-labelledby="low" style="display: flex; flex-direction: column; gap: 16px; padding: 24px; border-radius: 14px; background: #3A2C0E; border: 1px solid #6B5016">
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: baseline">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 44px; line-height: 48px; font-weight: 600; color: #F5B841">54 %</span>
+        <h2 id="low" style="margin: 0; font-size: 20px; font-weight: 600">Fiabilité insuffisante : pas de recommandation</h2>
+      </div>
+      <p style="margin: 0; font-size: 15px; line-height: 22px; max-width: 760px">Il faut 70 % pour conseiller un réglage en millimètres. Plutôt que de vous faire bouger la selle sur une mesure douteuse, voici ce qui a gêné l'analyse et comment refilmer.</p>
+    </section>
+
+    <section aria-labelledby="causes" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 id="causes" style="margin: 0; font-size: 17px; font-weight: 600">Ce qui a gêné la mesure</h2>
+      <sc-for list="{{causes}}" as="c" hint-placeholder-count="3">
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; padding: 18px 20px; border-radius: 14px; background: #171B20; border: 1px solid #2A3038">
+          <span style="flex: none; width: 36px; height: 36px; border-radius: 18px; background: #3A2C0E; color: #F5B841; display: inline-flex; align-items: center; justify-content: center; font-weight: 700" aria-hidden="true">!</span>
+          <div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 16px; font-weight: 600">{{c.title}}</span>
+            <span style="font-size: 14px; line-height: 20px; color: #9AA3AD">{{c.why}}</span>
+          </div>
+          <div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; background: #0F1215">
+            <span style="font-size: 12px; color: #9AA3AD">À faire</span>
+            <span style="font-size: 14px; line-height: 20px">{{c.fix}}</span>
+          </div>
+        </div>
+      </sc-for>
+    </section>
+
+    <section aria-labelledby="raw" style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <h2 id="raw" style="margin: 0; font-size: 17px; font-weight: 600">Valeurs mesurées, pour information</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px">
+        <sc-for list="{{metrics}}" as="m" hint-placeholder-count="4">
+          <div style="background: #0F1215; border: 1px dashed #4A535E; border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 13px; color: #9AA3AD">{{m.label}}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 24px; line-height: 28px; font-weight: 600; color: #9AA3AD">{{m.value}}</span>
+            <span style="font-size: 12px; color: #9AA3AD">{{m.spread}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <a href="Session.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 8px; background: #C8F03C; color: #0F1215; text-decoration: none; font-size: 15px; font-weight: 600">Refilmer avec ces corrections</a>
+      <button type="button" style="min-height: 48px; padding: 0 16px; border-radius: 8px; border: 1px solid #4A535E; background: transparent; color: #E8ECEF; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Revoir la vidéo avec le squelette</button>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      causes: [
+        { title: 'Cheville gauche cachée 41 % du temps', why: 'Le pied opposé passe devant au point mort bas ; l\u2019angle de la cheville est incertain.', fix: 'Filmez le côté le plus proche de la caméra, ou ajoutez une vue de l\u2019autre côté.' },
+        { title: 'Images floues dans la descente', why: 'Vidéo à 30 fps en lumière faible : le pied est flou à 90 rpm.', fix: 'Filmez à 60 fps et ajoutez de la lumière sur les jambes.' },
+        { title: 'Caméra trop haute', why: 'Axe à 1,3 m du sol : les angles du genou sont déformés d\u2019environ 4°.', fix: 'Placez la caméra à la hauteur du pédalier (≈ 30 cm).' }
+      ],
+      metrics: [
+        { label: 'Genou – extension', value: '139°', spread: '± 5,8° (trop dispersé)' },
+        { label: 'Hanche fermée', value: '44°', spread: '± 3,1°' },
+        { label: 'Dos / horizontale', value: '41°', spread: '± 2,0°' },
+        { label: 'Cheville – amplitude', value: '—', spread: 'Non mesurable' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

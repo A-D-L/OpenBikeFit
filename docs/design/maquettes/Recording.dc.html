@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Enregistrement et analyse</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+a{color:#8DB4FF}a:hover{color:#B5CEFF}
+</style>
+</helmet>
+<div style="min-height: 820px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+  <header style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 16px 24px; border-bottom: 1px solid #2A3038; background: #171B20">
+    <span style="font-size: 14px; color: #9AA3AD">Vélo de route · Cocottes · Côté gauche</span>
+    <div role="group" aria-label="Aperçu de l'état" style="display: flex; gap: 8px">
+      <button type="button" onClick="{{showRec}}" aria-pressed="{{recPressed}}" style="{{recTab}}">Enregistrement</button>
+      <button type="button" onClick="{{showProc}}" aria-pressed="{{procPressed}}" style="{{procTab}}">Analyse</button>
+    </div>
+  </header>
+
+  <sc-if value="{{isRec}}" hint-placeholder-val="{{ true }}">
+    <div style="flex: 1; display: flex; flex-wrap: wrap; gap: 24px; padding: 24px; box-sizing: border-box; align-items: flex-start">
+      <section aria-label="Vidéo" style="flex: 3 1 560px; min-width: 0; position: relative">
+        <dc-import name="VideoStage" angle="141°" hint-size="100%,500px"></dc-import>
+        <span style="position: absolute; top: 16px; left: 16px; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px; background: #B4321F; color: #FFFFFF; font-size: 15px; font-weight: 600"><span style="width: 10px; height: 10px; border-radius: 5px; background: #FFFFFF"></span>REC 0:19</span>
+      </section>
+      <aside aria-label="Progression" style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+          <span style="font-size: 15px; color: #9AA3AD">Coups de pédale valides</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 96px; line-height: 96px; font-weight: 600">18<span style="font-size: 40px; color: #9AA3AD"> / 24</span></span>
+          <div role="progressbar" aria-valuemin="0" aria-valuemax="24" aria-valuenow="18" aria-label="Coups de pédale valides" style="height: 12px; border-radius: 6px; background: #080A0C; border: 1px solid #2A3038; overflow: hidden">
+            <div style="width: 75%; height: 100%; background: #C8F03C"></div>
+          </div>
+          <span style="font-size: 15px">Gardez une cadence régulière, mains sur les cocottes.</span>
+        </div>
+        <div style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Démarrage sans clavier</h2>
+          <span style="color: #9AA3AD; line-height: 20px">L'enregistrement a démarré seul après 5 s de cadence stable (88 rpm). Barre d'espace pour arrêter ou recommencer.</span>
+          <span style="color: #9AA3AD">Coups rejetés : 2 (pied caché par le cadre)</span>
+        </div>
+        <button type="button" style="min-height: 48px; border-radius: 8px; border: 1px solid #4A535E; background: transparent; color: #E8ECEF; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Arrêter et recommencer</button>
+      </aside>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isProc}}" hint-placeholder-val="{{ false }}">
+    <div style="flex: 1; display: flex; justify-content: center; align-items: center; padding: 48px 24px; box-sizing: border-box">
+      <section aria-labelledby="proc" style="width: 100%; max-width: 640px; background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 32px; display: flex; flex-direction: column; gap: 20px">
+        <h1 id="proc" style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600">Analyse de référence en cours</h1>
+        <p style="margin: 0; font-size: 15px; line-height: 22px; color: #9AA3AD">Toutes les images sont réanalysées en précision maximale (FP32). Vous pouvez descendre du vélo.</p>
+        <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px">
+          <sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+            <li style="display: flex; gap: 12px; align-items: center; font-size: 15px">
+              <span style="{{s.dot}}" aria-hidden="true">{{s.mark}}</span>
+              <span style="flex: 1">{{s.label}}</span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #9AA3AD">{{s.detail}}</span>
+            </li>
+          </sc-for>
+        </ol>
+        <div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62" aria-label="Analyse" style="height: 8px; border-radius: 4px; background: #080A0C; overflow: hidden"><div style="width: 62%; height: 100%; background: #C8F03C"></div></div>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px">
+          <span style="font-size: 13px; color: #9AA3AD">Environ 40 s restantes · CPU</span>
+          <a href="Report.dc.html" style="font-size: 14px; font-weight: 500; text-decoration: none">Voir le rapport (simulation) →</a>
+        </div>
+      </section>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { phase: 'rec' }; }
+  renderVals() {
+    const rec = this.state.phase === 'rec';
+    const tab = (on) => 'min-height: 44px; padding: 0 16px; border-radius: 8px; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; ' + (on ? 'background: #283112; color: #C8F03C; border: 1px solid #C8F03C' : 'background: transparent; color: #9AA3AD; border: 1px solid #2A3038');
+    const dot = (bg, fg) => 'flex: none; width: 24px; height: 24px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; background: ' + bg + '; color: ' + fg;
+    const done = dot('#12352A', '#3FCF8E'), run = dot('#283112', '#C8F03C'), wait = dot('#20252C', '#9AA3AD');
+    return {
+      isRec: rec, isProc: !rec,
+      recPressed: rec ? 'true' : 'false', procPressed: rec ? 'false' : 'true',
+      recTab: tab(rec), procTab: tab(!rec),
+      showRec: () => this.setState({ phase: 'rec' }), showProc: () => this.setState({ phase: 'proc' }),
+      steps: [
+        { label: 'Points du corps, image par image', detail: '1 800 / 1 800', mark: '✓', dot: done },
+        { label: 'Découpage en coups de pédale', detail: '24 coups', mark: '✓', dot: done },
+        { label: 'Angles et dispersion', detail: 'en cours', mark: '…', dot: run },
+        { label: 'Recommandations en mm', detail: 'en attente', mark: '·', dot: wait }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
