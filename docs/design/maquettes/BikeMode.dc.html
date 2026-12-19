@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mode vélo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#080A0C}
+</style>
+</helmet>
+<div style="min-height: 720px; background: #080A0C; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; padding: 24px 32px; box-sizing: border-box; gap: 24px">
+  <header style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+    <span style="display: inline-flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600"><span style="width: 14px; height: 14px; border-radius: 7px; background: #FF7A6B"></span>Direct · valeurs indicatives</span>
+    <a href="Live.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border-radius: 8px; border: 1px solid #4A535E; color: #E8ECEF; text-decoration: none; font-size: 16px">Quitter (Échap)</a>
+  </header>
+
+  <div style="flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px">
+    <sc-for list="{{vals}}" as="v" hint-placeholder-count="3">
+      <section aria-label="{{v.label}}" style="{{v.box}}">
+        <span style="font-size: 30px; font-weight: 600; color: #E8ECEF">{{v.label}}</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 128px; line-height: 128px; font-weight: 700; letter-spacing: -0.04em">{{v.value}}</span>
+        <span style="{{v.statusStyle}}">{{v.status}}</span>
+        <span style="font-size: 22px; color: #9AA3AD">cible {{v.target}}</span>
+      </section>
+    </sc-for>
+  </div>
+
+  <footer style="display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between; font-size: 20px; color: #9AA3AD">
+    <span>Cadence <strong style="font-family: 'JetBrains Mono', monospace; color: #E8ECEF">88</strong> rpm</span>
+    <span>Fiabilité <strong style="font-family: 'JetBrains Mono', monospace; color: #E8ECEF">82 %</strong></span>
+    <span>Espace : enregistrer la mesure de référence</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const box = (border) => 'display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 28px; border-radius: 14px; background: #0F1215; border: 3px solid ' + border;
+    const st = (c) => 'display: inline-flex; align-items: center; gap: 10px; font-size: 34px; font-weight: 700; color: ' + c;
+    return {
+      vals: [
+        { label: 'Genou (bas)', value: '141°', status: '✓ BON', statusStyle: st('#3FCF8E'), target: '138–148°', box: box('#2A3038') },
+        { label: 'Hanche', value: '47°', status: '✓ BON', statusStyle: st('#3FCF8E'), target: '≥ 45°', box: box('#2A3038') },
+        { label: 'Dos', value: '38°', status: '▼ TROP BAS', statusStyle: st('#F5B841'), target: '40–55°', box: box('#F5B841') }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

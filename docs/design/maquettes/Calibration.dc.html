@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Calibration</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+a{color:#8DB4FF}a:hover{color:#B5CEFF}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  <div style="flex: 0 0 232px; display: flex; background: #171B20; border-right: 1px solid #2A3038">
+    <dc-import name="Sidebar" active="session" hint-size="232px,820px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; flex-direction: column; gap: 12px">
+      <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600">Calibration</h1>
+      <ol aria-label="Étapes" style="margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px">
+        <li style="padding: 6px 12px; border-radius: 4px; background: #12352A; color: #3FCF8E">1 · Vélo et position ✓</li>
+        <li style="padding: 6px 12px; border-radius: 4px; background: #12352A; color: #3FCF8E">2 · Caméra et cadrage ✓</li>
+        <li aria-current="step" style="padding: 6px 12px; border-radius: 4px; background: #283112; color: #C8F03C; font-weight: 600">3 · Calibration</li>
+        <li style="padding: 6px 12px; border-radius: 4px; border: 1px solid #2A3038; color: #9AA3AD">4 · Enregistrement</li>
+      </ol>
+      <p style="margin: 0; font-size: 15px; line-height: 22px; color: #9AA3AD; max-width: 760px">Les angles n'ont pas besoin de calibration. Les conseils en millimètres, oui : il faut une longueur connue, dans le même plan que le vélo.</p>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+      <section aria-labelledby="img" style="flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+        <h2 id="img" style="margin: 0; font-size: 17px; font-weight: 600">Tracez la référence sur l'image</h2>
+        <div style="position: relative">
+          <dc-import name="VideoStage" angle="—" hint-size="100%,380px"></dc-import>
+          <svg viewBox="0 0 960 540" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%">
+            <line x1="540" y1="318" x2="740" y2="318" stroke="#C8F03C" stroke-width="3"></line>
+            <circle cx="540" cy="318" r="12" fill="none" stroke="#C8F03C" stroke-width="3"></circle>
+            <circle cx="740" cy="318" r="12" fill="none" stroke="#C8F03C" stroke-width="3"></circle>
+            <rect x="574" y="330" width="132" height="34" rx="8" fill="#080A0C" stroke="#C8F03C" stroke-width="1.5"></rect>
+            <text x="640" y="353" text-anchor="middle" fill="#C8F03C" font-family="JetBrains Mono, monospace" font-size="18" font-weight="600">686 mm</text>
+          </svg>
+        </div>
+        <p style="margin: 0; font-size: 13px; line-height: 18px; color: #9AA3AD">Glissez les deux poignées sur le bord extérieur du pneu avant, à l'horizontale. Une loupe s'ouvre pendant le glissement.</p>
+      </section>
+
+      <section aria-labelledby="ref" style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 id="ref" style="margin: 0; font-size: 17px; font-weight: 600">Référence</h2>
+          <div role="radiogroup" aria-label="Objet de référence" style="display: flex; flex-direction: column; gap: 8px">
+            <sc-for list="{{refs}}" as="r" hint-placeholder-count="3">
+              <button type="button" role="radio" aria-checked="{{r.checked}}" onClick="{{r.pick}}" style="{{r.style}}">
+                <span style="font-size: 15px; font-weight: 600">{{r.label}}</span>
+                <span style="font-size: 13px; color: #9AA3AD; text-align: left">{{r.hint}}</span>
+              </button>
+            </sc-for>
+          </div>
+          <div style="display: flex; gap: 12px">
+            <label style="flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #9AA3AD">Jante
+              <select style="min-height: 44px; padding: 0 10px; border-radius: 8px; border: 1px solid #4A535E; background: #080A0C; color: #E8ECEF; font: inherit; font-size: 14px"><option>700c (622 mm)</option><option>650b (584 mm)</option><option>29 po (622 mm)</option></select>
+            </label>
+            <label style="flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #9AA3AD">Pneu (mm)
+              <input type="text" inputmode="numeric" value="32" style="min-height: 44px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #4A535E; background: #080A0C; color: #E8ECEF; font-family: 'JetBrains Mono', monospace; font-size: 14px">
+            </label>
+          </div>
+        </div>
+
+        <div style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 600">Résultat</h2>
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; color: #9AA3AD">Échelle</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 600">0,412 mm/px</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; color: #9AA3AD">Incertitude</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 15px">± 1,5 %</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 14px; color: #9AA3AD">Selle, ± 4 mm de mesure</span><span style="font-size: 14px; color: #3FCF8E">✓ Suffisant</span></div>
+          <p style="margin: 0; font-size: 13px; line-height: 18px; color: #9AA3AD">Contrôle : la roue arrière mesure 684 mm sur l'image (écart 0,3 %).</p>
+        </div>
+
+        <a href="Live.dc.html" style="display: flex; justify-content: center; align-items: center; min-height: 48px; border-radius: 8px; background: #C8F03C; color: #0F1215; text-decoration: none; font-size: 15px; font-weight: 600">Valider et passer en direct</a>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { ref: 'wheel' }; }
+  renderVals() {
+    const card = 'display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 44px; padding: 12px 14px; border-radius: 8px; cursor: pointer; color: #E8ECEF; font-family: inherit; ';
+    const refs = [
+      { id: 'wheel', label: 'Roue du vélo', hint: 'Recommandé : déjà dans le plan du vélo' },
+      { id: 'target', label: 'Mire imprimée', hint: 'Feuille A4 fixée sur le cadre' },
+      { id: 'custom', label: 'Autre longueur', hint: 'Entraxe, tube de selle… mesurés au ruban' }
+    ].map((r) => ({ ...r, checked: this.state.ref === r.id ? 'true' : 'false', pick: () => this.setState({ ref: r.id }),
+      style: card + (this.state.ref === r.id ? 'background: #283112; border: 1px solid #C8F03C' : 'background: #0F1215; border: 1px solid #2A3038') }));
+    return { refs };
+  }
+}
+</script>
+</body>
+</html>

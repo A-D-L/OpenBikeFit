@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>États d'erreur</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+</style>
+</helmet>
+<div style="min-height: 1180px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; padding: 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+  <header style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600">États d'erreur</h1>
+    <p style="margin: 0; font-size: 15px; line-height: 22px; color: #9AA3AD; max-width: 760px">Chaque erreur dit ce qui s'est passé, ce qui est conservé et quoi faire. Jamais de code d'erreur seul ; jamais de perte silencieuse.</p>
+  </header>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px">
+    <sc-for list="{{errors}}" as="e" hint-placeholder-count="8">
+      <section aria-label="{{e.title}}" style="{{e.box}}">
+        <div style="display: flex; gap: 12px; align-items: flex-start">
+          <span style="{{e.iconStyle}}" aria-hidden="true">{{e.icon}}</span>
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #9AA3AD">{{e.where}}</span>
+            <h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">{{e.title}}</h2>
+          </div>
+        </div>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #C3CAD1">{{e.body}}</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto">
+          <button type="button" style="{{e.primaryStyle}}">{{e.primary}}</button>
+          <button type="button" style="min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #4A535E; background: transparent; color: #E8ECEF; font-family: inherit; font-size: 14px; cursor: pointer">{{e.secondary}}</button>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tone = {
+      bad: { border: '#5C2620', bg: '#3D1A16', fg: '#FF7A6B', icon: '×' },
+      warn: { border: '#6B5016', bg: '#3A2C0E', fg: '#F5B841', icon: '!' },
+      info: { border: '#2A3038', bg: '#1A2540', fg: '#8DB4FF', icon: 'i' }
+    };
+    const btn = 'min-height: 44px; padding: 0 14px; border-radius: 8px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; ';
+    const make = (t, e) => ({ ...e,
+      icon: tone[t].icon,
+      box: 'display: flex; flex-direction: column; gap: 12px; min-height: 220px; box-sizing: border-box; padding: 20px; border-radius: 14px; background: #171B20; border: 1px solid ' + tone[t].border,
+      iconStyle: 'flex: none; width: 32px; height: 32px; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; background: ' + tone[t].bg + '; color: ' + tone[t].fg,
+      primaryStyle: btn + (e.danger ? 'background: #B4321F; color: #FFFFFF; border: 0' : 'background: #C8F03C; color: #0F1215; border: 0') });
+    return {
+      errors: [
+        make('bad', { where: 'Direct', title: 'Caméra perdue', body: 'La webcam ne répond plus depuis 3 s (câble ou autre appli). Les 12 s déjà enregistrées sont gardées.', primary: 'Reconnecter', secondary: 'Garder ce qui est enregistré' }),
+        make('bad', { where: 'Moteur', title: 'Le moteur d\u2019analyse s\u2019est arrêté', body: 'Le processus local a quitté (mémoire insuffisante ?). Vos sessions ne sont pas touchées ; le journal est prêt à joindre à un signalement.', primary: 'Redémarrer le moteur', secondary: 'Voir le journal' }),
+        make('warn', { where: 'Téléphone', title: 'Code QR expiré', body: 'Le code n\u2019est valable que 5 minutes, pour qu\u2019un appareil voisin ne puisse pas s\u2019y connecter plus tard.', primary: 'Nouveau code', secondary: 'Importer un fichier' }),
+        make('warn', { where: 'Téléphone', title: 'Connexion directe impossible', body: 'Le téléphone est trouvé mais le flux vidéo ne passe pas : Wi-Fi « invité » ou pare-feu. Aucune image n\u2019a quitté le réseau local.', primary: 'Réessayer', secondary: 'Comment régler le pare-feu' }),
+        make('warn', { where: 'Import', title: 'Vidéo à fréquence variable', body: 'Ce fichier alterne 24 et 60 images par seconde. Les temps de chaque image servent au calcul : l\u2019analyse reste possible, mais la cadence sera moins précise.', primary: 'Analyser quand même', secondary: 'Choisir un autre fichier' }),
+        make('warn', { where: 'Import', title: 'Grand-angle détecté', body: 'Les lignes droites sont courbées sur les bords (mode 0,5× ?). Les angles seraient faussés de plusieurs degrés.', primary: 'Corriger avec le profil du téléphone', secondary: 'Refilmer en 1×' }),
+        make('info', { where: 'Accélération', title: 'Téléchargement du pack interrompu', body: 'Pack NVIDIA : 412 / 900 Mo. Le téléchargement reprendra où il s\u2019est arrêté. L\u2019appli continue de fonctionner sur le CPU.', primary: 'Reprendre', secondary: 'Rester sur le CPU' }),
+        make('bad', { where: 'Données', title: 'Supprimer 14 vidéos (2,4 Go) ?', body: 'Les mesures et rapports restent. Sans les vidéos, impossible de relancer une analyse avec un meilleur modèle. Cette action est définitive.', primary: 'Supprimer les vidéos', danger: true, secondary: 'Annuler' })
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

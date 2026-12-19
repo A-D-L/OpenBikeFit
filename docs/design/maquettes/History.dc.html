@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Historique avant / après</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+a{color:#8DB4FF}a:hover{color:#B5CEFF}
+th,td{padding:10px 12px;border-bottom:1px solid #2A3038;text-align:left}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  <div style="flex: 0 0 232px; display: flex; background: #171B20; border-right: 1px solid #2A3038">
+    <dc-import name="Sidebar" active="history" hint-size="232px,820px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1100px">
+    <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600">Historique</h1>
+        <p style="margin: 0; font-size: 15px; color: #9AA3AD">Chaque réglage est une révision. Comparez deux révisions pour voir son effet.</p>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px">
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #9AA3AD">Vélo
+          <select style="min-height: 44px; min-width: 180px; padding: 0 12px; border-radius: 8px; border: 1px solid #4A535E; background: #080A0C; color: #E8ECEF; font: inherit; font-size: 14px"><option>Vélo de route</option><option>Gravel</option><option>Vélo de CLM</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #9AA3AD">Position
+          <select style="min-height: 44px; min-width: 160px; padding: 0 12px; border-radius: 8px; border: 1px solid #4A535E; background: #080A0C; color: #E8ECEF; font: inherit; font-size: 14px"><option>Cocottes</option><option>Bas du cintre</option></select>
+        </label>
+      </div>
+    </header>
+
+    <section aria-labelledby="timeline" style="display: flex; flex-direction: column; gap: 12px">
+      <h2 id="timeline" style="margin: 0; font-size: 17px; font-weight: 600">Révisions</h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px">
+        <sc-for list="{{revs}}" as="r" hint-placeholder-count="4">
+          <button type="button" onClick="{{r.pick}}" aria-pressed="{{r.pressed}}" style="{{r.style}}">
+            <span style="font-size: 12px; color: #9AA3AD">{{r.date}}</span>
+            <span style="font-size: 15px; font-weight: 600">{{r.title}}</span>
+            <span style="font-size: 13px; color: #9AA3AD">{{r.change}}</span>
+            <span style="{{r.tagStyle}}">{{r.tag}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </section>
+
+    <section aria-labelledby="compare" style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: baseline">
+        <h2 id="compare" style="margin: 0; font-size: 17px; font-weight: 600">Avant / après</h2>
+        <span style="font-size: 13px; color: #9AA3AD">Réglage entre les deux : selle +6 mm · écarts comparés à la dispersion de la mesure (± 1,2°)</span>
+      </div>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px">
+          <thead>
+            <tr style="color: #9AA3AD; font-size: 12px; font-weight: 500">
+              <th scope="col">Mesure</th><th scope="col">Avant · 2 nov.</th><th scope="col">Après · 14 déc.</th><th scope="col">Écart</th><th scope="col">Cible</th>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="row" hint-placeholder-count="6">
+              <tr>
+                <th scope="row" style="font-weight: 500">{{row.label}}</th>
+                <td style="font-family: 'JetBrains Mono', monospace; color: #9AA3AD">{{row.before}}</td>
+                <td style="font-family: 'JetBrains Mono', monospace; font-weight: 600">{{row.after}}</td>
+                <td style="{{row.deltaStyle}}">{{row.delta}}</td>
+                <td style="font-family: 'JetBrains Mono', monospace; color: #9AA3AD">{{row.target}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="trend" style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: baseline">
+        <h2 id="trend" style="margin: 0; font-size: 17px; font-weight: 600">Extension du genou au fil des révisions</h2>
+        <span style="font-size: 12px; color: #9AA3AD">▬ plage cible 138–148°</span>
+      </div>
+      <svg viewBox="0 0 900 180" role="img" aria-label="Extension du genou : 133, 136, 139 puis 142 degrés sur quatre révisions" style="width: 100%; height: auto">
+        <rect x="60" y="34" width="800" height="70" fill="#283112"></rect>
+        <line x1="60" y1="160" x2="860" y2="160" stroke="#2A3038"></line>
+        <polyline points="100,139 340,118 580,97 820,76" fill="none" stroke="#E8ECEF" stroke-width="2"></polyline>
+        <g fill="#0F1215" stroke="#E8ECEF" stroke-width="2"><circle cx="100" cy="139" r="6"></circle><circle cx="340" cy="118" r="6"></circle><circle cx="580" cy="97" r="6"></circle></g>
+        <circle cx="820" cy="76" r="7" fill="#C8F03C"></circle>
+        <g fill="#9AA3AD" font-size="12" font-family="JetBrains Mono, monospace" text-anchor="middle">
+          <text x="100" y="160">133°</text><text x="340" y="139">136°</text><text x="580" y="122">139°</text><text x="820" y="60" fill="#C8F03C">142°</text>
+        </g>
+      </svg>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { picked: 'r4' }; }
+  renderVals() {
+    const picked = this.state.picked;
+    const base = 'flex: 1 1 200px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border-radius: 8px; cursor: pointer; text-align: left; color: #E8ECEF; font-family: inherit; ';
+    const tag = (bg, fg) => 'margin-top: 4px; font-size: 12px; padding: 2px 8px; border-radius: 4px; background: ' + bg + '; color: ' + fg;
+    const revs = [
+      { id: 'r1', date: '5 sept. 2026', title: 'Révision 1', change: 'Position d\u2019origine', tag: 'Selle très basse (−9°)', tagStyle: tag('#3D1A16', '#FF7A6B') },
+      { id: 'r2', date: '20 sept. 2026', title: 'Révision 2', change: 'Selle +5 mm', tag: 'Selle un peu basse (−2°)', tagStyle: tag('#3A2C0E', '#F5B841') },
+      { id: 'r3', date: '2 nov. 2026', title: 'Révision 3', change: 'Selle +5 mm', tag: 'Dos trop bas', tagStyle: tag('#3A2C0E', '#F5B841') },
+      { id: 'r4', date: '14 déc. 2026', title: 'Révision 4', change: 'Selle +6 mm', tag: 'Dos un peu bas', tagStyle: tag('#3A2C0E', '#F5B841') }
+    ].map((r) => ({ ...r, pressed: picked === r.id ? 'true' : 'false', pick: () => this.setState({ picked: r.id }),
+      style: base + (picked === r.id ? 'background: #283112; border: 1px solid #C8F03C' : 'background: #171B20; border: 1px solid #2A3038') }));
+    const good = 'font-family: JetBrains Mono, monospace; color: #3FCF8E', neutral = 'font-family: JetBrains Mono, monospace; color: #9AA3AD';
+    const rows = [
+      { label: 'Genou – extension', before: '139°', after: '142°', delta: '+3° ✓', deltaStyle: good, target: '138–148°' },
+      { label: 'Genou – flexion', before: '69°', after: '72°', delta: '+3°', deltaStyle: neutral, target: '≥ 65°' },
+      { label: 'Hanche fermée', before: '43°', after: '47°', delta: '+4° ✓', deltaStyle: good, target: '≥ 45°' },
+      { label: 'Dos / horizontale', before: '35°', after: '38°', delta: '+3° (hors bruit)', deltaStyle: neutral, target: '40–55°' },
+      { label: 'Épaule', before: '91°', after: '88°', delta: '−3° ✓', deltaStyle: good, target: '75–90°' },
+      { label: 'Fiabilité', before: '81 %', after: '86 %', delta: '+5 pts', deltaStyle: neutral, target: '≥ 70 %' }
+    ];
+    return { revs, rows };
+  }
+}
+</script>
+</body>
+</html>

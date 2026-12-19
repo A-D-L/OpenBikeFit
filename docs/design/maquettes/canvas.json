@@ -1,0 +1,190 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-19T21:40:00Z"
+ },
+ "title": "OpenBikeFit – Maquettes de l'interface",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 820,
+   "title": "1 · Accueil",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Session.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 1280,
+   "h": 920,
+   "title": "2 · Nouvelle session – cadrage",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Pairing.dc.html": {
+   "x": 2720,
+   "y": 0,
+   "w": 1280,
+   "h": 820,
+   "title": "3 · Appairer le téléphone",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Live.dc.html": {
+   "x": 0,
+   "y": 1160,
+   "w": 1280,
+   "h": 820,
+   "title": "4 · En direct",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Report.dc.html": {
+   "x": 1360,
+   "y": 1160,
+   "w": 1280,
+   "h": 1240,
+   "title": "5 · Rapport d'analyse",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "History.dc.html": {
+   "x": 2720,
+   "y": 1160,
+   "w": 1280,
+   "h": 1000,
+   "title": "6 · Historique avant / après",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Settings.dc.html": {
+   "x": 0,
+   "y": 2600,
+   "w": 1280,
+   "h": 900,
+   "title": "7 · Réglages et matériel",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Sidebar.dc.html": {
+   "x": 1360,
+   "y": 2600,
+   "w": 232,
+   "h": 820,
+   "title": "Composant · Barre latérale"
+  },
+  "VideoStage.dc.html": {
+   "x": 1672,
+   "y": 2600,
+   "w": 960,
+   "h": 540,
+   "title": "Composant · Scène vidéo + squelette"
+  },
+  "Calibration.dc.html": {
+   "x": 0,
+   "y": 3760,
+   "w": 1280,
+   "h": 900,
+   "title": "8 · Calibration",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Recording.dc.html": {
+   "x": 1360,
+   "y": 3760,
+   "w": 1280,
+   "h": 820,
+   "title": "9 · Enregistrement et analyse",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ReportLow.dc.html": {
+   "x": 2720,
+   "y": 3760,
+   "w": 1280,
+   "h": 960,
+   "title": "10 · Rapport – fiabilité insuffisante",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Asymmetry.dc.html": {
+   "x": 0,
+   "y": 4940,
+   "w": 1280,
+   "h": 1000,
+   "title": "11 · Asymétrie gauche / droite",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Adjust.dc.html": {
+   "x": 1360,
+   "y": 4940,
+   "w": 1280,
+   "h": 900,
+   "title": "12 · Noter le réglage",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BikeMode.dc.html": {
+   "x": 2720,
+   "y": 4940,
+   "w": 1280,
+   "h": 720,
+   "title": "13 · Mode vélo (lisible à 3 m)",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "FirstRun.dc.html": {
+   "x": 0,
+   "y": 6160,
+   "w": 1280,
+   "h": 860,
+   "title": "14 · Premier lancement",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Errors.dc.html": {
+   "x": 1360,
+   "y": 6160,
+   "w": 1280,
+   "h": 1180,
+   "title": "15 · États d'erreur"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Session.dc.html",
+  "Pairing.dc.html",
+  "Live.dc.html",
+  "Report.dc.html",
+  "History.dc.html",
+  "Settings.dc.html",
+  "Sidebar.dc.html",
+  "VideoStage.dc.html",
+  "Calibration.dc.html",
+  "Recording.dc.html",
+  "ReportLow.dc.html",
+  "Asymmetry.dc.html",
+  "Adjust.dc.html",
+  "BikeMode.dc.html",
+  "FirstRun.dc.html",
+  "Errors.dc.html"
+ ],
+ "notes": {},
+ "designSystems": [
+  {
+   "title": "OpenBikeFit",
+   "namespace": "openbikefit",
+   "artifact": "https://claude.ai/artifact/888sBsXLRs6exwVV8GNAtZ",
+   "version": null,
+   "copiedAt": "2026-12-19T21:40:00Z"
+  }
+ ]
+}

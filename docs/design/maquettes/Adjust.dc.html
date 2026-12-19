@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Noter le réglage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+a{color:#8DB4FF}a:hover{color:#B5CEFF}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  <div style="flex: 0 0 232px; display: flex; background: #171B20; border-right: 1px solid #2A3038">
+    <dc-import name="Sidebar" active="history" hint-size="232px,820px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 880px">
+    <header style="display: flex; flex-direction: column; gap: 4px">
+      <a href="Report.dc.html" style="font-size: 14px; text-decoration: none">← Retour au rapport</a>
+      <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600">Qu'avez-vous changé ?</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 22px; color: #9AA3AD">Notez le réglage avant de refilmer : l'historique pourra relier chaque changement à son effet.</p>
+    </header>
+
+    <section aria-labelledby="sugg" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px 20px; border-radius: 14px; background: #283112; border: 1px solid #4A5A1C">
+      <span id="sugg" style="flex: 1 1 320px; font-size: 15px">Recommandé : <strong>remonter le cintre d'environ 10 mm</strong> (5 à 15 mm)</span>
+      <button type="button" onClick="{{applySugg}}" style="min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #C8F03C; background: transparent; color: #C8F03C; font-size: 14px; font-weight: 600; cursor: pointer">Reprendre cette valeur</button>
+    </section>
+
+    <section aria-labelledby="parts" style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 8px 20px">
+      <h2 id="parts" style="position: absolute; left: -9999px">Réglages</h2>
+      <sc-for list="{{parts}}" as="p" hint-placeholder-count="6">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid #2A3038">
+          <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px; font-weight: 500">{{p.label}}</span>
+            <span style="font-size: 12px; color: #9AA3AD">{{p.hint}}</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <button type="button" aria-label="{{p.minusLabel}}" onClick="{{p.minus}}" style="width: 44px; height: 44px; border-radius: 8px; border: 1px solid #4A535E; background: #0F1215; color: #E8ECEF; font-size: 20px; cursor: pointer">−</button>
+            <output style="{{p.valueStyle}}">{{p.text}}</output>
+            <button type="button" aria-label="{{p.plusLabel}}" onClick="{{p.plus}}" style="width: 44px; height: 44px; border-radius: 8px; border: 1px solid #4A535E; background: #0F1215; color: #E8ECEF; font-size: 20px; cursor: pointer">+</button>
+          </div>
+        </div>
+      </sc-for>
+      <label style="display: flex; flex-direction: column; gap: 6px; padding: 16px 0 12px; font-size: 13px; color: #9AA3AD">Note (facultatif)
+        <textarea rows="2" style="padding: 10px 12px; border-radius: 8px; border: 1px solid #4A535E; background: #080A0C; color: #E8ECEF; font: inherit; font-size: 14px; resize: vertical">Entretoise de 10 mm déplacée sous la potence.</textarea>
+      </label>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+      <span style="font-size: 14px; color: #9AA3AD">Révision 5 : <span style="color: #E8ECEF">{{summary}}</span></span>
+      <a href="Live.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 8px; background: #C8F03C; color: #0F1215; text-decoration: none; font-size: 15px; font-weight: 600">Enregistrer et refilmer</a>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { seat: 0, setback: 0, bar: 0, stem: 0, cleat: 0, crank: 0 }; }
+  renderVals() {
+    const defs = [
+      { id: 'seat', label: 'Hauteur de selle', hint: 'Mesurée du pédalier au creux de la selle', step: 1 },
+      { id: 'setback', label: 'Recul de selle', hint: 'Positif : selle vers l\u2019arrière', step: 1 },
+      { id: 'bar', label: 'Hauteur du cintre', hint: 'Entretoises sous la potence', step: 5 },
+      { id: 'stem', label: 'Longueur de potence', hint: 'Changement de potence', step: 10 },
+      { id: 'cleat', label: 'Cales (avant / arrière)', hint: 'Positif : cale vers l\u2019arrière', step: 1 },
+      { id: 'crank', label: 'Longueur de manivelle', hint: 'Rarement modifiée', step: 2.5 }
+    ];
+    const st = this.state;
+    const fmt = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + String(Math.abs(v)).replace('.', ',') + ' mm';
+    const parts = defs.map((d) => {
+      const v = st[d.id];
+      return { ...d, text: v === 0 ? 'inchangé' : fmt(v),
+        valueStyle: 'min-width: 104px; text-align: center; font-family: JetBrains Mono, monospace; font-size: 16px; font-weight: 600; color: ' + (v === 0 ? '#9AA3AD' : '#C8F03C'),
+        minusLabel: d.label + ' : diminuer de ' + d.step + ' mm', plusLabel: d.label + ' : augmenter de ' + d.step + ' mm',
+        minus: () => this.setState({ [d.id]: v - d.step }), plus: () => this.setState({ [d.id]: v + d.step }) };
+    });
+    const changed = parts.filter((p) => st[p.id] !== 0).map((p) => p.label.toLowerCase() + ' ' + fmt(st[p.id]));
+    return { parts, summary: changed.length ? changed.join(', ') : 'aucun changement noté', applySugg: () => this.setState({ bar: 10 }) };
+  }
+}
+</script>
+</body>
+</html>

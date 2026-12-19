@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Appairer le téléphone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+a{color:#8DB4FF}a:hover{color:#B5CEFF}
+</style>
+</helmet>
+<div style="min-height: 820px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  <div style="flex: 0 0 232px; display: flex; background: #171B20; border-right: 1px solid #2A3038">
+    <dc-import name="Sidebar" active="session" hint-size="232px,820px"></dc-import>
+  </div>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1100px">
+    <header style="display: flex; flex-direction: column; gap: 4px">
+      <a href="Session.dc.html" style="font-size: 14px; text-decoration: none">← Retour au cadrage</a>
+      <h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 600">Utiliser votre téléphone comme caméra</h1>
+      <p style="margin: 0; font-size: 15px; color: #9AA3AD">La vidéo passe directement du téléphone à ce PC, sur votre réseau local. Un relais en ligne sert seulement à établir la connexion ; il ne voit jamais l'image.</p>
+    </header>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch">
+      <section aria-labelledby="qr" style="flex: 1 1 340px; min-width: 0; background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; align-items: center; gap: 16px">
+        <h2 id="qr" style="margin: 0; font-size: 17px; font-weight: 600; align-self: flex-start">Scannez avec l'appareil photo du téléphone</h2>
+        <div role="img" aria-label="Code QR d'appairage" style="background: #FFFFFF; padding: 16px; border-radius: 14px">
+          <div style="display: grid; grid-template-columns: repeat(25, 9px); grid-auto-rows: 9px">
+            <sc-for list="{{cells}}" as="c" hint-placeholder-count="625">
+              <span style="{{c.style}}"></span>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; font-size: 14px">
+          <span style="width: 10px; height: 10px; border-radius: 5px; background: #F5B841"></span>
+          <span>En attente du téléphone</span>
+          <span style="font-family: 'JetBrains Mono', monospace; color: #9AA3AD">· expire dans 4:32</span>
+        </div>
+        <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #4A535E; background: transparent; color: #E8ECEF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Générer un nouveau code</button>
+      </section>
+
+      <section aria-labelledby="steps" style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #171B20; border: 1px solid #2A3038; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+          <h2 id="steps" style="margin: 0; font-size: 17px; font-weight: 600">Avant de scanner</h2>
+          <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px">
+            <sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+              <li style="display: flex; gap: 12px; align-items: flex-start">
+                <span style="flex: none; width: 26px; height: 26px; border-radius: 13px; background: #283112; color: #C8F03C; display: inline-flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600">{{s.n}}</span>
+                <span style="display: flex; flex-direction: column; gap: 2px">
+                  <span style="font-size: 15px; font-weight: 500">{{s.title}}</span>
+                  <span style="font-size: 13px; line-height: 18px; color: #9AA3AD">{{s.detail}}</span>
+                </span>
+              </li>
+            </sc-for>
+          </ol>
+        </div>
+        <div style="background: #0F1215; border: 1px solid #2A3038; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+          <h3 style="margin: 0; font-size: 15px; font-weight: 600">La connexion ne s'établit pas ?</h3>
+          <p style="margin: 0; font-size: 13px; line-height: 19px; color: #9AA3AD">Les réseaux Wi-Fi « invité » isolent souvent les appareils. Sous Windows, autorisez OpenBikeFit quand le pare-feu le demande. Sinon, filmez avec l'appli caméra du téléphone puis importez le fichier.</p>
+          <a href="Session.dc.html" style="font-size: 14px; font-weight: 500; text-decoration: none">Importer une vidéo du téléphone</a>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const N = 25;
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const finder = (r, c) => {
+      const inBox = (r0, c0) => r >= r0 && r < r0 + 7 && c >= c0 && c < c0 + 7;
+      for (const [r0, c0] of [[0, 0], [0, N - 7], [N - 7, 0]]) {
+        if (inBox(r0, c0)) {
+          const y = r - r0, x = c - c0;
+          return (y === 0 || y === 6 || x === 0 || x === 6 || (y >= 2 && y <= 4 && x >= 2 && x <= 4)) ? 1 : 0;
+        }
+        if (r >= r0 - 1 && r <= r0 + 7 && c >= c0 - 1 && c <= c0 + 7) return 0;
+      }
+      return null;
+    };
+    const cells = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const f = finder(r, c);
+      const on = f === null ? rnd() > 0.52 : f === 1;
+      cells.push({ style: 'display: block; width: 9px; height: 9px; background: ' + (on ? '#0F1215' : '#FFFFFF') });
+    }
+    return {
+      cells,
+      steps: [
+        { n: '1', title: 'Même Wi-Fi', detail: 'Le téléphone et ce PC doivent être sur le même réseau.' },
+        { n: '2', title: 'Téléphone sur trépied', detail: 'À hauteur du pédalier, à environ 3 m, perpendiculaire au vélo.' },
+        { n: '3', title: 'Objectif principal (1×)', detail: 'Évitez le mode 0,5× : le grand-angle déforme les angles.' },
+        { n: '4', title: 'Écran allumé', detail: 'La page garde l\u2019écran actif ; ne verrouillez pas le téléphone pendant l\u2019enregistrement.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
