@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "note": "Registry of pose models. Weights are never committed: they are downloaded to bench/data/models/ (benchmark) or to the user data folder (app). 'sha256' is filled after the first verified download.",
+  "models": [
+    {
+      "id": "rtmpose-m-halpe26",
+      "runtime": "rtmpose",
+      "schema": "halpe26",
+      "detector": "yolox-m-humanart",
+      "input_size": [
+        192,
+        256
+      ],
+      "file": "rtmpose-m-halpe26/20230831/rtmpose_onnx/rtmpose-m_simcc-body7_pt-body7-halpe26_700e-256x192-4d3e73dd_20230605/end2end.onnx",
+      "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-m_simcc-body7_pt-body7-halpe26_700e-256x192-4d3e73dd_20230605.zip",
+      "code_license": "Apache-2.0",
+      "weights_license": "Apache-2.0 (OpenMMLab release)",
+      "training_data_caveat": "Trained on body7 (AI Challenger, COCO, CrowdPose, MPII, sub-JHMDB, Halpe, PoseTrack18); dataset licences not verified by upstream (rtmlib issue #65).",
+      "heel_toe": true,
+      "sha256": "55b81170e236040b59fc792ad0a8315301ac4c079a3bdb1095d838aad3088d18",
+      "download_bytes": 52089522
+    },
+    {
+      "id": "rtmpose-x-halpe26",
+      "runtime": "rtmpose",
+      "schema": "halpe26",
+      "detector": "yolox-m-humanart",
+      "input_size": [
+        288,
+        384
+      ],
+      "file": "rtmpose-x-halpe26/20230831/rtmpose_onnx/rtmpose-x_simcc-body7_pt-body7-halpe26_700e-384x288-7fb6e239_20230606/end2end.onnx",
+      "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/rtmpose-x_simcc-body7_pt-body7-halpe26_700e-384x288-7fb6e239_20230606.zip",
+      "code_license": "Apache-2.0",
+      "weights_license": "Apache-2.0 (OpenMMLab release)",
+      "training_data_caveat": "Same as rtmpose-m-halpe26.",
+      "heel_toe": true,
+      "sha256": "0c33d9ba030e7011686e6a7f48fd85df383378216f2f5765ae389c1828685e68",
+      "download_bytes": 186431237
+    },
+    {
+      "id": "rtmo-m",
+      "runtime": "rtmo",
+      "schema": "coco17",
+      "file": "rtmo-m/end2end.onnx",
+      "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmo/onnx_sdk/rtmo-m_16xb16-600e_body7-640x640-39e78cc4_20231211.zip",
+      "code_license": "Apache-2.0",
+      "weights_license": "Apache-2.0 (OpenMMLab release)",
+      "training_data_caveat": "Same body7 caveat.",
+      "heel_toe": false,
+      "sha256": "6b9d3be1323cc030444f731bbe593ea61f59b9481e23da2f8b60cb4b72136e16",
+      "download_bytes": 82659451
+    },
+    {
+      "id": "mediapipe-heavy",
+      "runtime": "mediapipe",
+      "schema": "blazepose33",
+      "file": "mediapipe/pose_landmarker_heavy.task",
+      "url": "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Heavy/resolve/main/pose_landmarker_heavy.task",
+      "code_license": "Apache-2.0",
+      "weights_license": "Apache-2.0 (model card: trained on consented AR and fitness images)",
+      "training_data_caveat": null,
+      "heel_toe": true,
+      "sha256": "64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b",
+      "download_bytes": 30664242
+    },
+    {
+      "id": "mediapipe-full",
+      "runtime": "mediapipe",
+      "schema": "blazepose33",
+      "file": "mediapipe/pose_landmarker_full.task",
+      "url": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task",
+      "code_license": "Apache-2.0",
+      "weights_license": "Apache-2.0",
+      "training_data_caveat": null,
+      "heel_toe": true,
+      "sha256": "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad",
+      "download_bytes": 9398198
+    },
+    {
+      "id": "yolox-m-humanart",
+      "runtime": "detector",
+      "file": "yolox-m-humanart/20230928/yolox_onnx/yolox_m_8xb8-300e_humanart-c2c7a14a/end2end.onnx",
+      "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/yolox_m_8xb8-300e_humanart-c2c7a14a.zip",
+      "code_license": "Apache-2.0",
+      "weights_license": "Apache-2.0 (OpenMMLab release)",
+      "training_data_caveat": "Trained on COCO + HumanArt.",
+      "heel_toe": null,
+      "sha256": "a000224fd8ba283202bc62d4a5fcdfe353adb9f468777dbac1ea2ada2093adde",
+      "download_bytes": 94223081
+    }
+  ],
+  "excluded": [
+    {
+      "id": "ultralytics-yolo-pose",
+      "reason": "AGPL-3.0"
+    },
+    {
+      "id": "sapiens",
+      "reason": "CC BY-NC 4.0 (non-commercial)"
+    },
+    {
+      "id": "dwpose / rtmw / vitpose++ wholebody",
+      "reason": "Trained on COCO-WholeBody (annotations CC BY-NC 4.0); commercial-use status unclear. Kept out of the first round."
+    }
+  ]
+}

@@ -7,3 +7,17 @@ Thumbs.db
 *.log
 .env
 .claude/settings.local.json
+
+# Python
+__pycache__/
+*.pyc
+.venv*/
+.pytest_cache/
+
+# Benchmark media: weights, videos, images, tracks (never committed)
+bench/data/
+*.onnx
+*.task
+*.mp4
+*.mov
+*.egg-info/
