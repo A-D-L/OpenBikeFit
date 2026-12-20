@@ -320,6 +320,35 @@
         "title": "CaptureOut",
         "type": "object"
       },
+      "EventMessage": {
+        "discriminator": {
+          "mapping": {
+            "job.done": "#/components/schemas/JobDoneEvent",
+            "job.failed": "#/components/schemas/JobFailedEvent",
+            "job.progress": "#/components/schemas/JobProgressEvent",
+            "live.angles": "#/components/schemas/LiveAnglesEvent",
+            "live.status": "#/components/schemas/LiveStatusEvent"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/JobProgressEvent"
+          },
+          {
+            "$ref": "#/components/schemas/JobDoneEvent"
+          },
+          {
+            "$ref": "#/components/schemas/JobFailedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/LiveAnglesEvent"
+          },
+          {
+            "$ref": "#/components/schemas/LiveStatusEvent"
+          }
+        ]
+      },
       "FindingOut": {
         "additionalProperties": false,
         "properties": {
@@ -405,6 +434,109 @@
         "title": "Health",
         "type": "object"
       },
+      "JobDoneEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/JobDonePayload"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "number"
+          },
+          "type": {
+            "const": "job.done",
+            "default": "job.done",
+            "title": "Type",
+            "type": "string"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "payload"
+        ],
+        "title": "JobDoneEvent",
+        "type": "object"
+      },
+      "JobDonePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "capture_id": {
+            "title": "Capture Id",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "session_id",
+          "capture_id"
+        ],
+        "title": "JobDonePayload",
+        "type": "object"
+      },
+      "JobFailedEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/JobFailedPayload"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "number"
+          },
+          "type": {
+            "const": "job.failed",
+            "default": "job.failed",
+            "title": "Type",
+            "type": "string"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "payload"
+        ],
+        "title": "JobFailedEvent",
+        "type": "object"
+      },
+      "JobFailedPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "error"
+        ],
+        "title": "JobFailedPayload",
+        "type": "object"
+      },
       "JobOut": {
         "additionalProperties": false,
         "properties": {
@@ -468,6 +600,140 @@
         "title": "JobOut",
         "type": "object"
       },
+      "JobProgressEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/JobProgressPayload"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "number"
+          },
+          "type": {
+            "const": "job.progress",
+            "default": "job.progress",
+            "title": "Type",
+            "type": "string"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "payload"
+        ],
+        "title": "JobProgressEvent",
+        "type": "object"
+      },
+      "JobProgressPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "number"
+          }
+        },
+        "required": [
+          "job_id",
+          "progress"
+        ],
+        "title": "JobProgressPayload",
+        "type": "object"
+      },
+      "LiveAnglesEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/LiveAnglesPayload"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "number"
+          },
+          "type": {
+            "const": "live.angles",
+            "default": "live.angles",
+            "title": "Type",
+            "type": "string"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "payload"
+        ],
+        "title": "LiveAnglesEvent",
+        "type": "object"
+      },
+      "LiveAnglesPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "angles": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Angles",
+            "type": "object"
+          },
+          "frame_id": {
+            "title": "Frame Id",
+            "type": "integer"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "number"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
+          "ts_source": {
+            "title": "Ts Source",
+            "type": "number"
+          }
+        },
+        "required": [
+          "frame_id",
+          "ts_source",
+          "side",
+          "angles",
+          "latency_ms"
+        ],
+        "title": "LiveAnglesPayload",
+        "type": "object"
+      },
       "LiveStartRequest": {
         "additionalProperties": false,
         "properties": {
@@ -494,6 +760,36 @@
           }
         },
         "title": "LiveStartRequest",
+        "type": "object"
+      },
+      "LiveStatusEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/LiveStatusOut"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "number"
+          },
+          "type": {
+            "const": "live.status",
+            "default": "live.status",
+            "title": "Type",
+            "type": "string"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "payload"
+        ],
+        "title": "LiveStatusEvent",
         "type": "object"
       },
       "LiveStatusOut": {
@@ -659,6 +955,93 @@
           "supported"
         ],
         "title": "ModelOut",
+        "type": "object"
+      },
+      "PreviewHeader": {
+        "additionalProperties": false,
+        "description": "JSON header of a binary preview message: ``uint32 LE length | header | JPEG``.",
+        "properties": {
+          "frame_id": {
+            "title": "Frame Id",
+            "type": "integer"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "jpeg_height": {
+            "title": "Jpeg Height",
+            "type": "integer"
+          },
+          "jpeg_width": {
+            "title": "Jpeg Width",
+            "type": "integer"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
+          "ts_source": {
+            "title": "Ts Source",
+            "type": "number"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "frame_id",
+          "ts_source",
+          "width",
+          "height",
+          "jpeg_width",
+          "jpeg_height",
+          "side",
+          "points"
+        ],
+        "title": "PreviewHeader",
         "type": "object"
       },
       "Problem": {

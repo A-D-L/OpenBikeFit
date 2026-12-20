@@ -26,11 +26,26 @@ def _dump(data: Any) -> str:
 
 
 def generate(out: Path, scratch: Path) -> list[Path]:
-    config = Config(data_dir=scratch, models_dir=scratch / "models", manifest=scratch / "none.json",
-                    simulated=True)
+    config = Config(
+        data_dir=scratch,
+        models_dir=scratch / "models",
+        manifest=scratch / "none.json",
+        simulated=True,
+    )
     app = create_app(build_services(config, "contracts"))
+    openapi = app.openapi()
+    # WebSocket messages are not routes: add their schemas to the OpenAPI components so that a
+    # single generator gives the interface every type (EventMessage, PreviewHeader).
+    ref = "#/components/schemas/{model}"
+    events = TypeAdapter(EventMessage).json_schema(ref_template=ref)
+    preview = PreviewHeader.model_json_schema(ref_template=ref)
+    schemas = openapi.setdefault("components", {}).setdefault("schemas", {})
+    schemas.update(events.pop("$defs", {}))
+    schemas.update(preview.pop("$defs", {}))
+    schemas["EventMessage"] = events
+    schemas["PreviewHeader"] = preview
     files = {
-        out / "openapi.json": app.openapi(),
+        out / "openapi.json": openapi,
         out / "events.schema.json": TypeAdapter(EventMessage).json_schema(),
         out / "preview.schema.json": PreviewHeader.model_json_schema(),
     }
@@ -46,7 +61,7 @@ def main() -> None:
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("contracts")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         for path in generate(out, Path(tmp)):
-            print(path)  # noqa: T201 (CLI output)
+            print(path)
 
 
 if __name__ == "__main__":
