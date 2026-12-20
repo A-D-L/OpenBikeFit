@@ -31,7 +31,7 @@ from openbikefit.adapters.api.hub import PREVIEW_QUEUE_SIZE, Hub
 from openbikefit.adapters.api.jobs import JobManager
 from openbikefit.adapters.api.models import ModelInstaller, Progress
 from openbikefit.adapters.api.preview import PreviewPublisher, SummaryPublisher
-from openbikefit.adapters.api.schemas import EventMessage, ModelOut, VersionInfo
+from openbikefit.adapters.api.schemas import AgentOut, EventMessage, ModelOut, VersionInfo
 from openbikefit.adapters.api.security import new_secret
 from openbikefit.adapters.capture.frames import read_frame
 from openbikefit.adapters.capture.recorder import OpenCvRecorder, discard_recording
@@ -43,6 +43,7 @@ from openbikefit.adapters.inference.factory import (
 )
 from openbikefit.adapters.inference.fake import SimulatedPoseProcessor
 from openbikefit.adapters.inference.registry import ModelRegistry
+from openbikefit.adapters.mcp.server import Consultation, create_server
 from openbikefit.adapters.phone_link.relay import RelayConfig
 from openbikefit.adapters.phone_link.simulated import SimulatedPairing
 from openbikefit.adapters.phone_link.webrtc import RelayPairing
@@ -95,12 +96,25 @@ def relay_from_env() -> RelayConfig | None:
 
 def _find_manifest() -> Path:
     """``models/manifest.json`` of the repository in development, or next to the package."""
+    return _find_repo_file(Path("models") / "manifest.json")
+
+
+def _find_repo_file(relative: Path) -> Path:
     here = Path(__file__).resolve()
     for parent in here.parents:
-        candidate = parent / "models" / "manifest.json"
+        candidate = parent / relative
         if candidate.is_file():
             return candidate
-    return here.parent / "manifest.json"
+    return here.parent / relative.name
+
+
+LITERATURE = Path("docs") / "BIKEFITTING.md"
+LITERATURE_MISSING = "The literature synthesis is not installed with this engine."
+
+
+def read_literature() -> str:
+    path = _find_repo_file(LITERATURE)
+    return path.read_text(encoding="utf-8") if path.is_file() else LITERATURE_MISSING
 
 
 class LazyProcessor:
@@ -260,6 +274,16 @@ def build_services(config: Config, secret: str) -> Services:
         extra_origins=config.extra_origins,
         pairing=pairing,
         installer=installer,
+        agent=agent_launch(config.data_dir),
+    )
+
+
+def agent_launch(data_dir: Path) -> AgentOut:
+    """The command an agent client runs: this Python, on the same data folder."""
+    return AgentOut(
+        server="openbikefit",
+        command=sys.executable,
+        args=["-m", "openbikefit.mcp", "--data-dir", str(data_dir)],
     )
 
 
@@ -341,3 +365,39 @@ def main(argv: list[str] | None = None) -> None:
     log.info("engine listening on %s:%d (data in %s)", LOOPBACK, port, config.data_dir)
     server = uvicorn.Server(uvicorn.Config(app, log_level=args.log_level.lower(), access_log=False))
     server.run(sockets=[sock])
+
+
+def build_consultation(data_dir: Path) -> Consultation:
+    """What an AI agent may read through MCP: sessions, questionnaire, advice, knowledge."""
+    repo = SqliteRepository(data_dir / "openbikefit.sqlite3")
+    sessions = SessionQueries(repo, ParquetTrackStore(data_dir / "tracks"))
+    profiles = ProfileCatalog(data_dir / "profiles")
+
+    def new_id() -> str:
+        return uuid.uuid4().hex
+
+    def now() -> datetime:
+        return datetime.now(UTC)
+
+    return Consultation(
+        sessions=sessions,
+        advisor=FitAdvisor(repo, sessions, profiles.get),
+        bikes=BikeCatalog(repo, sessions, new_id, now),
+        profiles=profiles.all,
+        literature=read_literature(),
+    )
+
+
+def mcp_main(argv: list[str] | None = None) -> None:
+    """``python -m openbikefit.mcp``: the MCP server an agent client launches (stdio).
+
+    It reads the same data folder as the application; the application need not be running.
+    stdout carries the protocol, so logs go to stderr.
+    """
+    parser = argparse.ArgumentParser(prog="openbikefit-mcp")
+    parser.add_argument("--data-dir", type=Path, default=None)
+    parser.add_argument("--log-level", default="WARNING")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=args.log_level, stream=sys.stderr)
+    data_dir: Path = args.data_dir or Config.default().data_dir
+    create_server(build_consultation(data_dir)).run("stdio")

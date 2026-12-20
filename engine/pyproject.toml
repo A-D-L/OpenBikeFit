@@ -18,10 +18,12 @@ dependencies = [
     "aiortc>=1.10",
     "websockets>=13",
     "segno>=1.6",
+    "mcp>=1.20",
 ]
 
 [project.scripts]
 openbikefit-engine = "openbikefit.engine:main"
+openbikefit-mcp = "openbikefit.bootstrap:mcp_main"
 
 [build-system]
 requires = ["hatchling"]

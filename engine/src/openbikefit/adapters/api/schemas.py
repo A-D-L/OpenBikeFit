@@ -42,6 +42,14 @@ class Health(Model):
     status: Literal["ok"] = "ok"
 
 
+class AgentOut(Model):
+    """How an AI agent client launches the MCP server on this computer (docs/AGENT.md)."""
+
+    server: str = Field(description="Name to give the server in the client's configuration")
+    command: str
+    args: list[str]
+
+
 class VersionInfo(Model):
     engine: str
     protocol: int

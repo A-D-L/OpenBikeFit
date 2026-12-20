@@ -100,6 +100,35 @@
         "title": "AdviceOut",
         "type": "object"
       },
+      "AgentOut": {
+        "additionalProperties": false,
+        "description": "How an AI agent client launches the MCP server on this computer (docs/AGENT.md).",
+        "properties": {
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Args",
+            "type": "array"
+          },
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "server": {
+            "description": "Name to give the server in the client's configuration",
+            "title": "Server",
+            "type": "string"
+          }
+        },
+        "required": [
+          "server",
+          "command",
+          "args"
+        ],
+        "title": "AgentOut",
+        "type": "object"
+      },
       "AnalysisOut": {
         "additionalProperties": false,
         "properties": {
@@ -3500,6 +3529,72 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/agent": {
+      "get": {
+        "operationId": "agent_agent_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Agent"
+      }
+    },
     "/analyses": {
       "post": {
         "operationId": "start_analysis_analyses_post",
