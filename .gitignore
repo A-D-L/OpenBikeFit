@@ -39,3 +39,6 @@ apps/desktop/src-tauri/gen/
 
 # Generated from contracts/ (pnpm gen:api)
 apps/desktop/src/shared/api/schema.gen.ts
+
+# Engine bundled by the installer build (apps/desktop/scripts/bundle_engine.py)
+apps/desktop/src-tauri/engine-bundle/

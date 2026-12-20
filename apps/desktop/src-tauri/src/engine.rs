@@ -5,7 +5,7 @@
 //! prints on stdout, and stops the engine when the window closes.
 
 use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -51,13 +51,38 @@ pub fn parse_ready(line: &str) -> Option<u16> {
     (ready.event == "ready").then_some(ready.port)
 }
 
+/// Where the installer puts the engine (`tauri.bundle.json`), under the app's resources.
+const BUNDLED_ENGINE: &str = "engine";
+
+/// Interpreter of the engine bundled by the installer, if this build has one (issue #29).
+pub fn bundled_python(resource_dir: &Path) -> Option<PathBuf> {
+    let root = resource_dir.join(BUNDLED_ENGINE).join("python");
+    let python = if cfg!(windows) {
+        root.join("python.exe")
+    } else {
+        root.join("bin").join("python3")
+    };
+    python.is_file().then_some(python)
+}
+
 /// How to run the engine.
 ///
-/// `OBF_ENGINE` names an engine executable (packaged builds, issue #29). Otherwise, in
-/// development, the engine runs from the uv workspace two levels above this crate.
-pub fn engine_command() -> Command {
+/// `OBF_ENGINE` names an engine executable (manual tests). An installed app runs the engine
+/// it bundles, with its data in `data_dir`: never in the install folder, which an uninstall
+/// may remove. Otherwise, in development, the engine runs from the uv workspace two levels
+/// above this crate.
+pub fn engine_command(resource_dir: Option<&Path>, data_dir: Option<&Path>) -> Command {
     if let Ok(exe) = std::env::var("OBF_ENGINE") {
         return Command::new(exe);
+    }
+    if let Some(python) = resource_dir.and_then(bundled_python) {
+        let mut cmd = Command::new(python);
+        // -I: ignore PYTHON* variables and the user's site-packages, run only what we ship.
+        cmd.args(["-I", "-m", "openbikefit.engine"]);
+        if let Some(dir) = data_dir {
+            cmd.env("OBF_DATA_DIR", dir);
+        }
+        return cmd;
     }
     let workspace = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let mut cmd = Command::new("uv");
@@ -168,5 +193,30 @@ mod tests {
         assert_eq!(engine.info().unwrap_err(), "starting");
         engine.fail("boom".into());
         assert_eq!(engine.info().unwrap_err(), "boom");
+    }
+
+    #[test]
+    fn finds_the_bundled_engine_only_when_installed() {
+        let dir = std::env::temp_dir().join("obf-bundle-test");
+        assert_eq!(bundled_python(&dir), None);
+        let python = if cfg!(windows) {
+            dir.join("engine/python/python.exe")
+        } else {
+            dir.join("engine/python/bin/python3")
+        };
+        std::fs::create_dir_all(python.parent().unwrap()).unwrap();
+        std::fs::write(&python, b"").unwrap();
+        assert_eq!(bundled_python(&dir), Some(python));
+        let cmd = engine_command(Some(&dir), Some(Path::new("data")));
+        if std::env::var("OBF_ENGINE").is_err() {
+            let args: Vec<_> = cmd.get_args().collect();
+            assert_eq!(args, ["-I", "-m", "openbikefit.engine"]);
+            let data = cmd
+                .get_envs()
+                .find(|(k, _)| *k == "OBF_DATA_DIR")
+                .and_then(|(_, v)| v);
+            assert_eq!(data, Some(std::ffi::OsStr::new("data")));
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

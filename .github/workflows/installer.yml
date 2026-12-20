@@ -2,8 +2,10 @@ name: Windows installer (test build)
 
 # Builds the Windows installer as a CI artifact, for testing on a real machine. Nothing is
 # published: no tag, no release. Runs on demand, or on a pull request labelled "installer".
-# Technical preview: the Python engine is not bundled yet (issue #29), so the installed app
-# needs OBF_ENGINE pointing at an engine executable (CONTRIBUTING.md, "Tester l'installateur Windows").
+# The installer carries the Python engine (issue #29): a standalone CPython with the locked
+# dependencies and onnxruntime-directml, which runs on any DirectX 12 GPU and falls back to the
+# CPU. Nothing to install or configure on the user's machine. Test builds only: PyAV ships
+# FFmpeg under the GPL, to settle before a public release (ARCHITECTURE.md §18).
 
 on:
   workflow_dispatch:
@@ -34,10 +36,21 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri
+      - uses: astral-sh/setup-uv@v6
       - name: Install
         run: pnpm install --frozen-lockfile
+      - name: Bundle the engine
+        run: uv run --no-project python apps/desktop/scripts/bundle_engine.py --out apps/desktop/src-tauri/engine-bundle
       - name: Build
-        run: pnpm --filter @openbikefit/desktop tauri build --bundles nsis
+        run: pnpm --filter @openbikefit/desktop tauri build --bundles nsis --config src-tauri/tauri.bundle.json
+      # The engine must sit where the shell looks for it, and start with DirectML available.
+      - name: Check the bundled engine
+        shell: bash
+        run: |
+          python=apps/desktop/src-tauri/target/release/engine/python/python.exe
+          test -f "$python"
+          "$python" -I -c "import onnxruntime as o; p = o.get_available_providers(); print(p); assert 'DmlExecutionProvider' in p"
+          "$python" -I -m openbikefit.engine --help
       - uses: actions/upload-artifact@v4
         with:
           name: openbikefit-windows-installer
