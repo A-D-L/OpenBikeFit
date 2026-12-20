@@ -5,7 +5,13 @@ The policy is data: a versioned table, testable without any GPU. The first match
 
 from __future__ import annotations
 
+import logging
+import platform
+import subprocess
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+
+log = logging.getLogger(__name__)
 
 CPU = "CPUExecutionProvider"
 CUDA = "CUDAExecutionProvider"
@@ -72,3 +78,53 @@ def select_providers(
     if CPU not in chosen:
         chosen.append(CPU)
     return chosen
+
+
+# --- automatic choice for the installed engine ----------------------------------------------
+
+# Display adapters that are not a GPU: DirectML would run on the CPU through them, slower than
+# the CPU provider itself.
+SOFTWARE_ADAPTERS = ("microsoft basic", "remote display", "remotefx", "virtual", "hyper-v")
+GPU_QUERY_TIMEOUT_S = 10.0
+
+
+def real_gpus(adapters: Sequence[str]) -> list[str]:
+    """Display adapters that are actual GPUs."""
+    return [a for a in adapters if a and not any(s in a.lower() for s in SOFTWARE_ADAPTERS)]
+
+
+def auto_providers(available: Sequence[str], gpus: Sequence[str]) -> tuple[str, ...]:
+    """Fastest usable provider first, CPU last: what the live preview runs on.
+
+    CUDA when its pack is installed; DirectML (Windows installer) only with a real GPU; CoreML
+    on macOS. TensorRT is left out: it compiles each model for minutes on first use.
+    """
+    if CUDA in available:
+        return (CUDA, CPU)
+    if DIRECTML in available and real_gpus(gpus):
+        return (DIRECTML, CPU)
+    if COREML in available:
+        return (COREML, CPU)
+    return (CPU,)
+
+
+def windows_display_adapters(
+    run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> list[str]:
+    """Names of the display adapters (Windows); empty elsewhere or when the query fails."""
+    if platform.system() != "Windows":
+        return []
+    command = "(Get-CimInstance Win32_VideoController).Name"
+    try:
+        done = run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],
+            capture_output=True,
+            text=True,
+            timeout=GPU_QUERY_TIMEOUT_S,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        log.warning("could not list display adapters: %s", e)
+        return []
+    return [line.strip() for line in done.stdout.splitlines() if line.strip()]

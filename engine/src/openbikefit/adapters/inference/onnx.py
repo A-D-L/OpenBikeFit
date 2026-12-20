@@ -9,6 +9,7 @@ the ones validated by spike S7 (docs/spikes/S7-modeles-de-pose.md).
 from __future__ import annotations
 
 import hashlib
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,8 @@ from openbikefit.adapters.inference.mappings import MAPPINGS
 from openbikefit.adapters.inference.providers import CPU, select_providers
 from openbikefit.application.ports import Frame, ProcessorInfo
 from openbikefit.domain.skeleton import Kp, Pose, SkeletonCapabilities, to_canonical
+
+log = logging.getLogger(__name__)
 
 Image = NDArray[np.uint8]
 F32 = NDArray[np.float32]
@@ -47,6 +50,17 @@ def file_sha256(path: Path) -> str:
 
 
 def make_session(path: Path, providers: list[str]) -> ort.InferenceSession:
+    """A session on the preferred providers; back to the CPU if the accelerator fails."""
+    try:
+        return _session(path, providers)
+    except RuntimeError as e:  # onnxruntime's errors (a broken driver, no device) derive from it
+        if providers == [CPU]:
+            raise
+        log.warning("accelerator %s failed (%s): falling back to the CPU", providers[0], e)
+        return _session(path, [CPU])
+
+
+def _session(path: Path, providers: list[str]) -> ort.InferenceSession:
     options = ort.SessionOptions()
     options.intra_op_num_threads = CPU_THREADS
     options.inter_op_num_threads = 1

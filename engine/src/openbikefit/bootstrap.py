@@ -42,6 +42,11 @@ from openbikefit.adapters.inference.factory import (
     build_processor,
 )
 from openbikefit.adapters.inference.fake import SimulatedPoseProcessor
+from openbikefit.adapters.inference.providers import (
+    CPU,
+    auto_providers,
+    windows_display_adapters,
+)
 from openbikefit.adapters.inference.registry import ModelRegistry
 from openbikefit.adapters.mcp.server import Consultation, create_server
 from openbikefit.adapters.phone_link.relay import (
@@ -139,6 +144,19 @@ class LazyProcessor:
             return self._instance
 
 
+ACCELERATOR_ENV = "OBF_ACCELERATOR"  # "auto" (default) or "cpu"
+
+
+def live_providers() -> tuple[str, ...]:
+    """Live preview on the GPU when there is one (D12: the reference analysis stays on CPU)."""
+    if os.environ.get(ACCELERATOR_ENV, "auto").lower() == "cpu":
+        return (CPU,)
+    available = [str(p) for p in ort.get_available_providers()]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+    chosen = auto_providers(available, windows_display_adapters())
+    log.info("live preview providers: %s", ", ".join(chosen))
+    return chosen
+
+
 def build_services(config: Config, secret: str) -> Services:
     repo = SqliteRepository(config.data_dir / "openbikefit.sqlite3")
     tracks = ParquetTrackStore(config.data_dir / "tracks")
@@ -162,7 +180,7 @@ def build_services(config: Config, secret: str) -> Services:
             return SimulatedPoseProcessor()
         if registry is None:
             raise NotFoundError("model manifest not found")
-        return build_processor(registry, config.model_id)
+        return build_processor(registry, config.model_id, preferred=live_providers())
 
     reference, live = LazyProcessor(make_reference), LazyProcessor(make_live)
 
