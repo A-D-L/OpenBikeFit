@@ -36,7 +36,7 @@ describe("complete review", () => {
     expect(plan).toHaveTextContent("Maintenant");
     expect(plan).toHaveTextContent("Monter la selle 6 mm");
     expect(plan).toHaveTextContent("appuyé par la mesure");
-    expect(plan).toHaveTextContent("Taquet à l'angle naturel du pied (par 2 deg)");
+    expect(plan).toHaveTextContent("Taquet à l'angle naturel du pied (par 2°)");
     expect(within(review).getByTestId("hypotheses-0")).toHaveTextContent("Mesure : oui");
     expect(review).toHaveTextContent("Une vue de face permettrait");
     expect(within(review).getByTestId("fit-safety")).toHaveTextContent(

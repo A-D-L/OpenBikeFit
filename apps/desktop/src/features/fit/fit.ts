@@ -87,8 +87,12 @@ export interface StepText {
 
 /** i18n key and values of a plan step: "Monter la selle de 5 mm". */
 export function stepText(step: PlanStepOut): StepText {
-  const amount = step.step > 0 && step.unit ? `${formatStep(step.step)} ${step.unit}` : "";
+  const amount = step.step > 0 && step.unit ? formatAmount(step.step, step.unit) : "";
   return { key: `fit.adjust.${step.adjust}`, values: { amount } };
+}
+
+function formatAmount(value: number, unit: string): string {
+  return unit === "deg" ? `${formatStep(value)}°` : `${formatStep(value)} ${unit}`;
 }
 
 function formatStep(value: number): string {
