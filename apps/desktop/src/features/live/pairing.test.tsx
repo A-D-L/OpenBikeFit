@@ -72,4 +72,24 @@ describe("phone pairing", () => {
     pickPhone();
     expect(await screen.findByText(/n'est pas configuré/)).toBeInTheDocument();
   });
+
+  it("says when no pairing relay can be reached", async () => {
+    const { client } = fakeEngine({
+      "GET /pairing": () => ({
+        status: 200,
+        body: { state: "failed", error: "relay_unreachable" },
+      }),
+    });
+    render(<App client={client} initialPath="/live" />);
+    pickPhone();
+    expect(await screen.findByRole("alert")).toHaveTextContent("relais de jumelage");
+    expect(screen.getByText(/importez la vidéo/)).toBeInTheDocument();
+  });
+
+  it("says the video never goes through the Internet", async () => {
+    const { client } = fakeEngine();
+    render(<App client={client} initialPath="/live" />);
+    pickPhone();
+    expect(await screen.findByText(/ne passe jamais par Internet/)).toBeInTheDocument();
+  });
 });

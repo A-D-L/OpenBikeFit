@@ -1,8 +1,9 @@
-// Pairing with the engine through the relay (ARCHITECTURE.md §12).
+// Pairing with the engine through public relays (ARCHITECTURE.md §12).
 //
-// The QR code opens https://<host>/v1/camera/#room=<id>&key=<k>&relay=<wss url>. Everything is
-// after the "#": browsers never send the fragment to any server. The key (AES-GCM, 256 bits)
-// encrypts the offer and the answer, so the relay cannot swap the DTLS fingerprint in the SDP.
+// The QR code opens https://<host>/v1/camera/#room=<id>&key=<k>&relays=<wss,wss,...>. Everything
+// is after the "#": browsers never send the fragment to any server. The key (AES-GCM, 256 bits)
+// encrypts the offer and the answer, so no relay can read them or swap the DTLS fingerprint in
+// the SDP.
 
 export const PROTOCOL_VERSION = 1;
 const KEY_BYTES = 32;
@@ -12,7 +13,7 @@ const ROOM_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 export interface PairingParams {
   room: string;
   key: Uint8Array;
-  relay: URL;
+  relays: string[];
 }
 
 export class PairingError extends Error {
@@ -40,8 +41,8 @@ export function parseFragment(hash: string): PairingParams {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const room = params.get("room");
   const key = params.get("key");
-  const relay = params.get("relay");
-  if (!room || !key || !relay) throw new PairingError("missing");
+  const relayList = params.get("relays");
+  if (!room || !key || !relayList) throw new PairingError("missing");
   if (!ROOM_PATTERN.test(room)) throw new PairingError("bad_room");
   let keyBytes: Uint8Array;
   try {
@@ -50,25 +51,21 @@ export function parseFragment(hash: string): PairingParams {
     throw new PairingError("bad_key");
   }
   if (keyBytes.length !== KEY_BYTES) throw new PairingError("bad_key");
-  let relayUrl: URL;
-  try {
-    relayUrl = new URL(relay);
-  } catch {
-    throw new PairingError("bad_relay");
-  }
-  // Signalling must be encrypted in transit too, except on a developer's own machine.
-  const local = relayUrl.hostname === "localhost" || relayUrl.hostname === "127.0.0.1";
-  if (relayUrl.protocol !== "wss:" && !(local && relayUrl.protocol === "ws:")) {
-    throw new PairingError("bad_relay");
-  }
-  return { room, key: keyBytes, relay: relayUrl };
+  const relays = relayList.split(",").filter((r) => r !== "");
+  if (relays.length === 0 || !relays.every(secureRelay)) throw new PairingError("bad_relay");
+  return { room, key: keyBytes, relays };
 }
 
-/** WebSocket URL of the room for the camera role. */
-export function roomSocketUrl(p: PairingParams): string {
-  const url = new URL(`v1/rooms/${p.room}/ws`, p.relay.href.endsWith("/") ? p.relay : `${p.relay.href}/`);
-  url.searchParams.set("role", "camera");
-  return url.href;
+/** Signalling must be encrypted in transit too, except on a developer's own machine. */
+function secureRelay(relay: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(relay);
+  } catch {
+    return false;
+  }
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  return url.protocol === "wss:" || (local && url.protocol === "ws:");
 }
 
 export interface SignalMessage {

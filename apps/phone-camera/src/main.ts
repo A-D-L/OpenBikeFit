@@ -1,5 +1,6 @@
 // Camera page: scan the QR code, allow the camera, keep the phone still beside the bike.
 import { cameraConstraints, keepAwake, tuneSender } from "./camera";
+import { NostrChannel } from "./nostr";
 import {
   importKey,
   open,
@@ -7,7 +8,6 @@ import {
   type PairingParams,
   parseFragment,
   PROTOCOL_VERSION,
-  roomSocketUrl,
   seal,
 } from "./pairing";
 import "./style.css";
@@ -22,6 +22,8 @@ const TEXT = {
   failed:
     "La connexion directe a échoué (Wi-Fi invité ou isolé ?). Filmez avec l'appareil photo puis importez la vidéo sur l'ordinateur.",
   badLink: "Lien de jumelage invalide ou incomplet : rescannez le QR code.",
+  noRelay:
+    "Impossible de joindre les relais de jumelage : vérifiez la connexion Internet du téléphone, ou filmez puis importez la vidéo.",
   camera: "Accès à la caméra refusé : autorisez-le dans les réglages du navigateur.",
 } as const;
 
@@ -37,10 +39,8 @@ function say(text: string, tone: "info" | "error" = "info"): void {
   status.dataset.tone = tone;
 }
 
-interface RelayMessage {
-  type: "relay" | "peer.joined" | "peer.left" | "error";
-  data?: string;
-}
+const OFFER_RETRY_MS = 5000; // resend the offer until the computer answers
+const OFFER_ATTEMPTS = 6;
 
 async function run(): Promise<void> {
   let params: PairingParams;
@@ -72,34 +72,31 @@ async function run(): Promise<void> {
   }
 
   say(TEXT.connecting);
-  const socket = new WebSocket(roomSocketUrl(params));
-  socket.onmessage = (event) => {
+  const answered = { value: false }; // set from the relay callback
+  const channel = new NostrChannel(params.relays, room, (content) => {
+    if (answered.value) return;
     void (async () => {
-      const message = JSON.parse(String(event.data)) as RelayMessage;
-      if (message.type === "peer.joined") {
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        await iceGatheringComplete(pc);
-        const sdp = pc.localDescription?.sdp ?? "";
-        socket.send(await seal(key, room, { v: PROTOCOL_VERSION, type: "offer", sdp }));
-      } else if (message.type === "relay" && message.data) {
-        const answer = await open(key, room, message.data);
-        if (answer.type === "answer") {
-          await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
-        }
+      let answer;
+      try {
+        answer = await open(key, room, content);
+      } catch {
+        return; // not sealed with this QR code's key: ignore it
       }
+      if (answer.type !== "answer" || answered.value) return;
+      answered.value = true;
+      await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
     })().catch(() => {
       say(TEXT.failed, "error");
     });
-  };
-  socket.onopen = () => {
-    say(TEXT.waiting);
-  };
-
+  });
+  if ((await channel.open()) === 0) {
+    say(TEXT.noRelay, "error");
+    return;
+  }
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === "connected") {
       say(TEXT.live);
-      socket.close(); // signalling is over; media flows directly
+      channel.close(); // signalling is over; media flows directly
     } else if (pc.connectionState === "failed") {
       say(TEXT.failed, "error");
     } else if (pc.connectionState === "closed" || pc.connectionState === "disconnected") {
@@ -107,6 +104,18 @@ async function run(): Promise<void> {
       void wakeLock?.release();
     }
   };
+  await pc.setLocalDescription(await pc.createOffer());
+  await iceGatheringComplete(pc);
+  const offer = await seal(key, room, {
+    v: PROTOCOL_VERSION,
+    type: "offer",
+    sdp: pc.localDescription?.sdp ?? "",
+  });
+  say(TEXT.waiting);
+  for (let attempt = 0; attempt < OFFER_ATTEMPTS && !answered.value; attempt++) {
+    await channel.send(offer);
+    await new Promise((resolve) => setTimeout(resolve, OFFER_RETRY_MS));
+  }
 }
 
 /** Non-trickle ICE: send one offer with every LAN candidate (fewer relay round trips). */

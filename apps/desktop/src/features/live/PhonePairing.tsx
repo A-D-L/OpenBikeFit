@@ -78,6 +78,12 @@ export function PhonePairing() {
         </div>
       )}
       {pending && <p className="muted">{t("pairing.firewall")}</p>}
+      {state === "idle" && <p className="muted">{t("pairing.privacy")}</p>}
+      {state === "failed" && data?.error === "relay_unreachable" && (
+        <p className="error" role="alert">
+          {t("pairing.relayUnreachable")}
+        </p>
+      )}
       {(state === "failed" || state === "expired") && (
         <p className="muted">{t("pairing.fallback")}</p>
       )}

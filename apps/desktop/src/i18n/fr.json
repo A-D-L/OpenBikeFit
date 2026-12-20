@@ -258,6 +258,8 @@
     "step3": "Autorisez la caméra, puis posez le téléphone de profil, à hauteur du pédalier.",
     "firewall": "Au premier jumelage, Windows peut demander d'autoriser le moteur sur le réseau privé : acceptez, sinon la vidéo ne passera pas.",
     "fallback": "Si la connexion directe échoue (Wi-Fi invité, appareils isolés), filmez avec l'appareil photo du téléphone et importez la vidéo.",
+    "relayUnreachable": "Impossible de joindre les relais de jumelage : vérifiez la connexion Internet de l'ordinateur.",
+    "privacy": "La mise en relation passe par des relais publics, chiffrée avec la clé du code QR. La vidéo ne passe jamais par Internet : elle va directement du téléphone à l'ordinateur.",
     "state": {
       "idle": "Le téléphone filme, l'ordinateur analyse. La vidéo passe directement par votre réseau local.",
       "waiting": "En attente du téléphone…",

@@ -6,7 +6,6 @@ import {
   PairingError,
   parseFragment,
   PROTOCOL_VERSION,
-  roomSocketUrl,
   seal,
   toBase64url,
 } from "./pairing";
@@ -18,16 +17,21 @@ const ENGINE_VECTOR =
   "ZGVmZ2hpamtsbW5vMzmoREPYerxKGy-N-F9InCyxcW_5Tt9Q1LXcasGB03WktTKcIn2mKd3CWA7dC4TvUgusxxBkcQbK35yKnd3LqHXVbFUzpTKFgTAyJYz2iQmi";
 
 function fragment(over: Record<string, string> = {}): string {
-  const p = new URLSearchParams({ room: ROOM, key: KEY, relay: "wss://relay.example", ...over });
+  const p = new URLSearchParams({
+    room: ROOM,
+    key: KEY,
+    relays: "wss://a.example,wss://b.example",
+    ...over,
+  });
   return `#${p.toString()}`;
 }
 
 describe("parseFragment", () => {
-  it("reads room, key and relay", () => {
+  it("reads room, key and relays", () => {
     const p = parseFragment(fragment());
     expect(p.room).toBe(ROOM);
     expect(p.key).toHaveLength(32);
-    expect(roomSocketUrl(p)).toBe(`wss://relay.example/v1/rooms/${ROOM}/ws?role=camera`);
+    expect(p.relays).toEqual(["wss://a.example", "wss://b.example"]);
   });
 
   it.each([
@@ -35,15 +39,18 @@ describe("parseFragment", () => {
     [{ room: "x/../y" }, "bad_room"],
     [{ key: "short" }, "bad_key"],
     [{ key: "not base64!" }, "bad_key"],
-    [{ relay: "https://relay.example" }, "bad_relay"],
-    [{ relay: "ws://relay.example" }, "bad_relay"],
-    [{ relay: "nonsense" }, "bad_relay"],
+    [{ relays: "" }, "missing"],
+    [{ relays: "https://relay.example" }, "bad_relay"],
+    [{ relays: "wss://a.example,ws://relay.example" }, "bad_relay"],
+    [{ relays: "nonsense" }, "bad_relay"],
   ])("rejects %o", (over, code) => {
     expect(() => parseFragment(fragment(over))).toThrow(new PairingError(code as never));
   });
 
   it("allows plain ws on the developer's machine", () => {
-    expect(parseFragment(fragment({ relay: "ws://localhost:8787" })).relay.port).toBe("8787");
+    expect(parseFragment(fragment({ relays: "ws://localhost:7000" })).relays).toEqual([
+      "ws://localhost:7000",
+    ]);
   });
 });
 

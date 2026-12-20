@@ -1,0 +1,57 @@
+name: Camera page (GitHub Pages)
+
+# Publishes apps/phone-camera, the page the phone opens by scanning the QR code, at
+# https://a-d-l.github.io/OpenBikeFit/v1/camera/ (ARCHITECTURE.md §12, D5). A static page over
+# HTTPS: no server and no account. Deploys from main (the github-pages environment's rule).
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/phone-camera/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        env:
+          CAMERA_BASE: /OpenBikeFit/v1/camera/
+        run: pnpm --filter @openbikefit/phone-camera build
+      # Only the camera page is published, at the address the engine puts in the QR code.
+      - name: Site layout
+        run: |
+          mkdir -p site/v1
+          cp -r apps/phone-camera/dist site/v1/camera
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}v1/camera/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
