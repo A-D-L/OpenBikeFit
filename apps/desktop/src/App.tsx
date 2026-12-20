@@ -10,6 +10,7 @@ import { LivePage } from "./features/live/LivePage";
 import { SessionPage } from "./features/session/SessionPage";
 import { SessionsPage } from "./features/sessions/SessionsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { WelcomePage } from "./features/welcome/WelcomePage";
 import type { EngineClient } from "./shared/api/client";
 import { EngineProvider, useEngineState } from "./shared/api/context";
 
@@ -56,6 +57,7 @@ export const routes: RouteObject[] = [
       { path: "positions/:positionId", element: <PositionHistoryPage /> },
       { path: "live", element: <LivePage /> },
       { path: "settings", element: <SettingsPage /> },
+      { path: "welcome", element: <WelcomePage /> },
     ],
   },
 ];

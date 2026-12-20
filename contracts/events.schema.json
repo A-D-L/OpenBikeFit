@@ -1,5 +1,64 @@
 {
   "$defs": {
+    "FindingOut": {
+      "additionalProperties": false,
+      "properties": {
+        "distance_to_edge": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Distance To Edge"
+        },
+        "high": {
+          "title": "High",
+          "type": "number"
+        },
+        "low": {
+          "title": "Low",
+          "type": "number"
+        },
+        "metric": {
+          "title": "Metric",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "verdict": {
+          "enum": [
+            "below",
+            "in_range",
+            "above",
+            "unknown"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "metric",
+        "value",
+        "low",
+        "high",
+        "verdict",
+        "distance_to_edge"
+      ],
+      "title": "FindingOut",
+      "type": "object"
+    },
     "JobDoneEvent": {
       "additionalProperties": false,
       "properties": {
@@ -237,6 +296,39 @@
       "title": "LiveAnglesPayload",
       "type": "object"
     },
+    "LiveMetricOut": {
+      "additionalProperties": false,
+      "properties": {
+        "median": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median"
+        },
+        "sd": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sd"
+        }
+      },
+      "required": [
+        "median",
+        "sd"
+      ],
+      "title": "LiveMetricOut",
+      "type": "object"
+    },
     "LiveStatusEvent": {
       "additionalProperties": false,
       "properties": {
@@ -312,6 +404,227 @@
       ],
       "title": "LiveStatusOut",
       "type": "object"
+    },
+    "LiveSummaryEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "$ref": "#/$defs/LiveSummaryPayload"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "live.summary",
+          "default": "live.summary",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "payload"
+      ],
+      "title": "LiveSummaryEvent",
+      "type": "object"
+    },
+    "LiveSummaryPayload": {
+      "additionalProperties": false,
+      "description": "Rolling summary of the last seconds of live mode: indicative, never a recommendation.",
+      "properties": {
+        "cadence_rpm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cadence Rpm"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/FindingOut"
+          },
+          "title": "Findings",
+          "type": "array"
+        },
+        "metrics": {
+          "additionalProperties": {
+            "$ref": "#/$defs/LiveMetricOut"
+          },
+          "title": "Metrics",
+          "type": "object"
+        },
+        "quality_level": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Quality Level",
+          "type": "string"
+        },
+        "quality_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Quality Score"
+        },
+        "side": {
+          "enum": [
+            "left",
+            "right"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "strokes": {
+          "title": "Strokes",
+          "type": "integer"
+        },
+        "window_s": {
+          "title": "Window S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "side",
+        "window_s",
+        "strokes",
+        "cadence_rpm",
+        "quality_score",
+        "quality_level",
+        "metrics",
+        "findings"
+      ],
+      "title": "LiveSummaryPayload",
+      "type": "object"
+    },
+    "ModelDoneEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "$ref": "#/$defs/ModelDonePayload"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "model.done",
+          "default": "model.done",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "payload"
+      ],
+      "title": "ModelDoneEvent",
+      "type": "object"
+    },
+    "ModelDonePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "model_id": {
+          "title": "Model Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model_id"
+      ],
+      "title": "ModelDonePayload",
+      "type": "object"
+    },
+    "ModelProgressEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "$ref": "#/$defs/ModelProgressPayload"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "model.progress",
+          "default": "model.progress",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "payload"
+      ],
+      "title": "ModelProgressEvent",
+      "type": "object"
+    },
+    "ModelProgressPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "model_id": {
+          "title": "Model Id",
+          "type": "string"
+        },
+        "progress": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Progress"
+        }
+      },
+      "required": [
+        "model_id",
+        "progress"
+      ],
+      "title": "ModelProgressPayload",
+      "type": "object"
     }
   },
   "discriminator": {
@@ -320,7 +633,10 @@
       "job.failed": "#/$defs/JobFailedEvent",
       "job.progress": "#/$defs/JobProgressEvent",
       "live.angles": "#/$defs/LiveAnglesEvent",
-      "live.status": "#/$defs/LiveStatusEvent"
+      "live.status": "#/$defs/LiveStatusEvent",
+      "live.summary": "#/$defs/LiveSummaryEvent",
+      "model.done": "#/$defs/ModelDoneEvent",
+      "model.progress": "#/$defs/ModelProgressEvent"
     },
     "propertyName": "type"
   },
@@ -338,7 +654,16 @@
       "$ref": "#/$defs/LiveAnglesEvent"
     },
     {
+      "$ref": "#/$defs/LiveSummaryEvent"
+    },
+    {
       "$ref": "#/$defs/LiveStatusEvent"
+    },
+    {
+      "$ref": "#/$defs/ModelProgressEvent"
+    },
+    {
+      "$ref": "#/$defs/ModelDoneEvent"
     }
   ]
 }

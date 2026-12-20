@@ -558,7 +558,10 @@
             "job.failed": "#/components/schemas/JobFailedEvent",
             "job.progress": "#/components/schemas/JobProgressEvent",
             "live.angles": "#/components/schemas/LiveAnglesEvent",
-            "live.status": "#/components/schemas/LiveStatusEvent"
+            "live.status": "#/components/schemas/LiveStatusEvent",
+            "live.summary": "#/components/schemas/LiveSummaryEvent",
+            "model.done": "#/components/schemas/ModelDoneEvent",
+            "model.progress": "#/components/schemas/ModelProgressEvent"
           },
           "propertyName": "type"
         },
@@ -576,7 +579,16 @@
             "$ref": "#/components/schemas/LiveAnglesEvent"
           },
           {
+            "$ref": "#/components/schemas/LiveSummaryEvent"
+          },
+          {
             "$ref": "#/components/schemas/LiveStatusEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ModelProgressEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ModelDoneEvent"
           }
         ]
       },
@@ -1023,9 +1035,48 @@
         "title": "LiveAnglesPayload",
         "type": "object"
       },
+      "LiveMetricOut": {
+        "additionalProperties": false,
+        "properties": {
+          "median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median"
+          },
+          "sd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sd"
+          }
+        },
+        "required": [
+          "median",
+          "sd"
+        ],
+        "title": "LiveMetricOut",
+        "type": "object"
+      },
       "LiveStartRequest": {
         "additionalProperties": false,
         "properties": {
+          "profile_id": {
+            "default": "road-endurance",
+            "description": "target ranges of the live summary",
+            "title": "Profile Id",
+            "type": "string"
+          },
           "side": {
             "anyOf": [
               {
@@ -1127,6 +1178,115 @@
         "title": "LiveStatusOut",
         "type": "object"
       },
+      "LiveSummaryEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/LiveSummaryPayload"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "number"
+          },
+          "type": {
+            "const": "live.summary",
+            "default": "live.summary",
+            "title": "Type",
+            "type": "string"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "payload"
+        ],
+        "title": "LiveSummaryEvent",
+        "type": "object"
+      },
+      "LiveSummaryPayload": {
+        "additionalProperties": false,
+        "description": "Rolling summary of the last seconds of live mode: indicative, never a recommendation.",
+        "properties": {
+          "cadence_rpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cadence Rpm"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/FindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LiveMetricOut"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "quality_level": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Quality Level",
+            "type": "string"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score"
+          },
+          "side": {
+            "enum": [
+              "left",
+              "right"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "strokes": {
+            "title": "Strokes",
+            "type": "integer"
+          },
+          "window_s": {
+            "title": "Window S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "side",
+          "window_s",
+          "strokes",
+          "cadence_rpm",
+          "quality_score",
+          "quality_level",
+          "metrics",
+          "findings"
+        ],
+        "title": "LiveSummaryPayload",
+        "type": "object"
+      },
       "MeasuredSessionOut": {
         "additionalProperties": false,
         "properties": {
@@ -1214,9 +1374,70 @@
         "title": "MetricOut",
         "type": "object"
       },
+      "ModelDoneEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/ModelDonePayload"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "number"
+          },
+          "type": {
+            "const": "model.done",
+            "default": "model.done",
+            "title": "Type",
+            "type": "string"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "payload"
+        ],
+        "title": "ModelDoneEvent",
+        "type": "object"
+      },
+      "ModelDonePayload": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "ModelDonePayload",
+        "type": "object"
+      },
       "ModelOut": {
         "additionalProperties": false,
         "properties": {
+          "default": {
+            "default": false,
+            "title": "Default",
+            "type": "boolean"
+          },
           "download_bytes": {
             "title": "Download Bytes",
             "type": "integer"
@@ -1229,8 +1450,35 @@
             "title": "Id",
             "type": "string"
           },
+          "install_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Install Error"
+          },
+          "install_progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Install Progress"
+          },
           "installed": {
             "title": "Installed",
+            "type": "boolean"
+          },
+          "installing": {
+            "default": false,
+            "title": "Installing",
             "type": "boolean"
           },
           "runtime": {
@@ -1268,6 +1516,62 @@
           "supported"
         ],
         "title": "ModelOut",
+        "type": "object"
+      },
+      "ModelProgressEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "payload": {
+            "$ref": "#/components/schemas/ModelProgressPayload"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "number"
+          },
+          "type": {
+            "const": "model.progress",
+            "default": "model.progress",
+            "title": "Type",
+            "type": "string"
+          },
+          "v": {
+            "const": 1,
+            "default": 1,
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "payload"
+        ],
+        "title": "ModelProgressEvent",
+        "type": "object"
+      },
+      "ModelProgressPayload": {
+        "additionalProperties": false,
+        "properties": {
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          }
+        },
+        "required": [
+          "model_id",
+          "progress"
+        ],
+        "title": "ModelProgressPayload",
         "type": "object"
       },
       "PairingOut": {
@@ -3888,6 +4192,80 @@
           }
         },
         "summary": "Models"
+      }
+    },
+    "/models/{model_id}/install": {
+      "post": {
+        "description": "Starts the download; ``model.progress`` then ``model.done`` follow on /ws/events.",
+        "operationId": "install_model_models__model_id__install_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Install Model"
       }
     },
     "/pairing": {

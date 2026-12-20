@@ -17,13 +17,18 @@ import numpy as np
 from openbikefit.adapters.api.hub import Hub
 from openbikefit.adapters.api.schemas import (
     EventMessage,
+    FindingOut,
     LiveAnglesEvent,
     LiveAnglesPayload,
+    LiveMetricOut,
+    LiveSummaryEvent,
+    LiveSummaryPayload,
     PreviewHeader,
 )
 from openbikefit.application.pipeline import FrameResult
 from openbikefit.application.ports import Frame
-from openbikefit.application.serialization import num, pose_to_list
+from openbikefit.application.serialization import finding_to_dict, num, pose_to_list
+from openbikefit.domain.analysis import AnalysisResult
 
 PREVIEW_MAX_WIDTH = 960
 JPEG_QUALITY = 75
@@ -99,3 +104,30 @@ class PreviewPublisher:
                     ),
                 )
             )
+
+
+def summary_payload(a: AnalysisResult) -> LiveSummaryPayload:
+    """Indicative values only: the recommendations of ``a`` are deliberately left out."""
+    return LiveSummaryPayload(
+        side=a.side,
+        window_s=a.duration_s,
+        strokes=a.strokes,
+        cadence_rpm=num(a.cadence_rpm),
+        quality_score=num(a.quality.score),
+        quality_level=a.quality.level.value,
+        metrics={
+            name: LiveMetricOut(median=num(m.median), sd=num(m.sd)) for name, m in a.metrics.items()
+        },
+        findings=[FindingOut.model_validate(finding_to_dict(f)) for f in a.findings],
+    )
+
+
+class SummaryPublisher:
+    """Live summary sink: one ``live.summary`` event per summary (about once a second)."""
+
+    def __init__(self, events: Hub[EventMessage], wall: Callable[[], float] = time.time) -> None:
+        self._events = events
+        self._wall = wall
+
+    def __call__(self, summary: AnalysisResult) -> None:
+        self._events.publish(LiveSummaryEvent(ts=self._wall(), payload=summary_payload(summary)))

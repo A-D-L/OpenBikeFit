@@ -21,6 +21,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from openbikefit.adapters.api import schemas as s
 from openbikefit.adapters.api.hub import Hub
 from openbikefit.adapters.api.jobs import Job, JobManager
+from openbikefit.adapters.api.models import ModelInstaller
 from openbikefit.adapters.api.security import (
     ALLOWED_ORIGINS,
     WS_PROTOCOL,
@@ -107,6 +108,7 @@ class Services:
     events: Hub[s.EventMessage]
     preview: Hub[bytes]
     pairing: PairingService | None = None  # None: no relay configured
+    installer: ModelInstaller | None = None  # None: no model manifest
     tickets: TicketBook = field(default_factory=TicketBook)
     extra_origins: frozenset[str] = frozenset()
 
@@ -356,6 +358,8 @@ def create_app(svc: Services) -> FastAPI:
         yield
         svc.live.stop()
         svc.jobs.shutdown()
+        if svc.installer is not None:
+            svc.installer.shutdown()
         if svc.pairing is not None:
             svc.pairing.close()
 
@@ -407,6 +411,15 @@ def create_app(svc: Services) -> FastAPI:
     @app.get("/models", response_model=list[s.ModelOut], dependencies=protected)
     def models() -> list[s.ModelOut]:  # pyright: ignore[reportUnusedFunction]
         return svc.models()
+
+    @app.post("/models/{model_id}/install", status_code=202, dependencies=protected)
+    def install_model(model_id: str) -> None:  # pyright: ignore[reportUnusedFunction]
+        """Starts the download; ``model.progress`` then ``model.done`` follow on /ws/events."""
+        if svc.installer is None:
+            raise UnavailableError("no model manifest: models cannot be installed")
+        if model_id not in {m.id for m in svc.models()}:
+            raise NotFoundError(f"unknown model {model_id!r}")
+        svc.installer.install(model_id)
 
     @app.get("/profiles", response_model=list[s.ProfileOut], dependencies=protected)
     def profiles() -> list[s.ProfileOut]:  # pyright: ignore[reportUnusedFunction]
@@ -631,7 +644,7 @@ def create_app(svc: Services) -> FastAPI:
 
     @app.post("/live/start", response_model=s.LiveStatusOut, dependencies=protected)
     def live_start(body: s.LiveStartRequest) -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]
-        return _live_out(svc.live.start(body.source, body.side))
+        return _live_out(svc.live.start(body.source, body.side, body.profile_id))
 
     @app.post("/live/stop", response_model=s.LiveStatusOut, dependencies=protected)
     def live_stop() -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]

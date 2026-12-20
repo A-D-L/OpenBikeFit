@@ -88,6 +88,8 @@ export class EngineClient {
 
   version = () => this.request<VersionInfo>("GET", "/version");
   models = () => this.request<ModelOut[]>("GET", "/models");
+  installModel = (id: string) =>
+    this.request<undefined>("POST", `/models/${enc(id)}/install`);
   profiles = () => this.request<ProfileOut[]>("GET", "/profiles");
   sessions = () => this.request<SessionListItem[]>("GET", "/sessions");
   angles = (captureId: string) =>

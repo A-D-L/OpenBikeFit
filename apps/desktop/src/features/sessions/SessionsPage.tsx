@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 
 import { useEngine } from "../../shared/api/context";
 import type { BikeOut, SessionListItem } from "../../shared/api/types";
@@ -8,6 +8,7 @@ import { formatDate, formatNumber, formatProviders } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
 import { Badge } from "../session/AnalysisPanel";
 import { usePairing } from "../live/PhonePairing";
+import { welcomed } from "../welcome/welcome";
 
 type Level = NonNullable<SessionListItem["quality_level"]>;
 const LEVEL_TONE: Record<Level, "ok" | "warn" | "bad"> = { high: "ok", medium: "warn", low: "bad" };
@@ -167,6 +168,11 @@ export function SessionsPage() {
   const engine = useEngine();
   const sessions = useQuery({ queryKey: ["sessions"], queryFn: engine.sessions });
   const bikes = useQuery({ queryKey: ["bikes"], queryFn: engine.bikes });
+
+  // First launch: nothing measured, no bike, welcome screen never left.
+  if (sessions.data?.length === 0 && bikes.data?.length === 0 && !welcomed()) {
+    return <Navigate to="/welcome" replace />;
+  }
 
   return (
     <div className="stack">

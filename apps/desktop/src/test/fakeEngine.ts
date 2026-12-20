@@ -35,6 +35,21 @@ const VERSION = {
   providers: ["CPUExecutionProvider"],
 };
 
+export const MODEL = {
+  id: "rtmpose-m-halpe26",
+  runtime: "rtmpose",
+  installed: true,
+  heel_toe: true,
+  weights_license: "Apache-2.0 (OpenMMLab release)",
+  download_bytes: 52089522,
+  training_data_caveat: null,
+  supported: true,
+  default: true,
+  installing: false,
+  install_progress: null,
+  install_error: null,
+};
+
 export interface Recorded {
   method: string;
   path: string;
@@ -49,6 +64,7 @@ export function fakeEngine(overrides: Record<string, Handler> = {}) {
   const routes: Record<string, Handler> = {
     "GET /sessions": () => ({ status: 200, body: SESSIONS }),
     "GET /version": () => ({ status: 200, body: VERSION }),
+    "GET /models": () => ({ status: 200, body: [MODEL] }),
     "GET /pairing": () => ({ status: 200, body: { state: "idle" } }),
     [`GET /sessions/${SESSION.session.id}`]: () => ({ status: 200, body: SESSION }),
     "GET /profiles": () => ({ status: 200, body: PROFILES }),

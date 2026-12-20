@@ -1,14 +1,19 @@
-import { useMutation } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useEngine } from "../../shared/api/context";
 import type { LiveStatusOut } from "../../shared/api/types";
-import { subscribePreview, type PreviewFrame } from "../../shared/api/ws";
-import { formatNumber } from "../../shared/format";
+import { subscribeEvents, subscribePreview, type PreviewFrame } from "../../shared/api/ws";
 import { drawSkeleton, fitContain, jointAngle, KP, toPoint } from "../../shared/overlay/skeleton";
+import { BikeMode } from "./BikeMode";
 import { FramingVote, type FramingIssue } from "./framing";
+import { LiveSummaryView } from "./LiveSummaryView";
 import { PhonePairing, usePairing } from "./PhonePairing";
+import { RollingSeries, type LiveSummary } from "./summary";
+
+const SPARK_REFRESH_MS = 200;
+const DEFAULT_PROFILE = "road-endurance";
 
 type Source = "webcam:0" | "phone" | "synthetic";
 
@@ -30,12 +35,25 @@ export function LivePage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [source, setSource] = useState<Source>("webcam:0");
   const [status, setStatus] = useState<LiveStatusOut | null>(null);
-  const [knee, setKnee] = useState<number | null>(null);
+  const [profileId, setProfileId] = useState(DEFAULT_PROFILE);
   const [framing, setFraming] = useState<FramingIssue[] | null>(null);
+  const [summary, setSummary] = useState<LiveSummary | null>(null);
+  const [spark, setSpark] = useState<{ ts: number[]; values: (number | null)[] }>({
+    ts: [],
+    values: [],
+  });
+  const [bikeMode, setBikeMode] = useState(false);
+  const exitBikeMode = useCallback(() => {
+    setBikeMode(false);
+  }, []);
+  const profiles = useQuery({ queryKey: ["profiles"], queryFn: engine.profiles });
 
   const start = useMutation({
-    mutationFn: () => engine.liveStart({ source }),
-    onSuccess: setStatus,
+    mutationFn: () => engine.liveStart({ source, profile_id: profileId }),
+    onSuccess: (st) => {
+      setSummary(null);
+      setStatus(st);
+    },
   });
   const stop = useMutation({ mutationFn: engine.liveStop, onSuccess: setStatus });
   const pairing = usePairing();
@@ -45,8 +63,18 @@ export function LivePage() {
     if (!status?.running) return;
     let bitmapBusy = false;
     const vote = new FramingVote();
+    const series = new RollingSeries();
+    let lastSpark = 0;
+    const events = subscribeEvents(engine.info, (event) => {
+      if (event.type === "live.summary") setSummary(event.payload);
+    });
     const sub = subscribePreview(engine.info, (frame) => {
-      setKnee(liveKneeFlexion(frame));
+      series.push(frame.header.ts_source, liveKneeFlexion(frame));
+      const now = performance.now();
+      if (now - lastSpark >= SPARK_REFRESH_MS) {
+        lastSpark = now;
+        setSpark({ ts: [...series.ts], values: [...series.values] });
+      }
       const issues = vote.push(frame.header.framing ?? []);
       setFraming((prev) => (prev?.join() === issues.join() ? prev : issues));
       const canvas = canvasRef.current;
@@ -78,6 +106,7 @@ export function LivePage() {
     });
     return () => {
       sub.close();
+      events.close();
     };
   }, [engine, status?.running]);
 
@@ -92,71 +121,103 @@ export function LivePage() {
   const running = status?.running ?? false;
   return (
     <div className="stack">
-      <h1>{t("live.title")}</h1>
-      <p className="muted">{t("live.indicative")}</p>
-      <div className="row">
-        <label className="inline">
-          {t("live.source")}
-          <select
-            value={source}
-            disabled={running}
-            onChange={(e) => {
-              setSource(e.target.value as Source);
-            }}
-          >
-            <option value="webcam:0">{t("live.webcam")}</option>
-            <option value="phone">{t("live.phone")}</option>
-            <option value="synthetic">{t("live.synthetic")}</option>
-          </select>
-        </label>
-        {running ? (
-          <button
-            onClick={() => {
-              stop.mutate();
-            }}
-          >
-            {t("live.stop")}
-          </button>
-        ) : (
-          <button
-            className="primary"
-            disabled={source === "phone" && !phoneReady}
-            onClick={() => {
-              start.mutate();
-            }}
-          >
-            {t("live.start")}
-          </button>
-        )}
-        <span className="metric" aria-live="off">
-          {formatNumber(knee)}
-          <span className="unit">°</span>
-        </span>
-        <span className="muted">{t("metric.knee_bdc_flexion")}</span>
-      </div>
+      <header className="page-header">
+        <h1>{t("live.title")}</h1>
+        <p className="muted">{t("live.indicative")}</p>
+        <div className="row">
+          <label className="inline">
+            {t("live.source")}
+            <select
+              value={source}
+              disabled={running}
+              onChange={(e) => {
+                setSource(e.target.value as Source);
+              }}
+            >
+              <option value="webcam:0">{t("live.webcam")}</option>
+              <option value="phone">{t("live.phone")}</option>
+              <option value="synthetic">{t("live.synthetic")}</option>
+            </select>
+          </label>
+          <label className="inline">
+            {t("live.profile")}
+            <select
+              value={profileId}
+              disabled={running}
+              onChange={(e) => {
+                setProfileId(e.target.value);
+              }}
+            >
+              {(profiles.data?.length
+                ? profiles.data
+                : [{ id: DEFAULT_PROFILE, name: DEFAULT_PROFILE }]
+              ).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {running ? (
+            <>
+              <button
+                className="primary"
+                onClick={() => {
+                  setBikeMode(true);
+                }}
+              >
+                {t("live.bikeMode")}
+              </button>
+              <button
+                onClick={() => {
+                  stop.mutate();
+                }}
+              >
+                {t("live.stop")}
+              </button>
+            </>
+          ) : (
+            <button
+              className="primary"
+              disabled={source === "phone" && !phoneReady}
+              onClick={() => {
+                start.mutate();
+              }}
+            >
+              {t("live.start")}
+            </button>
+          )}
+        </div>
+      </header>
       {(start.error ?? stop.error) && (
         <p className="error" role="alert">
           {t("common.error", { message: (start.error ?? stop.error)?.message })}
         </p>
       )}
       {source === "phone" && <PhonePairing />}
-      {running && framing && (
-        <section className="card" aria-live="polite" data-testid="framing">
-          <h2>{t("framing.title")}</h2>
-          {framing.length === 0 ? (
-            <p className="badge ok">{t("framing.ok")}</p>
-          ) : (
-            <ul>
-              {framing.map((issue) => (
-                <li key={issue}>{t(`framing.${issue}`)}</li>
-              ))}
-            </ul>
+      <div className="live-grid">
+        <div className="stack">
+          <div className="stage">
+            <canvas ref={canvasRef} />
+          </div>
+          {running && framing && (
+            <section className="card" aria-live="polite" data-testid="framing">
+              <h2>{t("framing.title")}</h2>
+              {framing.length === 0 ? (
+                <p className="badge ok">{t("framing.ok")}</p>
+              ) : (
+                <ul>
+                  {framing.map((issue) => (
+                    <li key={issue}>{t(`framing.${issue}`)}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
           )}
-        </section>
-      )}
-      <div className="stage">
-        <canvas ref={canvasRef} />
+        </div>
+        <LiveSummaryView summary={running ? summary : null} spark={spark} />
       </div>
+      {bikeMode && running && <BikeMode summary={summary} onExit={exitBikeMode} />}
     </div>
   );
 }

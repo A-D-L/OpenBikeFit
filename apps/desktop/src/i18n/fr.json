@@ -110,14 +110,40 @@
   },
   "live": {
     "title": "Direct",
-    "indicative": "Valeurs indicatives : les recommandations viennent d'un enregistrement.",
+    "indicative": "Valeurs indicatives. Ajustez entre deux séries pour voir l'effet ; les recommandations en mm viennent de la mesure de référence.",
     "source": "Source",
     "webcam": "Webcam",
     "synthetic": "Cycliste de démonstration",
     "start": "Démarrer",
     "stop": "Arrêter",
     "latency": "Latence {{ms}} ms",
-    "phone": "Téléphone"
+    "phone": "Téléphone",
+    "profile": "Profil de fit",
+    "bikeMode": "Mode vélo (plein écran)",
+    "bikeTitle": "Direct · valeurs indicatives",
+    "exitBikeMode": "Quitter (Échap)",
+    "waiting": "En attente de quelques coups de pédale…",
+    "cadence": "Cadence",
+    "reliability": "Fiabilité",
+    "strokes_one": "{{count}} coup de pédale",
+    "strokes_other": "{{count}} coups de pédale",
+    "spark": "Genou, 10 dernières secondes",
+    "target": "cible {{low}}–{{high}}°",
+    "short": {
+      "knee_bdc_flexion": "Genou au point mort bas",
+      "hip_closed_angle": "Hanche fermée",
+      "back_angle": "Dos"
+    },
+    "status": {
+      "ok": "✓ Dans la plage",
+      "below": "▼ Sous la plage",
+      "above": "▲ Au-dessus"
+    },
+    "bikeStatus": {
+      "ok": "BON",
+      "below": "TROP BAS",
+      "above": "TROP HAUT"
+    }
   },
   "settings": {
     "title": "Réglages",
@@ -128,7 +154,8 @@
     "profiles": "Profils de fit",
     "sources": "Sources",
     "storage": "Espace disque des vidéos : {{size}}",
-    "version": "Moteur {{engine}} · protocole {{protocol}} · algorithme {{algorithm}}"
+    "version": "Moteur {{engine}} · protocole {{protocol}} · algorithme {{algorithm}}",
+    "default": "Utilisé par le moteur"
   },
   "common": {
     "deg": "°",
@@ -304,5 +331,40 @@
       "ankle_bdc_angle": "Angle de la cheville quand la pédale est en bas. Il dépend de votre style de pédalage et influence la hauteur de selle utile.",
       "ankle_range_of_motion": "Amplitude de la cheville sur un coup de pédale. Une amplitude très grande peut compenser une selle trop haute."
     }
+  },
+  "models": {
+    "installed": "Modèle de pose installé ({{id}})",
+    "downloading": "Téléchargement du modèle de pose… {{percent}} %",
+    "download": "Télécharger le modèle de pose ({{size}})",
+    "retry": "Réessayer le téléchargement",
+    "failed": "Le téléchargement n'a pas abouti : {{message}}. Rien n'a été installé à moitié ; vous pouvez réessayer.",
+    "why": "Une seule fois. Le fichier est vérifié (empreinte SHA-256) avant d'être utilisé. Licence des poids : {{license}}."
+  },
+  "welcome": {
+    "title": "Bienvenue dans OpenBikeFit",
+    "intro": "Mesurez votre position sur home-trainer avec une webcam ou un téléphone. Tout reste sur ce PC : aucun compte, aucune vidéo envoyée en ligne.",
+    "hardware": "Votre matériel",
+    "engine": "Moteur d'analyse prêt · {{providers}}",
+    "modelNeeded": "Il reste à télécharger le modèle qui repère les articulations ; c'est le seul téléchargement nécessaire.",
+    "noModel": "Aucun modèle de pose n'est déclaré : l'analyse ne pourra pas démarrer.",
+    "stepsTitle": "Trois étapes pour une première mesure",
+    "steps": {
+      "bike": {
+        "title": "Décrire le vélo",
+        "detail": "Nom, position des mains et réglages actuels. Deux minutes."
+      },
+      "camera": {
+        "title": "Placer la caméra",
+        "detail": "De profil, à hauteur du pédalier, à environ 3 m. L'appli vérifie le cadrage."
+      },
+      "pedal": {
+        "title": "Pédaler 30 s",
+        "detail": "À cadence régulière, à l'effort habituel, puis lancez l'analyse."
+      }
+    },
+    "addBike": "Ajouter mon vélo",
+    "import": "Analyser une vidéo",
+    "skip": "Passer",
+    "medical": "OpenBikeFit aide à régler une position ; il ne remplace pas un professionnel de la santé en cas de douleur."
   }
 }

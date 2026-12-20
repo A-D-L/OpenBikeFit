@@ -7,8 +7,9 @@ import type {
   QualityOut,
   RecommendationOut,
 } from "../../shared/api/types";
-import { formatNumber, percentOn } from "../../shared/format";
-import { adviceHeadline, barBounds, findingTone, qualityTone, type Tone } from "./advice";
+import { formatNumber } from "../../shared/format";
+import { RangeBar } from "../../shared/ui/RangeBar";
+import { adviceHeadline, findingTone, qualityTone, type Tone } from "./advice";
 
 const ICON: Record<Tone, string> = { ok: "✓", warn: "▲", bad: "⊘" };
 const QUALITY_COMPONENTS = ["keypoints", "repeatability", "strokes", "framing"] as const;
@@ -131,7 +132,6 @@ function Recommendations({ items }: { items: RecommendationOut[] }) {
 
 function FindingCard({ finding, metric }: { finding: FindingOut; metric: MetricOut | undefined }) {
   const { t } = useTranslation();
-  const [min, max] = barBounds(finding.low, finding.high, finding.value);
   const tone = findingTone(finding);
   return (
     <div className="card" data-testid={`finding-${finding.metric}`}>
@@ -143,21 +143,7 @@ function FindingCard({ finding, metric }: { finding: FindingOut; metric: MetricO
         {formatNumber(finding.value)}
         <span className="unit">°</span>
       </div>
-      <div className="range-bar" aria-hidden="true">
-        <div
-          className="target"
-          style={{
-            left: `${String(percentOn(finding.low, min, max))}%`,
-            right: `${String(100 - percentOn(finding.high, min, max))}%`,
-          }}
-        />
-        {finding.value != null && (
-          <div
-            className="value"
-            style={{ left: `${String(percentOn(finding.value, min, max))}%` }}
-          />
-        )}
-      </div>
+      <RangeBar low={finding.low} high={finding.high} value={finding.value} />
       <p className="muted" style={{ marginBottom: 0 }}>
         {t("metric.target", { low: finding.low, high: finding.high })}
         {metric?.sd != null && <> · {t("metric.spread", { sd: formatNumber(metric.sd, 1) })}</>}

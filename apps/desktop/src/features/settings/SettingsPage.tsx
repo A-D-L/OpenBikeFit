@@ -4,11 +4,12 @@ import { useTranslation } from "react-i18next";
 import { useEngine } from "../../shared/api/context";
 import { formatBytes } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
+import { ModelDownload, useModels } from "../models/ModelDownload";
 
 export function SettingsPage() {
   const { t } = useTranslation();
   const engine = useEngine();
-  const models = useQuery({ queryKey: ["models"], queryFn: engine.models });
+  const models = useModels();
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: engine.profiles });
   const storage = useQuery({ queryKey: ["storage"], queryFn: engine.storage });
   const version = useQuery({ queryKey: ["version"], queryFn: engine.version });
@@ -29,9 +30,11 @@ export function SettingsPage() {
                     <div className="row" style={{ justifyContent: "space-between" }}>
                       <strong>{m.id}</strong>
                       <span className="muted">
+                        {m.default && <>{t("settings.default")} · </>}
                         {m.installed ? t("settings.installed") : t("settings.notInstalled")}
                       </span>
                     </div>
+                    {!m.installed && <ModelDownload model={m} />}
                     <span className="muted">
                       {t("settings.license", { license: m.weights_license })}
                     </span>

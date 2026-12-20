@@ -14,6 +14,7 @@ import platform
 import socket
 import sys
 import threading
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -28,7 +29,8 @@ from openbikefit import PROTOCOL_VERSION, __version__
 from openbikefit.adapters.api.app import Services, create_app
 from openbikefit.adapters.api.hub import PREVIEW_QUEUE_SIZE, Hub
 from openbikefit.adapters.api.jobs import JobManager
-from openbikefit.adapters.api.preview import PreviewPublisher
+from openbikefit.adapters.api.models import ModelInstaller, Progress
+from openbikefit.adapters.api.preview import PreviewPublisher, SummaryPublisher
 from openbikefit.adapters.api.schemas import EventMessage, ModelOut, VersionInfo
 from openbikefit.adapters.api.security import new_secret
 from openbikefit.adapters.capture.frames import read_frame
@@ -170,19 +172,35 @@ def build_services(config: Config, secret: str) -> Services:
             now=lambda: datetime.now(UTC),
         )
 
+    installer: ModelInstaller | None = None
+    simulated_installed: set[str] = set()
+    if registry is not None:
+        install = simulated_install(simulated_installed) if config.simulated else registry.install
+        installer = ModelInstaller(install, events)
+
     def model_list() -> list[ModelOut]:
         if registry is None:
             return []
+
+        def installed(model_id: str) -> bool:
+            if config.simulated:
+                return model_id in simulated_installed
+            return registry is not None and registry.is_installed(model_id)
+
         return [
             ModelOut(
                 id=e.id,
                 runtime=e.runtime,
-                installed=registry.is_installed(e.id),
+                installed=installed(e.id),
                 heel_toe=e.heel_toe,
                 weights_license=e.weights_license,
                 download_bytes=e.download_bytes,
                 training_data_caveat=e.training_data_caveat,
                 supported=e.runtime in SUPPORTED_RUNTIMES,
+                default=e.id == config.model_id,
+                installing=installer is not None and installer.installing(e.id),
+                install_progress=installer.progress(e.id) if installer else None,
+                install_error=installer.error(e.id) if installer else None,
             )
             for e in registry.entries()
         ]
@@ -217,7 +235,13 @@ def build_services(config: Config, secret: str) -> Services:
         reanalyze=Reanalyze(repo, tracks, profiles.get, new_id, now),
         read_frame=read_frame,
         jobs=JobManager(analyze, events),
-        live=LivePreview(open_live, live.get, PreviewPublisher(preview, events)),
+        live=LivePreview(
+            open_live,
+            live.get,
+            PreviewPublisher(preview, events),
+            profiles.get,
+            SummaryPublisher(events),
+        ),
         profiles=profiles,
         models=model_list,
         video_path=video_path,
@@ -225,7 +249,25 @@ def build_services(config: Config, secret: str) -> Services:
         preview=preview,
         extra_origins=config.extra_origins,
         pairing=pairing,
+        installer=installer,
     )
+
+
+SIMULATED_DOWNLOAD_STEPS = 30
+SIMULATED_DOWNLOAD_STEP_S = 0.1
+
+
+def simulated_install(installed: set[str]) -> Callable[[str, Progress], object]:
+    """Simulated mode: a pretend download, so the first launch can be tried without a network."""
+
+    def install(model_id: str, progress: Progress) -> object:
+        for step in range(1, SIMULATED_DOWNLOAD_STEPS + 1):
+            time.sleep(SIMULATED_DOWNLOAD_STEP_S)
+            progress(step, SIMULATED_DOWNLOAD_STEPS)
+        installed.add(model_id)
+        return None
+
+    return install
 
 
 def bind_loopback(port: int = 0) -> socket.socket:

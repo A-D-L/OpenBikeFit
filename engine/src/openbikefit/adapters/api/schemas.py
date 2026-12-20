@@ -61,6 +61,10 @@ class ModelOut(Model):
     download_bytes: int
     training_data_caveat: str | None
     supported: bool
+    default: bool = False  # the model the engine uses
+    installing: bool = False
+    install_progress: float | None = None  # 0-1 while installing, when the size is known
+    install_error: str | None = None  # why the last installation failed
 
 
 class RangeOut(Model):
@@ -394,6 +398,9 @@ class LiveStartRequest(Model):
         default="webcam:0", description="'webcam:<index>', 'phone' (paired) or 'synthetic'"
     )
     side: Side | None = None
+    profile_id: str = Field(
+        default="road-endurance", description="target ranges of the live summary"
+    )
 
 
 class LiveStatusOut(Model):
@@ -460,6 +467,55 @@ class LiveAnglesEvent(Model):
     payload: LiveAnglesPayload
 
 
+class LiveMetricOut(Model):
+    median: float | None
+    sd: float | None
+
+
+class LiveSummaryPayload(Model):
+    """Rolling summary of the last seconds of live mode: indicative, never a recommendation."""
+
+    side: Side
+    window_s: float
+    strokes: int
+    cadence_rpm: float | None
+    quality_score: float | None
+    quality_level: Literal["high", "medium", "low"]
+    metrics: dict[str, LiveMetricOut]
+    findings: list[FindingOut]
+
+
+class LiveSummaryEvent(Model):
+    v: Literal[1] = 1
+    type: Literal["live.summary"] = "live.summary"
+    ts: float
+    payload: LiveSummaryPayload
+
+
+class ModelProgressPayload(Model):
+    model_id: str
+    progress: float | None  # None when the size is unknown
+
+
+class ModelProgressEvent(Model):
+    v: Literal[1] = 1
+    type: Literal["model.progress"] = "model.progress"
+    ts: float
+    payload: ModelProgressPayload
+
+
+class ModelDonePayload(Model):
+    model_id: str
+    error: str | None = None  # set when the installation failed
+
+
+class ModelDoneEvent(Model):
+    v: Literal[1] = 1
+    type: Literal["model.done"] = "model.done"
+    ts: float
+    payload: ModelDonePayload
+
+
 class LiveStatusEvent(Model):
     v: Literal[1] = 1
     type: Literal["live.status"] = "live.status"
@@ -468,7 +524,14 @@ class LiveStatusEvent(Model):
 
 
 EventMessage = Annotated[
-    JobProgressEvent | JobDoneEvent | JobFailedEvent | LiveAnglesEvent | LiveStatusEvent,
+    JobProgressEvent
+    | JobDoneEvent
+    | JobFailedEvent
+    | LiveAnglesEvent
+    | LiveSummaryEvent
+    | LiveStatusEvent
+    | ModelProgressEvent
+    | ModelDoneEvent,
     Field(discriminator="type"),
 ]
 

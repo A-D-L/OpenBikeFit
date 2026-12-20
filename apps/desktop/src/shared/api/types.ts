@@ -30,6 +30,7 @@ export type FindingOut = Schemas["FindingOut"];
 export type JobOut = Schemas["JobOut"];
 export type LiveStartRequest = Schemas["LiveStartRequest"];
 export type LiveStatusOut = Schemas["LiveStatusOut"];
+export type LiveSummaryPayload = Schemas["LiveSummaryPayload"];
 export type MetricOut = Schemas["MetricOut"];
 export type ModelOut = Schemas["ModelOut"];
 export type PreviewHeader = Schemas["PreviewHeader"];

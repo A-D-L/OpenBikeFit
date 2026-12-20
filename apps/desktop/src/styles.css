@@ -553,3 +553,133 @@ a {
 .stage {
   max-height: 62vh;
 }
+
+/* Live and bike mode (docs/design/maquettes/Live, BikeMode) ------------------------------- */
+
+.live-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .live-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tiles.two {
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.tone-ok {
+  color: var(--ok);
+}
+
+.tone-warn {
+  color: var(--warn);
+}
+
+.tone-bad {
+  color: var(--bad);
+}
+
+.tone-neutral {
+  color: var(--ink-muted);
+}
+
+.bike-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 32px;
+  background: #080a0c;
+  color: var(--ink);
+}
+
+.bike-head,
+.bike-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  font-size: 22px;
+  color: var(--ink-muted);
+}
+
+.bike-foot strong {
+  color: var(--ink);
+  font-family: var(--font-metric);
+  font-size: 32px;
+}
+
+.bike-values {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+
+@media (max-width: 900px) {
+  .bike-values {
+    grid-template-columns: 1fr;
+  }
+}
+
+.bike-value {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px;
+  border-radius: 14px;
+  background: #0f1215;
+  border: 3px solid var(--line);
+}
+
+.bike-value.tone-warn {
+  border-color: var(--warn);
+}
+
+.bike-value.tone-bad {
+  border-color: var(--bad);
+}
+
+.bike-label {
+  font-size: 30px;
+  color: var(--ink-muted);
+}
+
+.bike-number {
+  font-family: var(--font-metric);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(72px, 11vw, 160px);
+  line-height: 1;
+  color: var(--ink);
+}
+
+.bike-status {
+  font-size: 34px;
+  font-weight: 700;
+  min-height: 1.2em;
+}
+
+.bike-target {
+  font-size: 24px;
+  color: var(--ink-muted);
+}
