@@ -40,10 +40,13 @@ from openbikefit.adapters.inference.factory import (
 )
 from openbikefit.adapters.inference.fake import SimulatedPoseProcessor
 from openbikefit.adapters.inference.registry import ModelRegistry
+from openbikefit.adapters.phone_link.relay import RelayConfig
+from openbikefit.adapters.phone_link.simulated import SimulatedPairing
+from openbikefit.adapters.phone_link.webrtc import RelayPairing
 from openbikefit.adapters.profiles.catalog import ProfileCatalog
 from openbikefit.adapters.storage.files import FileVideoStore, ParquetTrackStore
 from openbikefit.adapters.storage.sqlite import SqliteRepository
-from openbikefit.application.ports import FrameSource, PoseFrameProcessor
+from openbikefit.application.ports import FrameSource, PairingService, PoseFrameProcessor
 from openbikefit.application.use_cases.analyze_video import AnalyzeVideo
 from openbikefit.application.use_cases.bikes import BikeCatalog
 from openbikefit.application.use_cases.live_preview import LivePreview
@@ -67,6 +70,7 @@ class Config:
     model_id: str = DEFAULT_MODEL
     simulated: bool = False  # synthetic camera + simulated pose: no weights needed
     extra_origins: frozenset[str] = frozenset()
+    relay: RelayConfig | None = None  # phone pairing; None = not available
 
     @staticmethod
     def default(simulated: bool = False) -> Config:
@@ -76,7 +80,13 @@ class Config:
             models_dir=Path(os.environ.get("OBF_MODELS_DIR") or data / "models"),
             manifest=Path(os.environ.get("OBF_MANIFEST") or _find_manifest()),
             simulated=simulated,
+            relay=relay_from_env(),
         )
+
+
+def relay_from_env() -> RelayConfig | None:
+    relay, page = os.environ.get("OBF_RELAY_URL"), os.environ.get("OBF_CAMERA_PAGE_URL")
+    return RelayConfig(relay, page) if relay and page else None
 
 
 def _find_manifest() -> Path:
@@ -131,7 +141,17 @@ def build_services(config: Config, secret: str) -> Services:
 
     reference, live = LazyProcessor(make_reference), LazyProcessor(make_live)
 
+    pairing: PairingService | None = None
+    if config.simulated:
+        pairing = SimulatedPairing()
+    elif config.relay is not None:
+        pairing = RelayPairing(config.relay)
+
     def open_live(name: str) -> FrameSource:
+        if name == "phone":
+            if pairing is None:
+                raise NotFoundError("phone pairing is not configured")
+            return pairing.source()
         if name == "synthetic":
             return SyntheticSource()
         if name.startswith("webcam:"):
@@ -204,6 +224,7 @@ def build_services(config: Config, secret: str) -> Services:
         events=events,
         preview=preview,
         extra_origins=config.extra_origins,
+        pairing=pairing,
     )
 
 
@@ -248,6 +269,7 @@ def main(argv: list[str] | None = None) -> None:
         model_id=args.model,
         simulated=args.simulated,
         extra_origins=frozenset(args.allow_origin),
+        relay=base.relay,
     )
     secret = os.environ.get(SECRET_ENV) or new_secret()
     services = build_services(config, secret)

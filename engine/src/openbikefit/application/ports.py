@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
@@ -89,15 +90,48 @@ class PoseFrameProcessor(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class PairingTicket:
-    url: str
+    url: str  # camera page address; the key is in the fragment (never sent to a server)
     room: str
-    expires_at: float
+    expires_at: float  # wall clock, seconds
+
+
+class PairingState(StrEnum):
+    IDLE = "idle"
+    WAITING = "waiting"  # room open, QR code shown, no phone yet
+    CONNECTING = "connecting"  # the phone joined; offer/answer and ICE in progress
+    CONNECTED = "connected"  # video flows directly over the local network
+    FAILED = "failed"
+    EXPIRED = "expired"  # nobody joined before the room expired
+    CLOSED = "closed"  # the phone left or the user stopped
+
+
+@dataclass(frozen=True, slots=True)
+class PairingStatus:
+    state: PairingState
+    ticket: PairingTicket | None = None
+    error: str | None = None
+    width: int | None = None  # of the received video, once connected
+    height: int | None = None
 
 
 class PairingService(Protocol):
-    def start(self) -> PairingTicket: ...
+    """One phone at a time (ARCHITECTURE.md §12)."""
 
-    def source(self, ticket: PairingTicket) -> FrameSource: ...
+    def start(self) -> PairingStatus:
+        """Open a new room (closing any previous pairing) and wait for the phone."""
+        ...
+
+    def status(self) -> PairingStatus: ...
+
+    def source(self) -> FrameSource:
+        """Frames of the connected phone; raises ConflictError when no phone is connected."""
+        ...
+
+    def stop(self) -> PairingStatus: ...
+
+    def close(self) -> None:
+        """Release everything at engine shutdown."""
+        ...
 
 
 class SessionRepository(Protocol):

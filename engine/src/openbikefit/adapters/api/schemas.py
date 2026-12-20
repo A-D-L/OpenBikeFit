@@ -330,8 +330,25 @@ class StorageOut(Model):
 # --- live ------------------------------------------------------------------------------------
 
 
+class PairingOut(Model):
+    state: Literal["idle", "waiting", "connecting", "connected", "failed", "expired", "closed"]
+    url: str | None = Field(
+        default=None, description="Camera page link (the QR code); the key is after '#'"
+    )
+    expires_at: datetime | None = None
+    error: str | None = None
+    width: int | None = None
+    height: int | None = None
+    qr: list[str] | None = Field(
+        default=None,
+        description="QR code of the link while waiting: one string of '0'/'1' per row of modules",
+    )
+
+
 class LiveStartRequest(Model):
-    source: str = Field(default="webcam:0", description="'webcam:<index>' or 'synthetic'")
+    source: str = Field(
+        default="webcam:0", description="'webcam:<index>', 'phone' (paired) or 'synthetic'"
+    )
     side: Side | None = None
 
 

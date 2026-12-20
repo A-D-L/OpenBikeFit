@@ -31,5 +31,9 @@ class ConflictError(DomainError):
     """The operation conflicts with the current state (for example an immutable track)."""
 
 
+class UnavailableError(DomainError):
+    """A capability is not configured or a service it needs cannot be reached."""
+
+
 class InvalidSettingsError(DomainError):
     """Bike settings with an unknown key or an implausible value."""

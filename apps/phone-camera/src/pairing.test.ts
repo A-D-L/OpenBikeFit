@@ -13,6 +13,9 @@ import {
 
 const ROOM = "AAAAAAAAAAAAAAAAAAAAAA";
 const KEY = toBase64url(new Uint8Array(32).fill(7));
+// Sealed by the engine (Python) with key 0..31 and a fixed IV: both sides must agree on the format.
+const ENGINE_VECTOR =
+  "ZGVmZ2hpamtsbW5vMzmoREPYerxKGy-N-F9InCyxcW_5Tt9Q1LXcasGB03WktTKcIn2mKd3CWA7dC4TvUgusxxBkcQbK35yKnd3LqHXVbFUzpTKFgTAyJYz2iQmi";
 
 function fragment(over: Record<string, string> = {}): string {
   const p = new URLSearchParams({ room: ROOM, key: KEY, relay: "wss://relay.example", ...over });
@@ -70,6 +73,15 @@ describe("signalling encryption", () => {
     await expect(open(key, "BBBBBBBBBBBBBBBBBBBBBB", sealed)).rejects.toThrow();
     const other = await importKey(new Uint8Array(32).fill(9));
     await expect(open(other, ROOM, sealed)).rejects.toThrow();
+  });
+
+  it("opens what the engine seals (shared vector with engine/tests/unit/test_phone_signalling.py)", async () => {
+    const key = await importKey(Uint8Array.from({ length: 32 }, (_, i) => i));
+    await expect(open(key, ROOM, ENGINE_VECTOR)).resolves.toEqual({
+      v: 1,
+      type: "answer",
+      sdp: "v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\n",
+    });
   });
 
   it("refuses unknown protocol versions", async () => {

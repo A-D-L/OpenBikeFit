@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
+import segno
 from fastapi import Depends, FastAPI, Header, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -32,6 +33,7 @@ from openbikefit.adapters.api.security import (
 from openbikefit.adapters.capture.frames import StillFrame
 from openbikefit.adapters.inference.registry import ModelIntegrityError, ModelNotInstalledError
 from openbikefit.adapters.profiles.catalog import ProfileCatalog
+from openbikefit.application.ports import PairingService, PairingState, PairingStatus
 from openbikefit.application.serialization import (
     analysis_to_dict,
     difference_to_dict,
@@ -65,6 +67,7 @@ from openbikefit.domain.errors import (
     InvalidSettingsError,
     InvalidTrackError,
     NotFoundError,
+    UnavailableError,
 )
 from openbikefit.domain.skeleton import Kp
 
@@ -80,6 +83,7 @@ ERROR_STATUS: dict[type[DomainError], tuple[int, str]] = {
     CalibrationError: (422, "calibration"),
     InvalidTrackError: (422, "invalid_track"),
     InvalidSettingsError: (422, "invalid_settings"),
+    UnavailableError: (503, "unavailable"),
 }
 
 
@@ -99,6 +103,7 @@ class Services:
     video_path: Callable[[str], Path | None]  # capture id → stored video, if kept
     events: Hub[s.EventMessage]
     preview: Hub[bytes]
+    pairing: PairingService | None = None  # None: no relay configured
     tickets: TicketBook = field(default_factory=TicketBook)
     extra_origins: frozenset[str] = frozenset()
 
@@ -239,6 +244,25 @@ def _existing_video(video_path: str) -> Path:
     return path
 
 
+def _qr_rows(text: str) -> list[str]:
+    code = segno.make(text, error="m")
+    return ["".join("1" if module else "0" for module in row) for row in code.matrix]
+
+
+def _pairing_out(st: PairingStatus) -> s.PairingOut:
+    ticket = st.ticket
+    showing = st.state in (PairingState.WAITING, PairingState.CONNECTING)
+    return s.PairingOut(
+        state=st.state.value,
+        url=ticket.url if ticket and showing else None,
+        expires_at=datetime.fromtimestamp(ticket.expires_at, UTC) if ticket else None,
+        error=st.error,
+        width=st.width,
+        height=st.height,
+        qr=_qr_rows(ticket.url) if ticket and showing else None,
+    )
+
+
 def _frame_response(frame: StillFrame) -> Response:
     headers = {
         "X-Frame-Width": str(frame.width),
@@ -271,6 +295,8 @@ def create_app(svc: Services) -> FastAPI:
         yield
         svc.live.stop()
         svc.jobs.shutdown()
+        if svc.pairing is not None:
+            svc.pairing.close()
 
     app = FastAPI(
         title="OpenBikeFit engine",
@@ -545,6 +571,29 @@ def create_app(svc: Services) -> FastAPI:
     @app.post("/live/stop", response_model=s.LiveStatusOut, dependencies=protected)
     def live_stop() -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]
         return _live_out(svc.live.stop())
+
+    def pairing() -> PairingService:
+        if svc.pairing is None:
+            raise UnavailableError(
+                "phone pairing is not configured (OBF_RELAY_URL and OBF_CAMERA_PAGE_URL)"
+            )
+        return svc.pairing
+
+    @app.post("/pairing", response_model=s.PairingOut, dependencies=protected)
+    def pairing_start() -> s.PairingOut:  # pyright: ignore[reportUnusedFunction]
+        return _pairing_out(pairing().start())
+
+    @app.get("/pairing", response_model=s.PairingOut, dependencies=protected)
+    def pairing_status() -> s.PairingOut:  # pyright: ignore[reportUnusedFunction]
+        if svc.pairing is None:
+            return s.PairingOut(state="idle", error="unavailable")
+        return _pairing_out(svc.pairing.status())
+
+    @app.delete("/pairing", response_model=s.PairingOut, dependencies=protected)
+    def pairing_stop() -> s.PairingOut:  # pyright: ignore[reportUnusedFunction]
+        if svc.live.status().source == "phone":
+            svc.live.stop()
+        return _pairing_out(pairing().stop())
 
     @app.get("/live", response_model=s.LiveStatusOut, dependencies=protected)
     def live_status() -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]
