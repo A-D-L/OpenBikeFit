@@ -99,17 +99,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      # No lockfile is committed yet (bootstrap): install from package.json and publish the
-      # resolved lockfile as an artifact. Once pnpm-lock.yaml is committed, switch to --frozen-lockfile.
+      # The lockfile is committed: a dependency changes only through a reviewed PR.
       - name: Install
-        run: |
-          if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install --no-frozen-lockfile; fi
-      - uses: actions/upload-artifact@v4
-        if: matrix.package == '@openbikefit/desktop' && hashFiles('pnpm-lock.yaml') != ''
-        with:
-          name: pnpm-lock
-          path: pnpm-lock.yaml
-          retention-days: 30
+        run: pnpm install --frozen-lockfile
       # The next steps run even when an earlier one fails: one run reports every problem.
       - name: Lint
         run: pnpm --filter "${{ matrix.package }}" lint
@@ -158,16 +150,10 @@ jobs:
         run: cargo fmt --check
       - name: clippy
         if: ${{ !cancelled() }}
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
       - name: test
         if: ${{ !cancelled() }}
-        run: cargo test
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && runner.os == 'Linux' }}
-        with:
-          name: cargo-lock
-          path: apps/desktop/src-tauri/Cargo.lock
-          retention-days: 30
+        run: cargo test --locked
 
   commits:
     name: Conventional Commits
