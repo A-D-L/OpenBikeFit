@@ -1,7 +1,7 @@
 import { cameraConstraints, MAX_BITRATE_BPS, sentVideo, TARGET_FPS, tuneSender } from "./camera";
 
 function report(entries: Record<string, unknown>[]): RTCStatsReport {
-  return new Map(entries.map((e, i) => [String(i), e])) as unknown as RTCStatsReport;
+  return new Map(entries.map((e, i) => [String(i), e]));
 }
 
 describe("camera settings", () => {
