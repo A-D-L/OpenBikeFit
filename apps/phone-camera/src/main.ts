@@ -1,5 +1,5 @@
 // Camera page: scan the QR code, allow the camera, keep the phone still beside the bike.
-import { cameraConstraints, keepAwake, tuneSender } from "./camera";
+import { cameraConstraints, keepAwake, sentVideo, tuneSender } from "./camera";
 import { NostrChannel } from "./nostr";
 import {
   importKey,
@@ -25,7 +25,11 @@ const TEXT = {
   noRelay:
     "Impossible de joindre les relais de jumelage : vérifiez la connexion Internet du téléphone, ou filmez puis importez la vidéo.",
   camera: "Accès à la caméra refusé : autorisez-le dans les réglages du navigateur.",
+  slow: "Peu d'images par seconde : rapprochez-vous du routeur Wi-Fi et fermez les autres applications.",
 } as const;
+
+const STATS_PERIOD_MS = 2000;
+const SLOW_FPS = 20; // below this the computer cannot give advice (quality gate)
 
 function $(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -97,6 +101,7 @@ async function run(): Promise<void> {
     if (pc.connectionState === "connected") {
       say(TEXT.live);
       channel.close(); // signalling is over; media flows directly
+      showSentVideo(pc);
     } else if (pc.connectionState === "failed") {
       say(TEXT.failed, "error");
     } else if (pc.connectionState === "closed" || pc.connectionState === "disconnected") {
@@ -116,6 +121,27 @@ async function run(): Promise<void> {
     await channel.send(offer);
     await new Promise((resolve) => setTimeout(resolve, OFFER_RETRY_MS));
   }
+}
+
+/** What is really sent, so a slow link shows on the phone too. */
+function showSentVideo(pc: RTCPeerConnection): void {
+  const timer = setInterval(() => {
+    if (pc.connectionState !== "connected") {
+      clearInterval(timer);
+      $("sent").textContent = "";
+      return;
+    }
+    void pc.getStats().then((report) => {
+      const sent = sentVideo(report);
+      if (!sent) return;
+      const fps = Math.round(sent.fps);
+      const slow = fps > 0 && fps < SLOW_FPS;
+      $("sent").textContent =
+        `${String(sent.width)}×${String(sent.height)} · ${String(fps)} images/s` +
+        (slow ? ` — ${TEXT.slow}` : "");
+      $("sent").dataset.tone = slow ? "error" : "info";
+    });
+  }, STATS_PERIOD_MS);
 }
 
 /** Non-trickle ICE: send one offer with every LAN candidate (fewer relay round trips). */

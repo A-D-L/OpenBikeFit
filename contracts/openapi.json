@@ -2021,6 +2021,18 @@
             ],
             "title": "Expires At"
           },
+          "fps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Frames per second received from the phone (last 2 s)",
+            "title": "Fps"
+          },
           "height": {
             "anyOf": [
               {

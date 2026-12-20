@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import logging.handlers
 import os
 import platform
 import socket
@@ -337,6 +338,27 @@ def bind_loopback(port: int = 0) -> socket.socket:
     return sock
 
 
+LOG_FILE = Path("logs") / "engine.log"
+LOG_MAX_BYTES = 1_000_000
+LOG_BACKUPS = 3
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
+
+
+def log_to_file(data_dir: Path) -> Path:
+    """Also write the engine's log under ``data_dir`` (the installed app has no console).
+
+    Numbers and states only: no image ever goes to the log. It stays on this computer.
+    """
+    path = data_dir / LOG_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handler = logging.handlers.RotatingFileHandler(
+        path, maxBytes=LOG_MAX_BYTES, backupCount=LOG_BACKUPS, encoding="utf-8"
+    )
+    handler.setFormatter(logging.Formatter(LOG_FORMAT))
+    logging.getLogger().addHandler(handler)
+    return path
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="openbikefit-engine")
     parser.add_argument("--port", type=int, default=0, help="0 = any free port (default)")
@@ -360,7 +382,7 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(
         level=args.log_level,
         stream=sys.stderr,
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        format=LOG_FORMAT,
     )
     base = Config.default(args.simulated)
     config = Config(
@@ -372,6 +394,10 @@ def main(argv: list[str] | None = None) -> None:
         extra_origins=frozenset(args.allow_origin),
         pairing=base.pairing,
     )
+    try:
+        log_to_file(config.data_dir)
+    except OSError as e:
+        log.warning("no log file: %s", e)
     secret = os.environ.get(SECRET_ENV) or new_secret()
     services = build_services(config, secret)
     app = create_app(services)

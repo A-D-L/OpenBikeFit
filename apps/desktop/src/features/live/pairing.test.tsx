@@ -92,4 +92,32 @@ describe("phone pairing", () => {
     pickPhone();
     expect(await screen.findByText(/ne passe jamais par Internet/)).toBeInTheDocument();
   });
+
+  it("shows what the phone sends, and warns when too few frames arrive", async () => {
+    const { client } = fakeEngine({
+      "GET /pairing": () => ({
+        status: 200,
+        body: { state: "connected", width: 1280, height: 720, fps: 3.7 },
+      }),
+    });
+    render(<App client={client} initialPath="/live" />);
+    pickPhone();
+    expect(await screen.findByTestId("pairing-received")).toHaveTextContent(
+      "1280×720 · 4 images/s",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("au moins 20");
+  });
+
+  it("does not warn at a good frame rate", async () => {
+    const { client } = fakeEngine({
+      "GET /pairing": () => ({
+        status: 200,
+        body: { state: "connected", width: 1280, height: 720, fps: 29.8 },
+      }),
+    });
+    render(<App client={client} initialPath="/live" />);
+    pickPhone();
+    expect(await screen.findByTestId("pairing-received")).toHaveTextContent("30 images/s");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

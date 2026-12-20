@@ -89,7 +89,8 @@
       "too_few_strokes": "Pas assez de coups de pédale : filmez au moins 30 secondes.",
       "rider_often_lost": "Le cycliste sort souvent du cadre ou est caché.",
       "left_right_swaps": "Le modèle confond parfois la jambe gauche et la droite.",
-      "rider_too_small": "Le cycliste est trop petit dans l'image : rapprochez la caméra."
+      "rider_too_small": "Le cycliste est trop petit dans l'image : rapprochez la caméra.",
+      "low_frame_rate": "La vidéo n'a pas assez d'images par seconde (il en faut au moins 20) : le bas du coup de pédale tombe entre deux images. Avec le téléphone, restez près du routeur Wi-Fi et fermez les autres applications."
     }
   },
   "advice": {
@@ -255,11 +256,13 @@
     "qrLabel": "Code QR de jumelage",
     "step1": "Branchez le téléphone et l'ordinateur sur le même Wi-Fi.",
     "step2": "Scannez ce code avec l'appareil photo du téléphone et ouvrez le lien.",
-    "step3": "Autorisez la caméra, puis posez le téléphone de profil, à hauteur du pédalier.",
+    "step3": "Autorisez la caméra, puis posez le téléphone à l'horizontale, de profil, à hauteur du pédalier (une image de côté est redressée automatiquement).",
     "firewall": "Au premier jumelage, Windows peut demander d'autoriser le moteur sur le réseau privé : acceptez, sinon la vidéo ne passera pas.",
     "fallback": "Si la connexion directe échoue (Wi-Fi invité, appareils isolés), filmez avec l'appareil photo du téléphone et importez la vidéo.",
     "relayUnreachable": "Impossible de joindre les relais de jumelage : vérifiez la connexion Internet de l'ordinateur.",
     "privacy": "La mise en relation passe par des relais publics, chiffrée avec la clé du code QR. La vidéo ne passe jamais par Internet : elle va directement du téléphone à l'ordinateur.",
+    "received": "Reçu : {{width}}×{{height}} · {{fps}} images/s",
+    "slow": "Trop peu d'images par seconde (il en faut au moins {{min}}) : rapprochez le téléphone du routeur Wi-Fi et fermez ses autres applications. L'enregistrement ne donnerait pas de conseils.",
     "state": {
       "idle": "Le téléphone filme, l'ordinateur analyse. La vidéo passe directement par votre réseau local.",
       "waiting": "En attente du téléphone…",

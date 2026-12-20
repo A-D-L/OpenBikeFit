@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from openbikefit.adapters.inference.providers import (
     real_gpus,
     windows_display_adapters,
 )
+from openbikefit.bootstrap import log_to_file
 
 GTX = "NVIDIA GeForce GTX 970"
 BASIC = "Microsoft Basic Display Adapter"
@@ -82,3 +84,17 @@ def test_a_failing_cpu_session_is_not_hidden(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(onnx, "_session", session)
     with pytest.raises(RuntimeError, match="corrupt"):
         onnx.make_session(Path("model.onnx"), [CPU])
+
+
+def test_engine_log_goes_to_the_data_folder(tmp_path: Path) -> None:
+    path = log_to_file(tmp_path)
+    root = logging.getLogger()
+    handler = root.handlers[-1]
+    try:
+        logging.getLogger("openbikefit.test").warning("phone video: 1280x720 at 29.8 frames/s")
+        handler.flush()
+        assert path == tmp_path / "logs" / "engine.log"
+        assert "29.8 frames/s" in path.read_text(encoding="utf-8")
+    finally:
+        root.removeHandler(handler)
+        handler.close()

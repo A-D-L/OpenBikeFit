@@ -26,7 +26,14 @@ video {
   object-fit: contain;
 }
 
-#status[data-tone="error"] {
+#sent {
+  margin: 0;
+  font-size: 0.9em;
+  color: #9aa4ad;
+}
+
+#status[data-tone="error"],
+#sent[data-tone="error"] {
   color: #ff7a6b;
 }
 

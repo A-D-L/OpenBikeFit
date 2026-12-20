@@ -126,6 +126,7 @@ class PairingStatus:
     error: str | None = None
     width: int | None = None  # of the received video, once connected
     height: int | None = None
+    fps: float | None = None  # frames per second received from the phone, last 2 s
 
 
 class PairingService(Protocol):

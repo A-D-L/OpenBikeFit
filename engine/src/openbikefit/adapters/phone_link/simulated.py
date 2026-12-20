@@ -74,6 +74,10 @@ class SimulatedPairing:
         ):
             info = self._make_source().info
             self._status = replace(
-                self._status, state=PairingState.CONNECTED, width=info.width, height=info.height
+                self._status,
+                state=PairingState.CONNECTED,
+                width=info.width,
+                height=info.height,
+                fps=info.fps,
             )
         return self._status

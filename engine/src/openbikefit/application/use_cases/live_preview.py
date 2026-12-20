@@ -149,7 +149,14 @@ class LivePreview:
                 self._recorder.stop()  # what was recorded is kept, if long enough
             if self._runner is not None:
                 self._runner.stop()
-                log.info("live mode stopped")
+                s = self._runner.stats
+                log.info(
+                    "live mode stopped: %d frames captured, %d analysed, %d dropped, %d errors",
+                    s.captured,
+                    s.processed,
+                    s.dropped,
+                    s.errors,
+                )
             return self._status()
 
     def status(self) -> LiveStatus:

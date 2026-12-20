@@ -28,6 +28,7 @@ GOOD = QualityInputs(
     detection_rate=1.0,
     jump_rate=0.0,
     leg_height_ratio=0.5,
+    fps=30.0,
 )
 KNEE = MetricRange("knee_bdc_flexion", Range(30.0, 40.0), "deg", ("test",))
 
@@ -46,6 +47,8 @@ def test_good_recording_is_high_quality() -> None:
         ({"strokes": 5}, QualityIssue.TOO_FEW_STROKES),
         ({"bdc_sd_deg": 3.5}, QualityIssue.UNSTABLE_BETWEEN_STROKES),
         ({"bdc_sd_deg": float("nan")}, QualityIssue.UNSTABLE_BETWEEN_STROKES),
+        # 94 frames in 30 s from a phone link that dropped frames (user test, 2026-12-20)
+        ({"fps": 3.7}, QualityIssue.LOW_FRAME_RATE),
     ],
 )
 def test_hard_gates_block_recommendations(change: dict[str, float], issue: QualityIssue) -> None:

@@ -8,6 +8,8 @@ import type { PairingOut } from "../../shared/api/types";
 const PENDING: PairingOut["state"][] = ["waiting", "connecting"];
 const POLL_MS = 1000;
 const QR_QUIET_ZONE = 4; // modules of white around the code, as the standard asks
+/** Below this the analysis gives no advice (engine quality gate RECOMMENDATION_MIN_FPS). */
+export const MIN_FPS = 20;
 
 /** QR code drawn from the engine's modules: no image, no external library, nothing injected. */
 export function QrCode({ rows, label }: { rows: string[]; label: string }) {
@@ -67,6 +69,20 @@ export function PhonePairing() {
     <section className="card stack" aria-live="polite" data-testid="pairing">
       <h2>{t("pairing.title")}</h2>
       <p>{t(`pairing.state.${state}`)}</p>
+      {state === "connected" && data?.width != null && data.height != null && (
+        <p className="muted" data-testid="pairing-received">
+          {t("pairing.received", {
+            width: data.width,
+            height: data.height,
+            fps: data.fps != null ? Math.round(data.fps) : "…",
+          })}
+        </p>
+      )}
+      {state === "connected" && data?.fps != null && data.fps < MIN_FPS && (
+        <p className="error" role="alert">
+          {t("pairing.slow", { min: MIN_FPS })}
+        </p>
+      )}
       {pending && data?.qr && (
         <div className="row">
           <QrCode rows={data.qr} label={t("pairing.qrLabel")} />

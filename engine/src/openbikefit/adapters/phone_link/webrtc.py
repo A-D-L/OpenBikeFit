@@ -39,6 +39,7 @@ from openbikefit.adapters.phone_link.crypto import (
     seal,
 )
 from openbikefit.adapters.phone_link.relay import NostrChannel, PairingConfig, RelayError, new_room
+from openbikefit.adapters.phone_link.tuning import RateMeter, with_bitrate_floor
 from openbikefit.application.ports import (
     Frame,
     FrameSource,
@@ -51,6 +52,7 @@ from openbikefit.domain.errors import ConflictError
 
 log = logging.getLogger(__name__)
 
+LOG_EVERY_FRAMES = 300  # about every 10 s at 30 frames/s
 FRAME_QUEUE_SIZE = 2  # the runner drops late frames anyway: never build a backlog here
 NOMINAL_FPS = 30.0  # informative only; kinematics uses the RTP time stamps
 READ_POLL_S = 0.25
@@ -308,7 +310,7 @@ class WebRtcPairing:
 
         await pc.setRemoteDescription(RTCSessionDescription(sdp=offer.sdp, type="offer"))
         await pc.setLocalDescription(await pc.createAnswer())  # gathers every candidate
-        answer = SignalMessage(type="answer", sdp=pc.localDescription.sdp)
+        answer = SignalMessage(type="answer", sdp=with_bitrate_floor(pc.localDescription.sdp))
         await channel.send(seal(key, room, answer))
         return await up
 
@@ -318,6 +320,7 @@ class WebRtcPairing:
 
     async def _consume(self, generation: int, track: MediaStreamTrack) -> None:
         """Decode every frame (the decoder needs them all), queue them only while someone reads."""
+        meter = RateMeter()
         while self._current(generation):
             try:
                 received: object = await track.recv()  # pyright: ignore[reportUnknownVariableType]
@@ -328,16 +331,23 @@ class WebRtcPairing:
             image = np.ascontiguousarray(received.to_ndarray(format="bgr24"), dtype=np.uint8)
             now = self._clock()
             ts = received.time if received.time is not None else now
+            meter.push(now)
             with self._lock:
                 if generation != self._generation:
                     break
-                if self._status.width != image.shape[1] or self._status.height != image.shape[0]:
-                    self._status = replace(
-                        self._status, width=int(image.shape[1]), height=int(image.shape[0])
-                    )
+                self._status = replace(
+                    self._status,
+                    width=int(image.shape[1]),
+                    height=int(image.shape[0]),
+                    fps=meter.fps,
+                )
                 consumer = self._consumer
                 self._frame_id += 1
                 frame_id = self._frame_id
+            if frame_id % LOG_EVERY_FRAMES == 1 and meter.fps is not None:
+                log.info(
+                    "phone video: %dx%d at %.1f frames/s", image.shape[1], image.shape[0], meter.fps
+                )
             if consumer is not None and not consumer[0].closed:
                 put_latest(consumer[1], Frame(image, float(ts), now, SOURCE_ID, frame_id))
         self._on_ended(generation, failed=False)

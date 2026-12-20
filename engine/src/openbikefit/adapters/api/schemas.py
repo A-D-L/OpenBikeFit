@@ -483,6 +483,9 @@ class PairingOut(Model):
     error: str | None = None
     width: int | None = None
     height: int | None = None
+    fps: float | None = Field(
+        default=None, description="Frames per second received from the phone (last 2 s)"
+    )
     qr: list[str] | None = Field(
         default=None,
         description="QR code of the link while waiting: one string of '0'/'1' per row of modules",

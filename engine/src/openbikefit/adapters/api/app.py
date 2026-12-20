@@ -176,6 +176,7 @@ def _pairing_out(st: PairingStatus) -> s.PairingOut:
         error=st.error,
         width=st.width,
         height=st.height,
+        fps=round(st.fps, 1) if st.fps is not None else None,
         qr=_qr_rows(ticket.url) if ticket and showing else None,
     )
 

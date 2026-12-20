@@ -165,6 +165,7 @@ def analyze(
             detection_rate=float(np.mean(np.all(leg_conf >= CONF_THRESHOLD, axis=1))),
             jump_rate=jump_rate(track, side),
             leg_height_ratio=leg / image_height if image_height > 0 else float("nan"),
+            fps=median_fps(track.ts),
         )
     )
 

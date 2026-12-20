@@ -34,6 +34,9 @@ LEG_HEIGHT_BAD = 0.12
 RECOMMENDATION_MIN_SCORE = 0.6
 RECOMMENDATION_MIN_STROKES = 10
 RECOMMENDATION_MAX_BDC_SD_DEG = 2.5
+# Below this, the knee at the bottom of the stroke falls between frames: at 90 rpm a stroke
+# lasts 0.67 s, so 20 frames/s still gives about 13 samples per stroke.
+RECOMMENDATION_MIN_FPS = 20.0
 HIGH_SCORE = 0.8
 
 
@@ -50,6 +53,7 @@ class QualityIssue(StrEnum):
     RIDER_OFTEN_LOST = "rider_often_lost"
     LEFT_RIGHT_SWAPS = "left_right_swaps"
     RIDER_TOO_SMALL = "rider_too_small"
+    LOW_FRAME_RATE = "low_frame_rate"
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +64,7 @@ class QualityInputs:
     detection_rate: float  # share of frames where hip, knee and ankle are all confident
     jump_rate: float
     leg_height_ratio: float  # median hip-ankle distance / image height
+    fps: float = float("inf")  # median frame rate of the track (from timestamps)
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,12 +119,16 @@ def assess(q: QualityInputs) -> QualityReport:
         issues.append(QualityIssue.LEFT_RIGHT_SWAPS)
     if _ramp(q.leg_height_ratio, LEG_HEIGHT_BAD, LEG_HEIGHT_GOOD) < 0.5:
         issues.append(QualityIssue.RIDER_TOO_SMALL)
+    fast_enough = not np.isnan(q.fps) and q.fps >= RECOMMENDATION_MIN_FPS
+    if not fast_enough:
+        issues.append(QualityIssue.LOW_FRAME_RATE)
 
     can_recommend = (
         score >= RECOMMENDATION_MIN_SCORE
         and q.strokes >= RECOMMENDATION_MIN_STROKES
         and np.isfinite(q.bdc_sd_deg)
         and q.bdc_sd_deg <= RECOMMENDATION_MAX_BDC_SD_DEG
+        and fast_enough
     )
     if score >= HIGH_SCORE and can_recommend:
         level = QualityLevel.HIGH
