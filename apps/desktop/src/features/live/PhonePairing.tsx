@@ -12,13 +12,14 @@ const QR_QUIET_ZONE = 4; // modules of white around the code, as the standard as
 /** QR code drawn from the engine's modules: no image, no external library, nothing injected. */
 export function QrCode({ rows, label }: { rows: string[]; label: string }) {
   const size = rows.length + 2 * QR_QUIET_ZONE;
-  const path = rows
-    .flatMap((row, y) =>
-      [...row].map((bit, x) =>
-        bit === "1" ? `M${String(x + QR_QUIET_ZONE)} ${String(y + QR_QUIET_ZONE)}h1v1h-1z` : "",
-      ),
-    )
-    .join("");
+  let path = "";
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row.charAt(x) === "1") {
+        path += `M${String(x + QR_QUIET_ZONE)} ${String(y + QR_QUIET_ZONE)}h1v1h-1z`;
+      }
+    }
+  });
   return (
     <svg
       role="img"
