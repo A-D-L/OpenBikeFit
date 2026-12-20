@@ -116,7 +116,8 @@
     "synthetic": "Cycliste de démonstration",
     "start": "Démarrer",
     "stop": "Arrêter",
-    "latency": "Latence {{ms}} ms"
+    "latency": "Latence {{ms}} ms",
+    "phone": "Téléphone"
   },
   "settings": {
     "title": "Réglages",
@@ -211,5 +212,27 @@
     "too_close_to_edge": "Une partie du corps sort de l'image : reculez la caméra ou centrez le vélo.",
     "rider_too_small": "Rapprochez la caméra : la jambe doit occuper au moins un tiers de la hauteur de l'image.",
     "joints_hidden": "Une articulation du côté filmé n'est pas visible : vérifiez l'éclairage et ce qui la cache."
+  },
+  "pairing": {
+    "title": "Téléphone comme caméra",
+    "unavailable": "Le jumelage d'un téléphone n'est pas configuré sur cet ordinateur. Vous pouvez filmer avec l'appareil photo du téléphone puis importer la vidéo.",
+    "start": "Jumeler un téléphone",
+    "retry": "Réessayer",
+    "stop": "Déconnecter le téléphone",
+    "qrLabel": "Code QR de jumelage",
+    "step1": "Branchez le téléphone et l'ordinateur sur le même Wi-Fi.",
+    "step2": "Scannez ce code avec l'appareil photo du téléphone et ouvrez le lien.",
+    "step3": "Autorisez la caméra, puis posez le téléphone de profil, à hauteur du pédalier.",
+    "firewall": "Au premier jumelage, Windows peut demander d'autoriser le moteur sur le réseau privé : acceptez, sinon la vidéo ne passera pas.",
+    "fallback": "Si la connexion directe échoue (Wi-Fi invité, appareils isolés), filmez avec l'appareil photo du téléphone et importez la vidéo.",
+    "state": {
+      "idle": "Le téléphone filme, l'ordinateur analyse. La vidéo passe directement par votre réseau local.",
+      "waiting": "En attente du téléphone…",
+      "connecting": "Téléphone trouvé, connexion en cours…",
+      "connected": "Téléphone connecté : vous pouvez démarrer le direct.",
+      "failed": "La connexion a échoué.",
+      "expired": "Le code a expiré (5 minutes) : générez-en un nouveau.",
+      "closed": "Téléphone déconnecté."
+    }
   }
 }

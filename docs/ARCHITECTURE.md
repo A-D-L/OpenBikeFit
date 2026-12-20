@@ -306,6 +306,7 @@ sequenceDiagram
 - Côté téléphone : `contentHint = "detail"` et `degradationPreference = "maintain-resolution"` (en cas de congestion, on perd des images plutôt que de la résolution) ; Wake Lock pour garder l'écran allumé ; avertissement si l'écran se verrouille (iOS coupe la caméra).
 - Sans Internet, ou si WebRTC échoue (Wi-Fi invité, isolation entre appareils) : **enregistrer avec l'app caméra du téléphone, puis importer le fichier**. Envoyer le fichier enregistré par le data channel viendra plus tard (spike S4), car le SCTP d'aiortc est lent.
 - Windows affichera une demande du pare-feu pour UDP au premier appairage ; l'interface l'explique.
+- **Côté moteur** (`adapters/phone_link`) : aiortc tourne dans sa propre boucle asyncio ; les images passent au pipeline par une file de 2 qui jette la plus ancienne. Les horodatages RTP deviennent `ts_source`. Un message chiffré avec une autre clé fait échouer le jumelage, sans négociation. Le relais et la page sont configurés par `OBF_RELAY_URL` et `OBF_CAMERA_PAGE_URL` ; sans eux, `/pairing` répond 503. En mode simulé, un faux téléphone se connecte au bout de 1,5 s et filme le cycliste de synthèse.
 
 ## 13. Matériel, accélération et distribution
 
@@ -384,6 +385,7 @@ Chaque algorithme est versionné ; la version est enregistrée dans `ANALYSIS`.
 - Qui héberge et paie le relais Cloudflare (le niveau gratuit devrait suffire) et comment limiter les abus ?
 - Quand le projet signera-t-il le code (coût Apple de 99 $/an) ?
 - Faut-il intégrer Windows ML à la place de DirectML pour le pack Windows (à évaluer pendant S2) ?
+- **FFmpeg de PyAV (dépendance d'aiortc)** : les roues `av` publiées sur PyPI embarquent les binaires de libx264 et libx265, sous licence **GPL**. Sans effet pour le développement ni pour le code du projet (MIT), mais à trancher avant de livrer les installeurs (#29) : construire `av` contre un FFmpeg LGPL sans x264/x265 (le moteur ne fait que **décoder** : VP8 par libvpx, H.264 par le décodeur natif de FFmpeg), ou accepter ces binaires GPL dans le paquet.
 
 ## 19. Risques principaux
 

@@ -7,6 +7,7 @@ import type {
   LiveStartRequest,
   LiveStatusOut,
   ModelOut,
+  PairingOut,
   PositionHistoryOut,
   PositionIn,
   PositionOut,
@@ -133,6 +134,10 @@ export class EngineClient {
       durationS: headerNumber(response, "X-Video-Duration"),
     };
   }
+
+  pairingStatus = () => this.request<PairingOut>("GET", "/pairing");
+  pairingStart = () => this.request<PairingOut>("POST", "/pairing");
+  pairingStop = () => this.request<PairingOut>("DELETE", "/pairing");
 
   liveStart = (body: LiveStartRequest) => this.request<LiveStatusOut>("POST", "/live/start", body);
   liveStop = () => this.request<LiveStatusOut>("POST", "/live/stop");

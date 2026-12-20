@@ -8,8 +8,9 @@ import { subscribePreview, type PreviewFrame } from "../../shared/api/ws";
 import { formatNumber } from "../../shared/format";
 import { drawSkeleton, fitContain, jointAngle, KP, toPoint } from "../../shared/overlay/skeleton";
 import { FramingVote, type FramingIssue } from "./framing";
+import { PhonePairing, usePairing } from "./PhonePairing";
 
-type Source = "webcam:0" | "synthetic";
+type Source = "webcam:0" | "phone" | "synthetic";
 
 /** Knee flexion of the filmed side, computed from the preview's points (indicative only). */
 export function liveKneeFlexion(frame: PreviewFrame): number | null {
@@ -37,6 +38,8 @@ export function LivePage() {
     onSuccess: setStatus,
   });
   const stop = useMutation({ mutationFn: engine.liveStop, onSuccess: setStatus });
+  const pairing = usePairing();
+  const phoneReady = pairing.data?.state === "connected";
 
   useEffect(() => {
     if (!status?.running) return;
@@ -102,6 +105,7 @@ export function LivePage() {
             }}
           >
             <option value="webcam:0">{t("live.webcam")}</option>
+            <option value="phone">{t("live.phone")}</option>
             <option value="synthetic">{t("live.synthetic")}</option>
           </select>
         </label>
@@ -116,6 +120,7 @@ export function LivePage() {
         ) : (
           <button
             className="primary"
+            disabled={source === "phone" && !phoneReady}
             onClick={() => {
               start.mutate();
             }}
@@ -134,6 +139,7 @@ export function LivePage() {
           {t("common.error", { message: (start.error ?? stop.error)?.message })}
         </p>
       )}
+      {source === "phone" && <PhonePairing />}
       {running && framing && (
         <section className="card" aria-live="polite" data-testid="framing">
           <h2>{t("framing.title")}</h2>
