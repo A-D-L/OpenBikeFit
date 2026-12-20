@@ -47,7 +47,7 @@ export async function resolveEngine(): Promise<EngineInfo> {
     throw new Error("engine_not_started");
   }
   const port = Number(import.meta.env.VITE_ENGINE_PORT);
-  const secret = String(import.meta.env.VITE_ENGINE_SECRET ?? "");
+  const secret = import.meta.env.VITE_ENGINE_SECRET ?? "";
   if (!Number.isInteger(port) || port <= 0 || secret === "") {
     throw new Error("engine_not_configured");
   }

@@ -22,7 +22,9 @@ export function cameraConstraints(): MediaStreamConstraints {
 export async function tuneSender(sender: RTCRtpSender): Promise<void> {
   const track = sender.track;
   if (track) track.contentHint = "detail";
-  const params = sender.getParameters();
+  // Not in every DOM typing yet: set it through a widened type.
+  const params: RTCRtpSendParameters & { degradationPreference?: string } =
+    sender.getParameters();
   params.degradationPreference = "maintain-resolution";
   await sender.setParameters(params);
 }
@@ -38,11 +40,5 @@ export async function keepAwake(nav: Navigator = navigator): Promise<WakeLockHan
     return await nav.wakeLock.request("screen");
   } catch {
     return null; // refused (low battery, background tab): the page warns instead
-  }
-}
-
-declare global {
-  interface RTCRtpSendParameters {
-    degradationPreference?: "maintain-framerate" | "maintain-resolution" | "balanced";
   }
 }

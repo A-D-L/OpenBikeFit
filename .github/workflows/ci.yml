@@ -76,7 +76,7 @@ jobs:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
       - run: uv sync --all-packages --locked
-      - run: uv run python -m openbikefit.adapters.api.contracts contracts
+      - run: uv run python -m openbikefit.contracts contracts
       - name: Fail if the generated contracts differ from the committed ones
         run: |
           if ! git diff --exit-code -- contracts; then
@@ -104,20 +104,24 @@ jobs:
       - name: Install
         run: |
           if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install --no-frozen-lockfile; fi
-      - name: Lint
-        run: pnpm --filter "${{ matrix.package }}" lint
-      - name: Type check
-        run: pnpm --filter "${{ matrix.package }}" typecheck
-      - name: Test
-        run: pnpm --filter "${{ matrix.package }}" test
-      - name: Build
-        run: pnpm --filter "${{ matrix.package }}" build
       - uses: actions/upload-artifact@v4
         if: matrix.package == '@openbikefit/desktop' && hashFiles('pnpm-lock.yaml') != ''
         with:
           name: pnpm-lock
           path: pnpm-lock.yaml
           retention-days: 30
+      # The next steps run even when an earlier one fails: one run reports every problem.
+      - name: Lint
+        run: pnpm --filter "${{ matrix.package }}" lint
+      - name: Type check
+        if: ${{ !cancelled() }}
+        run: pnpm --filter "${{ matrix.package }}" typecheck
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: pnpm --filter "${{ matrix.package }}" test
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: pnpm --filter "${{ matrix.package }}" build
 
   rust:
     name: Rust · Tauri shell (${{ matrix.os }})
@@ -153,11 +157,13 @@ jobs:
         if: runner.os == 'Linux'
         run: cargo fmt --check
       - name: clippy
+        if: ${{ !cancelled() }}
         run: cargo clippy --all-targets -- -D warnings
       - name: test
+        if: ${{ !cancelled() }}
         run: cargo test
       - uses: actions/upload-artifact@v4
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
         with:
           name: cargo-lock
           path: apps/desktop/src-tauri/Cargo.lock

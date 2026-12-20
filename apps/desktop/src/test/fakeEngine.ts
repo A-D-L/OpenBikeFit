@@ -27,9 +27,10 @@ export function fakeEngine(overrides: Record<string, Handler> = {}) {
     ...overrides,
   };
   const fetchImpl = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const url = new URL(String(input));
+    const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const url = new URL(href);
     const method = init?.method ?? "GET";
-    const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined;
+    const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
     calls.push({
       method,
       path: url.pathname,

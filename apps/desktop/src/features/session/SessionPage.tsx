@@ -52,7 +52,11 @@ export function SessionPage() {
                 <>
                   <VideoOverlay capture={capture} />
                   <div>
-                    <button onClick={() => deleteVideo.mutate(capture.id)}>
+                    <button
+                      onClick={() => {
+                        deleteVideo.mutate(capture.id);
+                      }}
+                    >
                       {t("session.deleteVideo")}
                     </button>
                   </div>

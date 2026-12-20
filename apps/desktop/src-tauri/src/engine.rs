@@ -83,7 +83,9 @@ impl Engine {
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
             cmd.creation_flags(CREATE_NO_WINDOW);
         }
-        let mut child = cmd.spawn().map_err(|e| format!("cannot start the engine: {e}"))?;
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("cannot start the engine: {e}"))?;
         let stdout = child.stdout.take().ok_or("engine stdout unavailable")?;
         self.lock().child = Some(child);
 
@@ -127,7 +129,9 @@ impl Engine {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
@@ -137,8 +141,14 @@ mod tests {
 
     #[test]
     fn reads_the_ready_line() {
-        assert_eq!(parse_ready(r#"{"event":"ready","port":51234}"#), Some(51234));
-        assert_eq!(parse_ready("  {\"event\":\"ready\",\"port\":80}\n"), Some(80));
+        assert_eq!(
+            parse_ready(r#"{"event":"ready","port":51234}"#),
+            Some(51234)
+        );
+        assert_eq!(
+            parse_ready("  {\"event\":\"ready\",\"port\":80}\n"),
+            Some(80)
+        );
         assert_eq!(parse_ready(r#"{"event":"other","port":1}"#), None);
         assert_eq!(parse_ready("INFO starting"), None);
     }

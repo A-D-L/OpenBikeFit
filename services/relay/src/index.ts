@@ -81,7 +81,8 @@ export class Room implements DurableObject {
     if (this.room.has(otherRole(role))) this.notify(role, { type: "peer.joined", role: otherRole(role) });
 
     server.addEventListener("message", (event) => {
-      this.onMessage(role, event.data);
+      const data: unknown = event.data;
+      if (typeof data === "string" || data instanceof ArrayBuffer) this.onMessage(role, data);
     });
     server.addEventListener("close", () => {
       this.room?.leave(role);

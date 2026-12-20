@@ -25,11 +25,11 @@ const TEXT = {
   camera: "Accès à la caméra refusé : autorisez-le dans les réglages du navigateur.",
 } as const;
 
-const $ = <T extends HTMLElement>(id: string) => {
+function $(id: string): HTMLElement {
   const el = document.getElementById(id);
   if (!el) throw new Error(`#${id} missing`);
-  return el as T;
-};
+  return el;
+}
 
 function say(text: string, tone: "info" | "error" = "info"): void {
   const status = $("status");
@@ -60,7 +60,7 @@ async function run(): Promise<void> {
     say(TEXT.camera, "error");
     return;
   }
-  $<HTMLVideoElement>("preview").srcObject = stream;
+  ($("preview") as HTMLVideoElement).srcObject = stream;
   const wakeLock = await keepAwake();
   if (!wakeLock) say(TEXT.lockWarning);
 

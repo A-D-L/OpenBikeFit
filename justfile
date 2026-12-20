@@ -49,11 +49,11 @@ check: lint typecheck test contracts-check
 
 # Regenerate the API contracts from the pydantic schemas, then the TypeScript types
 gen-contracts:
-    uv run python -m openbikefit.adapters.api.contracts contracts
+    uv run python -m openbikefit.contracts contracts
     pnpm --filter @openbikefit/desktop gen:api
 
 contracts-check:
-    uv run python -m openbikefit.adapters.api.contracts contracts
+    uv run python -m openbikefit.contracts contracts
     git diff --exit-code -- contracts
 
 # Regenerate the desktop UI test fixtures from the engine (simulated mode)

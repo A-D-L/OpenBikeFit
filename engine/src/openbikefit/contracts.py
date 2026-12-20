@@ -1,5 +1,7 @@
 """Export the API contracts generated from the pydantic schemas (``just gen-contracts``).
 
+Lives beside ``bootstrap`` (not in ``adapters``) because it assembles the real application.
+
 - ``contracts/openapi.json``: REST, consumed by openapi-typescript in apps/desktop.
 - ``contracts/events.schema.json``: WebSocket event union.
 - ``contracts/preview.schema.json``: header of the binary preview messages.
