@@ -13,6 +13,7 @@ import numpy as np
 
 from openbikefit.application.ports import Frame, PoseFrameProcessor
 from openbikefit.domain.camera import Intrinsics, undistort_points
+from openbikefit.domain.framing import FramingReport, assess_framing
 from openbikefit.domain.geometry import flexion, incline_to_horizontal, joint_angle
 from openbikefit.domain.kinematics import CONF_THRESHOLD, OneEuroFilter
 from openbikefit.domain.skeleton import LEGS, Kp, Pose, Side
@@ -31,6 +32,7 @@ class FrameResult:
     side: Side | None
     angles: dict[str, float]  # live, filtered; NaN when not measurable
     latency_s: float  # from frame arrival to result, for diagnostics
+    framing: FramingReport | None = None  # framing assistant (#12), set by the pipeline step
 
     @property
     def detected(self) -> bool:
@@ -98,4 +100,5 @@ class PipelineStep:
             side=side,
             angles=angles,
             latency_s=max(0.0, now - frame.ts_arrival),
+            framing=assess_framing(pose, side, frame.width, frame.height),
         )

@@ -52,6 +52,7 @@ def encode_preview(frame: Frame, result: FrameResult) -> bytes:
         jpeg_height=int(image.shape[0]),
         side=result.side,
         points=pose_to_list(result.pose) if result.pose is not None else None,
+        framing=[issue.value for issue in result.framing.issues] if result.framing else [],
     )
     raw = json.dumps(header.model_dump(), separators=(",", ":")).encode()
     return HEADER_LENGTH.pack(len(raw)) + raw + np.asarray(jpeg).tobytes()

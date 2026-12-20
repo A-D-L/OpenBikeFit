@@ -14,6 +14,11 @@ from pydantic import BaseModel, ConfigDict, Field
 ENVELOPE_VERSION = 1
 
 
+FramingIssueName = Literal[
+    "no_rider", "joints_hidden", "rider_too_small", "too_close_to_edge", "camera_not_side_on"
+]
+
+
 class Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -419,6 +424,10 @@ class PreviewHeader(Model):
     jpeg_height: int
     side: Side | None
     points: list[list[float | None]] | None
+    framing: list[FramingIssueName] = Field(
+        default_factory=list[FramingIssueName],
+        description="Framing assistant: what to fix before recording (empty when well framed)",
+    )
 
 
 SessionDetailOut.model_rebuild()

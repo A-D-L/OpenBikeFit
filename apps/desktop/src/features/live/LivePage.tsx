@@ -7,6 +7,7 @@ import type { LiveStatusOut } from "../../shared/api/types";
 import { subscribePreview, type PreviewFrame } from "../../shared/api/ws";
 import { formatNumber } from "../../shared/format";
 import { drawSkeleton, fitContain, jointAngle, KP, toPoint } from "../../shared/overlay/skeleton";
+import { FramingVote, type FramingIssue } from "./framing";
 
 type Source = "webcam:0" | "synthetic";
 
@@ -29,6 +30,7 @@ export function LivePage() {
   const [source, setSource] = useState<Source>("webcam:0");
   const [status, setStatus] = useState<LiveStatusOut | null>(null);
   const [knee, setKnee] = useState<number | null>(null);
+  const [framing, setFraming] = useState<FramingIssue[] | null>(null);
 
   const start = useMutation({
     mutationFn: () => engine.liveStart({ source }),
@@ -39,8 +41,11 @@ export function LivePage() {
   useEffect(() => {
     if (!status?.running) return;
     let bitmapBusy = false;
+    const vote = new FramingVote();
     const sub = subscribePreview(engine.info, (frame) => {
       setKnee(liveKneeFlexion(frame));
+      const issues = vote.push(frame.header.framing ?? []);
+      setFraming((prev) => (prev?.join() === issues.join() ? prev : issues));
       const canvas = canvasRef.current;
       if (!canvas || bitmapBusy) return; // drop frames rather than queue them
       bitmapBusy = true;
@@ -128,6 +133,20 @@ export function LivePage() {
         <p className="error" role="alert">
           {t("common.error", { message: (start.error ?? stop.error)?.message })}
         </p>
+      )}
+      {running && framing && (
+        <section className="card" aria-live="polite" data-testid="framing">
+          <h2>{t("framing.title")}</h2>
+          {framing.length === 0 ? (
+            <p className="badge ok">{t("framing.ok")}</p>
+          ) : (
+            <ul>
+              {framing.map((issue) => (
+                <li key={issue}>{t(`framing.${issue}`)}</li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
       <div className="stage">
         <canvas ref={canvasRef} />

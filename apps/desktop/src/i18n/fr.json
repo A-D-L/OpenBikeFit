@@ -202,5 +202,14 @@
     "apply": "Utiliser cette échelle",
     "result": "{{mmPerPx}} mm par pixel ({{px}} px mesurés)",
     "cancel": "Fermer"
+  },
+  "framing": {
+    "title": "Cadrage",
+    "ok": "Cadrage correct : vous pouvez enregistrer.",
+    "no_rider": "Aucun cycliste détecté : placez-vous dans le champ, de profil.",
+    "camera_not_side_on": "Tournez la caméra pour qu'elle soit perpendiculaire au vélo.",
+    "too_close_to_edge": "Une partie du corps sort de l'image : reculez la caméra ou centrez le vélo.",
+    "rider_too_small": "Rapprochez la caméra : la jambe doit occuper au moins un tiers de la hauteur de l'image.",
+    "joints_hidden": "Une articulation du côté filmé n'est pas visible : vérifiez l'éclairage et ce qui la cache."
   }
 }
