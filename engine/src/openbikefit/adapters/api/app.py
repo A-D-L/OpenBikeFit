@@ -553,9 +553,7 @@ def create_app(svc: Services) -> FastAPI:
 
     def pairing() -> PairingService:
         if svc.pairing is None:
-            raise UnavailableError(
-                "phone pairing is not configured (OBF_RELAY_URL and OBF_CAMERA_PAGE_URL)"
-            )
+            raise UnavailableError("phone pairing is not configured")
         return svc.pairing
 
     @app.post("/pairing", response_model=s.PairingOut, dependencies=protected)

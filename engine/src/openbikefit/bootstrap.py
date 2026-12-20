@@ -44,9 +44,13 @@ from openbikefit.adapters.inference.factory import (
 from openbikefit.adapters.inference.fake import SimulatedPoseProcessor
 from openbikefit.adapters.inference.registry import ModelRegistry
 from openbikefit.adapters.mcp.server import Consultation, create_server
-from openbikefit.adapters.phone_link.relay import RelayConfig
+from openbikefit.adapters.phone_link.relay import (
+    DEFAULT_CAMERA_PAGE,
+    DEFAULT_RELAYS,
+    PairingConfig,
+)
 from openbikefit.adapters.phone_link.simulated import SimulatedPairing
-from openbikefit.adapters.phone_link.webrtc import RelayPairing
+from openbikefit.adapters.phone_link.webrtc import WebRtcPairing
 from openbikefit.adapters.profiles.catalog import ProfileCatalog
 from openbikefit.adapters.storage.files import FileVideoStore, ParquetTrackStore
 from openbikefit.adapters.storage.sqlite import SqliteRepository
@@ -75,7 +79,7 @@ class Config:
     model_id: str = DEFAULT_MODEL
     simulated: bool = False  # synthetic camera + simulated pose: no weights needed
     extra_origins: frozenset[str] = frozenset()
-    relay: RelayConfig | None = None  # phone pairing; None = not available
+    pairing: PairingConfig | None = None  # phone pairing; None = not available
 
     @staticmethod
     def default(simulated: bool = False) -> Config:
@@ -85,13 +89,16 @@ class Config:
             models_dir=Path(os.environ.get("OBF_MODELS_DIR") or data / "models"),
             manifest=Path(os.environ.get("OBF_MANIFEST") or _find_manifest()),
             simulated=simulated,
-            relay=relay_from_env(),
+            pairing=pairing_from_env(),
         )
 
 
-def relay_from_env() -> RelayConfig | None:
-    relay, page = os.environ.get("OBF_RELAY_URL"), os.environ.get("OBF_CAMERA_PAGE_URL")
-    return RelayConfig(relay, page) if relay and page else None
+def pairing_from_env() -> PairingConfig:
+    """The published camera page and public relays, unless the environment names others."""
+    page = os.environ.get("OBF_CAMERA_PAGE_URL") or DEFAULT_CAMERA_PAGE
+    listed = os.environ.get("OBF_PAIRING_RELAYS", "")
+    relays = tuple(r.strip() for r in listed.split(",") if r.strip()) or DEFAULT_RELAYS
+    return PairingConfig(page, relays)
 
 
 def _find_manifest() -> Path:
@@ -162,8 +169,8 @@ def build_services(config: Config, secret: str) -> Services:
     pairing: PairingService | None = None
     if config.simulated:
         pairing = SimulatedPairing()
-    elif config.relay is not None:
-        pairing = RelayPairing(config.relay)
+    elif config.pairing is not None:
+        pairing = WebRtcPairing(config.pairing)
 
     def open_live(name: str) -> FrameSource:
         if name == "phone":
@@ -345,7 +352,7 @@ def main(argv: list[str] | None = None) -> None:
         model_id=args.model,
         simulated=args.simulated,
         extra_origins=frozenset(args.allow_origin),
-        relay=base.relay,
+        pairing=base.pairing,
     )
     secret = os.environ.get(SECRET_ENV) or new_secret()
     services = build_services(config, secret)

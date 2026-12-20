@@ -1,8 +1,9 @@
-"""Phone camera over WebRTC (aiortc), signalled through the relay (ARCHITECTURE.md §12).
+"""Phone camera over WebRTC (aiortc), signalled through public relays (ARCHITECTURE.md §12).
 
 The phone page makes a non-trickle offer (every LAN candidate inside), encrypted with the key of
-the QR code; the engine answers the same way. Then video flows directly over the local network
-and the relay is no longer used. aiortc needs an event loop: it runs in a thread of its own, and
+the QR code; the engine answers the same way, through a few public Nostr relays at once. Then
+video flows directly over the local network and the relays are no longer used. The first valid
+offer wins: one phone per QR code. aiortc needs an event loop: it runs in a thread of its own, and
 frames reach the pipeline through a small queue that drops the oldest frame when full.
 """
 
@@ -10,7 +11,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import logging
 import queue
 import threading
@@ -29,7 +29,6 @@ from aiortc import (
 )
 from aiortc.mediastreams import MediaStreamError
 from av import VideoFrame
-from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import WebSocketException
 
 from openbikefit.adapters.phone_link.crypto import (
@@ -39,7 +38,7 @@ from openbikefit.adapters.phone_link.crypto import (
     open_sealed,
     seal,
 )
-from openbikefit.adapters.phone_link.relay import RelayConfig, RelayError, Room, create_room
+from openbikefit.adapters.phone_link.relay import NostrChannel, PairingConfig, RelayError, new_room
 from openbikefit.application.ports import (
     Frame,
     FrameSource,
@@ -48,7 +47,7 @@ from openbikefit.application.ports import (
     PairingTicket,
     SourceInfo,
 )
-from openbikefit.domain.errors import ConflictError, UnavailableError
+from openbikefit.domain.errors import ConflictError
 
 log = logging.getLogger(__name__)
 
@@ -146,18 +145,16 @@ def put_latest(q: queue.Queue[Frame | _Closed], item: Frame | _Closed) -> None:
                 q.get_nowait()
 
 
-class RelayPairing:
-    """``PairingService`` over the Cloudflare relay and aiortc. One phone at a time."""
+class WebRtcPairing:
+    """``PairingService`` over public relays and aiortc. One phone at a time."""
 
     def __init__(
         self,
-        config: RelayConfig,
-        room_factory: Callable[[RelayConfig], Room] = create_room,
+        config: PairingConfig,
         wall: Callable[[], float] = time.time,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._config = config
-        self._room_factory = room_factory
         self._wall = wall
         self._clock = clock
         self._loop = _LoopThread()
@@ -173,15 +170,11 @@ class RelayPairing:
 
     def start(self) -> PairingStatus:
         self.stop()
-        try:
-            room = self._room_factory(self._config)  # blocking HTTP: called from a worker
-        except RelayError as e:
-            raise UnavailableError(f"pairing relay unreachable: {e}") from e
-        key = new_key()
+        room, key = new_room(), new_key()
         ticket = PairingTicket(
-            url=self._config.camera_link(room.id, key),
-            room=room.id,
-            expires_at=self._wall() + room.expires_in_s,
+            url=self._config.camera_link(room, key),
+            room=room,
+            expires_at=self._wall() + self._config.ttl_s,
         )
         with self._lock:
             self._generation += 1
@@ -248,9 +241,9 @@ class RelayPairing:
         with self._lock:
             return generation == self._generation
 
-    async def _run(self, generation: int, room: Room, key: bytes) -> None:
+    async def _run(self, generation: int, room: str, key: bytes) -> None:
         try:
-            async with asyncio.timeout(room.expires_in_s):
+            async with asyncio.timeout(self._config.ttl_s):
                 connected = await self._signal(generation, room, key)
         except TimeoutError:
             self._set(generation, state=PairingState.EXPIRED)
@@ -262,31 +255,28 @@ class RelayPairing:
         if connected:
             await self._connected(generation)
 
-    async def _signal(self, generation: int, room: Room, key: bytes) -> bool:
-        """Answer the phone's offer through the relay; True once the media path is up."""
-        async with connect(self._config.room_socket(room.id, "host")) as ws:
-            async for raw in ws:
-                kind, data = _relay_message(raw)
-                if kind == "peer.joined":
-                    self._set(generation, state=PairingState.CONNECTING)
-                elif kind == "relay" and data is not None:
-                    try:
-                        offer = open_sealed(key, room.id, data)
-                    except SignalError as e:
-                        # Wrong key or tampering: never negotiate with such a peer.
-                        log.warning("phone pairing: rejected signalling message: %s", e)
-                        self._set(generation, state=PairingState.FAILED, error="bad_signal")
-                        return False
-                    if offer.type != "offer":
-                        continue
-                    return await self._answer(generation, ws, room, key, offer)
+    async def _signal(self, generation: int, room: str, key: bytes) -> bool:
+        """Answer the first valid offer of the room; True once the media path is up."""
+        async with NostrChannel(self._config.relays, room) as channel:
+            async for incoming in channel.messages():
+                try:
+                    offer = open_sealed(key, room, incoming.content)
+                except SignalError as e:
+                    # Not sealed with this QR code's key: never negotiate with it, keep waiting
+                    # for the phone (a public relay may forward anything to anyone).
+                    log.warning("phone pairing: ignored signalling message: %s", e)
+                    continue
+                if offer.type != "offer":
+                    continue
+                self._set(generation, state=PairingState.CONNECTING)
+                return await self._answer(generation, channel, room, key, offer)
         return False
 
     async def _answer(
         self,
         generation: int,
-        ws: ClientConnection,
-        room: Room,
+        channel: NostrChannel,
+        room: str,
         key: bytes,
         offer: SignalMessage,
     ) -> bool:
@@ -319,7 +309,7 @@ class RelayPairing:
         await pc.setRemoteDescription(RTCSessionDescription(sdp=offer.sdp, type="offer"))
         await pc.setLocalDescription(await pc.createAnswer())  # gathers every candidate
         answer = SignalMessage(type="answer", sdp=pc.localDescription.sdp)
-        await ws.send(seal(key, room.id, answer))
+        await channel.send(seal(key, room, answer))
         return await up
 
     async def _connected(self, generation: int) -> None:
@@ -368,19 +358,3 @@ class RelayPairing:
         if self._consumer is not None:
             put_latest(self._consumer[1], _END)
             self._consumer = None
-
-
-def _relay_message(raw: str | bytes) -> tuple[str | None, str | None]:
-    """``(type, data)`` of a relay message; ``(None, None)`` for anything unexpected."""
-    try:
-        message: object = json.loads(raw)
-    except ValueError:
-        return None, None
-    if not isinstance(message, dict):
-        return None, None
-    fields: dict[str, object] = {str(k): v for k, v in message.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-    kind, data = fields.get("type"), fields.get("data")
-    return (
-        kind if isinstance(kind, str) else None,
-        data if isinstance(data, str) else None,
-    )

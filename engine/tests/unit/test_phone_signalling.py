@@ -1,4 +1,4 @@
-"""Phone link pieces that need no network: signalling encryption, relay URLs, simulated phone."""
+"""Phone link pieces that need no network: signalling encryption and the simulated phone."""
 
 import json
 
@@ -14,7 +14,6 @@ from openbikefit.adapters.phone_link.crypto import (
     open_sealed,
     seal,
 )
-from openbikefit.adapters.phone_link.relay import RelayConfig
 from openbikefit.adapters.phone_link.simulated import SimulatedPairing
 from openbikefit.application.ports import PairingState
 from openbikefit.domain.errors import ConflictError
@@ -80,26 +79,6 @@ def test_previous_protocol_version_is_accepted() -> None:
     key = new_key()
     message = SignalMessage("offer", "v=0", v=0)
     assert open_sealed(key, ROOM, seal(key, ROOM, message)) == message
-
-
-def test_relay_urls() -> None:
-    config = RelayConfig("https://relay.example/", "https://cam.example/v1/camera/")
-    assert config.socket_base == "wss://relay.example"
-    assert config.room_socket(ROOM, "host") == f"wss://relay.example/v1/rooms/{ROOM}/ws?role=host"
-    link = config.camera_link(ROOM, bytes(32))
-    page, fragment = link.split("#")
-    assert page == "https://cam.example/v1/camera/"
-    assert fragment == f"room={ROOM}&key={'A' * 43}&relay=wss%3A%2F%2Frelay.example"
-    assert RelayConfig("http://localhost:8787", "http://127.0.0.1:5173/").socket_base == (
-        "ws://localhost:8787"
-    )
-
-
-def test_relay_requires_https_off_this_computer() -> None:
-    with pytest.raises(ValueError, match="HTTPS"):
-        RelayConfig("http://relay.example", "https://cam.example/")
-    with pytest.raises(ValueError, match="HTTPS"):
-        RelayConfig("https://relay.example", "http://cam.example/")
 
 
 def test_simulated_phone_connects_after_a_moment() -> None:

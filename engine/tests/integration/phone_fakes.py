@@ -1,7 +1,9 @@
-"""Test doubles for the phone link: the relay (same protocol as services/relay) and a camera.
+"""Test doubles for the phone link: a Nostr relay and a camera.
 
-The camera plays the part of apps/phone-camera: it joins the room, sends an encrypted
-non-trickle offer once the engine is there, and streams synthetic video over WebRTC.
+The relay speaks the part of NIP-01 the pairing uses (REQ, EVENT, OK, EOSE) and forwards
+events to every matching subscription, like the public relays. The camera plays the part of
+apps/phone-camera: it subscribes, sends an encrypted non-trickle offer and streams synthetic
+video over WebRTC.
 """
 
 from __future__ import annotations
@@ -11,10 +13,10 @@ import base64
 import contextlib
 import fractions
 import json
-import secrets
 import socket
 import threading
 import time
+import urllib.parse
 from collections.abc import Generator
 from concurrent.futures import Future
 from dataclasses import dataclass, field
@@ -23,70 +25,66 @@ import numpy as np
 import uvicorn
 from aiortc import RTCConfiguration, RTCPeerConnection, RTCSessionDescription, VideoStreamTrack
 from av import VideoFrame
-from openbikefit.adapters.phone_link.crypto import SignalMessage, b64url, open_sealed, seal
+from openbikefit.adapters.phone_link.crypto import SignalMessage, open_sealed, seal
+from openbikefit.adapters.phone_link.relay import NostrChannel
 from starlette.applications import Starlette
-from starlette.requests import Request
-from starlette.responses import JSONResponse
-from starlette.routing import Route, WebSocketRoute
+from starlette.routing import WebSocketRoute
 from starlette.websockets import WebSocket, WebSocketDisconnect
-from websockets.asyncio.client import connect
-
-ROOM_TTL_S = 300
 
 
 @dataclass
-class _Room:
-    peers: dict[str, WebSocket] = field(default_factory=lambda: {})
+class _Client:
+    ws: WebSocket
+    subscriptions: dict[str, dict[str, object]] = field(default_factory=lambda: {})
 
 
-def relay_app() -> Starlette:
-    rooms: dict[str, _Room] = {}
+def _matches(flt: dict[str, object], ev: dict[str, object]) -> bool:
+    kinds = flt.get("kinds")
+    if isinstance(kinds, list) and ev.get("kind") not in kinds:
+        return False
+    for key, wanted in flt.items():
+        if key.startswith("#") and isinstance(wanted, list):
+            tags = ev.get("tags")
+            values = [t[1] for t in tags if t[0] == key[1:]] if isinstance(tags, list) else []
+            if not set(values) & set(wanted):
+                return False
+    return True
 
-    async def create(_: Request) -> JSONResponse:
-        room = b64url(secrets.token_bytes(16))
-        rooms[room] = _Room()
-        return JSONResponse({"room": room, "expires_in_s": ROOM_TTL_S}, status_code=201)
 
-    async def join(ws: WebSocket) -> None:
-        room = rooms.get(ws.path_params["room"])
-        role = ws.query_params.get("role")
-        if room is None or role not in ("host", "camera") or role in room.peers:
-            await ws.close(1008)
-            return
-        other = "camera" if role == "host" else "host"
+def nostr_relay_app() -> Starlette:
+    clients: list[_Client] = []
+
+    async def serve(ws: WebSocket) -> None:
         await ws.accept()
-        room.peers[role] = ws
-        if other in room.peers:
-            await room.peers[other].send_text(json.dumps({"type": "peer.joined", "role": role}))
-            await ws.send_text(json.dumps({"type": "peer.joined", "role": other}))
+        me = _Client(ws)
+        clients.append(me)
         try:
             while True:
-                data = await ws.receive_text()
-                if other in room.peers:
-                    await room.peers[other].send_text(json.dumps({"type": "relay", "data": data}))
+                message = json.loads(await ws.receive_text())
+                if message[0] == "REQ":
+                    me.subscriptions[message[1]] = message[2]
+                    await ws.send_text(json.dumps(["EOSE", message[1]]))
+                elif message[0] == "EVENT":
+                    ev = message[1]
+                    await ws.send_text(json.dumps(["OK", ev["id"], True, ""]))
+                    for client in list(clients):
+                        for sub, flt in client.subscriptions.items():
+                            if _matches(flt, ev):
+                                with contextlib.suppress(Exception):
+                                    await client.ws.send_text(json.dumps(["EVENT", sub, ev]))
         except WebSocketDisconnect:
-            room.peers.pop(role, None)
-            if other in room.peers:
-                with contextlib.suppress(Exception):
-                    await room.peers[other].send_text(
-                        json.dumps({"type": "peer.left", "role": role})
-                    )
+            clients.remove(me)
 
-    return Starlette(
-        routes=[
-            Route("/v1/rooms", create, methods=["POST"]),
-            WebSocketRoute("/v1/rooms/{room}/ws", join),
-        ]
-    )
+    return Starlette(routes=[WebSocketRoute("/", serve)])
 
 
 @contextlib.contextmanager
 def running_relay() -> Generator[str]:
-    """Serve the fake relay on a free loopback port; yields its http:// base URL."""
+    """Serve a fake Nostr relay on a free loopback port; yields its ws:// URL."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(relay_app(), log_level="warning"))
+    server = uvicorn.Server(uvicorn.Config(nostr_relay_app(), log_level="warning"))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
     thread.start()
     deadline = time.monotonic() + 10
@@ -95,7 +93,7 @@ def running_relay() -> Generator[str]:
             raise TimeoutError("fake relay did not start")
         time.sleep(0.02)
     try:
-        yield f"http://127.0.0.1:{port}"
+        yield f"ws://127.0.0.1:{port}"
     finally:
         server.should_exit = True
         thread.join(5)
@@ -125,11 +123,10 @@ class FakeCamera:
 
     def __init__(self, link: str) -> None:
         _page, fragment = link.split("#", 1)
-        params = dict(p.split("=", 1) for p in fragment.split("&"))
+        params = dict(urllib.parse.parse_qsl(fragment))
         self.room = params["room"]
-        self.key = bytes.fromhex(_b64url_to_hex(params["key"]))
-        relay = params["relay"].replace("%3A", ":").replace("%2F", "/")
-        self.socket_url = f"{relay}/v1/rooms/{self.room}/ws?role=camera"
+        self.key = base64.urlsafe_b64decode(params["key"] + "=" * (-len(params["key"]) % 4))
+        self.relays = tuple(params["relays"].split(","))
         self.connected = threading.Event()
         self._loop = asyncio.new_event_loop()
         self._pc: RTCPeerConnection | None = None
@@ -150,7 +147,7 @@ class FakeCamera:
         self._task.cancel()
         if self._pc is not None:
             await self._pc.close()
-        # Let cancelled tasks (signalling socket, keepalive) finish before the loop stops.
+        # Let cancelled tasks (signalling sockets, keepalive) finish before the loop stops.
         pending = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
         for task in pending:
             task.cancel()
@@ -166,18 +163,11 @@ class FakeCamera:
             if pc.connectionState == "connected":
                 self.connected.set()
 
-        async with connect(self.socket_url) as ws:
-            async for raw in ws:
-                message = json.loads(raw)
-                if message["type"] == "peer.joined":
-                    await pc.setLocalDescription(await pc.createOffer())
-                    offer = SignalMessage("offer", pc.localDescription.sdp)
-                    await ws.send(seal(self.key, self.room, offer))
-                elif message["type"] == "relay":
-                    answer = open_sealed(self.key, self.room, message["data"])
-                    await pc.setRemoteDescription(RTCSessionDescription(answer.sdp, "answer"))
-                    return
-
-
-def _b64url_to_hex(text: str) -> str:
-    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4)).hex()
+        async with NostrChannel(self.relays, self.room) as channel:
+            await pc.setLocalDescription(await pc.createOffer())
+            offer = SignalMessage("offer", pc.localDescription.sdp)
+            await channel.send(seal(self.key, self.room, offer))
+            async for incoming in channel.messages():
+                answer = open_sealed(self.key, self.room, incoming.content)
+                await pc.setRemoteDescription(RTCSessionDescription(answer.sdp, "answer"))
+                return

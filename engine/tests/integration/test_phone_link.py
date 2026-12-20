@@ -1,4 +1,4 @@
-"""Phone link end to end: relay signalling, encryption, WebRTC media and the live pipeline."""
+"""Phone link end to end: signalling through relays, encryption, WebRTC media, live pipeline."""
 
 from __future__ import annotations
 
@@ -7,11 +7,14 @@ from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
-from openbikefit.adapters.phone_link.relay import RelayConfig
-from openbikefit.adapters.phone_link.webrtc import RelayPairing
-from openbikefit.application.ports import PairingState, PairingStatus
-from openbikefit.domain.errors import ConflictError, UnavailableError
+from openbikefit.adapters.phone_link.relay import PairingConfig
+from openbikefit.adapters.phone_link.webrtc import WebRtcPairing
+from openbikefit.application.ports import PairingState
+from openbikefit.domain.errors import ConflictError
 from phone_fakes import FakeCamera, running_relay
+
+PAGE = "http://localhost:5173/v1/camera/"
+DEAD_RELAY = "ws://127.0.0.1:9"  # nothing listens: the pairing must not depend on it
 
 pytestmark = pytest.mark.integration
 
@@ -27,8 +30,8 @@ def wait_for(check: Callable[[], bool], timeout_s: float = 20.0) -> None:
 
 
 def test_phone_streams_to_the_engine() -> None:
-    with running_relay() as relay:
-        pairing = RelayPairing(RelayConfig(relay, "http://localhost:5173/v1/camera/"))
+    with running_relay() as relay_a, running_relay() as relay_b:
+        pairing = WebRtcPairing(PairingConfig(PAGE, (DEAD_RELAY, relay_a, relay_b)))
         try:
             status = pairing.start()
             assert status.state is PairingState.WAITING
@@ -59,30 +62,35 @@ def test_phone_streams_to_the_engine() -> None:
             pairing.close()
 
 
-def test_a_message_sealed_with_another_key_fails_the_pairing() -> None:
+def test_a_message_sealed_with_another_key_is_ignored() -> None:
     with running_relay() as relay:
-        pairing = RelayPairing(RelayConfig(relay, "http://localhost:5173/v1/camera/"))
+        pairing = WebRtcPairing(PairingConfig(PAGE, (relay,)))
         try:
             ticket = pairing.start().ticket
             assert ticket is not None
+            intruder = FakeCamera(ticket.url)
+            intruder.key = bytes(32)  # someone without the QR code
+            intruder.start()
             camera = FakeCamera(ticket.url)
-            camera.key = bytes(32)  # an attacker without the QR code
-            camera.start()
             try:
-                wait_for(lambda: pairing.status().state is PairingState.FAILED)
-                assert pairing.status().error == "bad_signal"
+                time.sleep(1.0)
+                assert pairing.status().state is PairingState.WAITING
+                camera.start()
+                wait_for(lambda: pairing.status().state is PairingState.CONNECTED)
+                assert not intruder.connected.is_set()
             finally:
+                intruder.stop()
                 camera.stop()
         finally:
             pairing.close()
 
 
-def test_unreachable_relay() -> None:
-    pairing = RelayPairing(RelayConfig("http://127.0.0.1:9", "http://localhost/"))
+def test_unreachable_relays() -> None:
+    pairing = WebRtcPairing(PairingConfig(PAGE, (DEAD_RELAY,)))
     try:
-        with pytest.raises(UnavailableError):
-            pairing.start()
-        assert pairing.status() == PairingStatus(PairingState.IDLE)
+        assert pairing.start().state is PairingState.WAITING
+        wait_for(lambda: pairing.status().state is PairingState.FAILED)
+        assert pairing.status().error == "relay_unreachable"
     finally:
         pairing.close()
 
