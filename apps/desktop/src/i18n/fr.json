@@ -7,7 +7,7 @@
     "disclaimer": "OpenBikeFit aide à régler un vélo ; il ne remplace pas un avis médical."
   },
   "nav": {
-    "sessions": "Séances",
+    "sessions": "Accueil",
     "analyze": "Analyser une vidéo",
     "live": "Direct",
     "settings": "Réglages",
@@ -191,7 +191,8 @@
   },
   "units": {
     "mm": "mm",
-    "deg": "°"
+    "deg": "°",
+    "rpm": "tr/min"
   },
   "calibration": {
     "title": "Calibrer l'échelle",
@@ -233,6 +234,75 @@
       "failed": "La connexion a échoué.",
       "expired": "Le code a expiré (5 minutes) : générez-en un nouveau.",
       "closed": "Téléphone déconnecté."
+    }
+  },
+  "home": {
+    "title": "Accueil",
+    "intro": "Mesurez une position, suivez vos réglages, vérifiez l'effet de chaque changement.",
+    "import": "Importer une vidéo",
+    "live": "Direct",
+    "latest": "Dernière analyse",
+    "openReport": "Voir le rapport →",
+    "noRecommendation": "Fiabilité insuffisante : pas de recommandation pour cette séance.",
+    "ready": "Prêt à filmer",
+    "engine": "Moteur {{version}}",
+    "acceleration": "Accélération : {{providers}}",
+    "phone": {
+      "unavailable": "Téléphone : jumelage non configuré",
+      "idle": "Téléphone non jumelé",
+      "waiting": "Téléphone : en attente",
+      "connecting": "Téléphone : connexion…",
+      "connected": "Téléphone connecté",
+      "failed": "Téléphone : échec de connexion",
+      "expired": "Téléphone : code expiré",
+      "closed": "Téléphone déconnecté"
+    },
+    "bikes": "Mes vélos",
+    "addBike": "Ajouter un vélo",
+    "noBike": "Aucun vélo : ajoutez-en un pour suivre vos réglages.",
+    "lastMeasure": "Dernière mesure : {{date}}",
+    "never": "jamais",
+    "sessions": "Séances",
+    "noContext": "Sans vélo",
+    "views": {
+      "left": "G",
+      "right": "D",
+      "front": "Face",
+      "rear": "Dos"
+    },
+    "viewsLabel": "Vues filmées : {{views}}"
+  },
+  "report": {
+    "title": "Rapport d'analyse",
+    "score": "Fiabilité de la mesure",
+    "threshold": "Seuil de recommandation : {{percent}} %",
+    "component": {
+      "keypoints": "Articulations bien vues",
+      "repeatability": "Répétabilité d'un coup à l'autre",
+      "strokes": "Nombre de coups de pédale",
+      "framing": "Taille dans l'image"
+    },
+    "scale": "Échelle : {{mmPerPx}} mm/px",
+    "noScale": "Pas d'échelle : sens du réglage seulement, sans millimètres",
+    "recommendations": "Recommandations",
+    "why": "Pourquoi ?",
+    "measures": "Mesures · profil {{profile}}",
+    "info": "Information",
+    "chartTitle": "Angle du genou dans le temps",
+    "chartLegend": "Bande : plage visée · Points : point mort bas détecté",
+    "chartLabel": "Flexion du genou au fil du temps, avec la plage visée et les points morts bas",
+    "chartEmpty": "Courbe indisponible pour cette capture.",
+    "video": "Vidéo et squelette",
+    "provenance": "Reproductible : modèle {{model}} ({{sha}}) · {{precision}} · {{provider}} · algorithme {{algorithm}} · profil {{profile}} · analysé le {{date}}.",
+    "medical": "En cas de douleur, consultez un professionnel de la santé.",
+    "explain": {
+      "knee_bdc_flexion": "Flexion du genou quand la pédale est en bas. Trop faible, la jambe est presque tendue et la selle est souvent trop haute (bascule du bassin, arrière du genou). Trop forte, la selle est souvent trop basse (avant du genou).",
+      "knee_tdc_flexion": "Flexion du genou quand la pédale est en haut. Un genou très fermé peut indiquer une selle basse ou des manivelles longues.",
+      "hip_closed_angle": "Angle le plus fermé entre le tronc et la cuisse, en haut du coup de pédale. Trop fermé, il gêne la respiration et la puissance.",
+      "back_angle": "Inclinaison du dos par rapport à l'horizontale. Elle dépend surtout de la hauteur et de la portée du cintre, et de votre souplesse.",
+      "elbow_flexion": "Flexion du coude. Des bras tendus transmettent les chocs aux épaules et à la nuque ; un coude un peu fléchi les amortit.",
+      "ankle_bdc_angle": "Angle de la cheville quand la pédale est en bas. Il dépend de votre style de pédalage et influence la hauteur de selle utile.",
+      "ankle_range_of_motion": "Amplitude de la cheville sur un coup de pédale. Une amplitude très grande peut compenser une selle trop haute."
     }
   }
 }

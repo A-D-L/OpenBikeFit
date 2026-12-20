@@ -4,13 +4,16 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { useEngine } from "../../shared/api/context";
-import type { CaptureOut, RevisionOut } from "../../shared/api/types";
-import { formatDate, formatNumber } from "../../shared/format";
+import type { CaptureOut, ProvenanceOut, RevisionOut } from "../../shared/api/types";
+import { formatDate, formatSetting } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
 import { CalibrationPanel } from "../calibration/CalibrationPanel";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { DifferenceList } from "./DifferenceList";
+import { KneeChart } from "./KneeChart";
 import { VideoOverlay } from "./VideoOverlay";
+
+const SHORT_SHA = 8;
 
 /** Save a JSON document as a file (browser download; works in the Tauri webview too). */
 export function downloadJson(filename: string, data: unknown): void {
@@ -27,6 +30,9 @@ export function downloadJson(filename: string, data: unknown): void {
 
 function RevisionCard({ revision }: { revision: RevisionOut }) {
   const { t } = useTranslation();
+  const engine = useEngine();
+  const keys = useQuery({ queryKey: ["bike-settings"], queryFn: engine.bikeSettings });
+  const units = Object.fromEntries((keys.data ?? []).map((k) => [k.key, k.unit]));
   const settings = Object.entries(revision.settings);
   return (
     <section className="card">
@@ -35,11 +41,31 @@ function RevisionCard({ revision }: { revision: RevisionOut }) {
         <p className="muted">{t("session.noSettings")}</p>
       ) : (
         <p>
-          {settings.map(([k, v]) => `${t(`settingKeys.${k}`)} ${formatNumber(v, 1)}`).join(" · ")}
+          {settings
+            .map(([k, v]) => `${t(`settingKeys.${k}`)} ${formatSetting(v, units[k])}`)
+            .join(" · ")}
         </p>
       )}
       <Link to={`/positions/${revision.position_id}`}>{t("bikes.history")}</Link>
     </section>
+  );
+}
+
+function Provenance({ p, profileName }: { p: ProvenanceOut; profileName: string }) {
+  const { t } = useTranslation();
+  return (
+    <p className="muted caption" data-testid="provenance">
+      {t("report.provenance", {
+        model: p.model_id,
+        sha: `${p.model_sha256.slice(0, SHORT_SHA)}…`,
+        precision: p.precision.toUpperCase(),
+        provider: p.provider,
+        algorithm: p.algorithm_version,
+        profile: profileName,
+        date: formatDate(p.analysed_at),
+      })}{" "}
+      {t("report.medical")}
+    </p>
   );
 }
 
@@ -50,6 +76,11 @@ function CaptureSection({ sessionId, capture }: { sessionId: string; capture: Ca
   const [calibrating, setCalibrating] = useState(false);
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: engine.profiles });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["session", sessionId] });
+  const profileId = capture.provenance?.profile_id;
+  const profileName =
+    (profiles.data ?? []).find((p) => p.id === profileId)?.name ?? profileId ?? "–";
+  const knee = capture.analysis?.findings.find((f) => f.metric === "knee_bdc_flexion");
+  const kneeBand: [number, number] | null = knee ? [knee.low, knee.high] : null;
 
   const deleteVideo = useMutation({
     mutationFn: () => engine.deleteVideo(capture.id),
@@ -63,12 +94,9 @@ function CaptureSection({ sessionId, capture }: { sessionId: string; capture: Ca
 
   return (
     <section className="stack" data-testid={`capture-${capture.id}`}>
-      <h2>{t("session.viewTitle", { view: t(`analyze.${capture.view}`) })}</h2>
-      {capture.has_video ? (
-        <VideoOverlay capture={capture} />
-      ) : (
-        <p className="muted">{t("session.noVideo")}</p>
-      )}
+      <h2 className="section-title">
+        {t("session.viewTitle", { view: t(`analyze.${capture.view}`) })}
+      </h2>
       <div className="row">
         {capture.has_video && (
           <button
@@ -126,10 +154,26 @@ function CaptureSection({ sessionId, capture }: { sessionId: string; capture: Ca
         />
       )}
       {capture.analysis ? (
-        <AnalysisPanel analysis={capture.analysis} />
+        <>
+          <AnalysisPanel
+            analysis={capture.analysis}
+            mmPerPx={capture.camera.mm_per_px}
+            profileName={profileName}
+          />
+          {capture.track_id && <KneeChart captureId={capture.id} band={kneeBand} />}
+        </>
       ) : (
         <p className="muted">{t("session.noAnalysis")}</p>
       )}
+      <section className="stack">
+        <h2>{t("report.video")}</h2>
+        {capture.has_video ? (
+          <VideoOverlay capture={capture} />
+        ) : (
+          <p className="muted">{t("session.noVideo")}</p>
+        )}
+      </section>
+      {capture.provenance && <Provenance p={capture.provenance} profileName={profileName} />}
     </section>
   );
 }
@@ -167,8 +211,18 @@ export function SessionPage() {
         const asymmetry = data.asymmetry ?? [];
         return (
           <div className="stack">
-            <div className="row" style={{ justifyContent: "space-between" }}>
-              <h1>{t("session.title", { date: formatDate(data.session.created_at) })}</h1>
+            <header className="page-header">
+              <p className="muted eyebrow" data-testid="report-context">
+                {[
+                  data.context?.bike_name,
+                  data.context?.position_name,
+                  [...views].map((v) => t(`analyze.${v}`)).join(" + "),
+                  formatDate(data.session.created_at),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <h1>{t("report.title")}</h1>
               <div className="row">
                 {!(views.has("left") && views.has("right")) && (
                   <Link
@@ -194,7 +248,7 @@ export function SessionPage() {
                   {t("session.deleteSession")}
                 </button>
               </div>
-            </div>
+            </header>
             {data.revision && <RevisionCard revision={data.revision} />}
             {asymmetry.length > 0 && (
               <section className="card" data-testid="asymmetry">

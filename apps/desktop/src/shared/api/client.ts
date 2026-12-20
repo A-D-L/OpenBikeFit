@@ -1,6 +1,7 @@
 import type { EngineInfo } from "./engine";
 import type {
   AnalysisOut,
+  AnglesOut,
   AnalyzeRequest,
   BikeOut,
   JobOut,
@@ -21,7 +22,7 @@ import type {
   SessionExport,
   SettingOut,
   SessionDetailOut,
-  SessionSummary,
+  SessionListItem,
   StorageOut,
   TrackOut,
   VersionInfo,
@@ -88,7 +89,9 @@ export class EngineClient {
   version = () => this.request<VersionInfo>("GET", "/version");
   models = () => this.request<ModelOut[]>("GET", "/models");
   profiles = () => this.request<ProfileOut[]>("GET", "/profiles");
-  sessions = () => this.request<SessionSummary[]>("GET", "/sessions");
+  sessions = () => this.request<SessionListItem[]>("GET", "/sessions");
+  angles = (captureId: string) =>
+    this.request<AnglesOut>("GET", `/captures/${enc(captureId)}/angles`);
   session = (id: string) => this.request<SessionDetailOut>("GET", `/sessions/${enc(id)}`);
   deleteSession = (id: string) => this.request<undefined>("DELETE", `/sessions/${enc(id)}`);
   track = (id: string) => this.request<TrackOut>("GET", `/tracks/${enc(id)}`);

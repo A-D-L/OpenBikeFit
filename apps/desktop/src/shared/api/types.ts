@@ -5,7 +5,11 @@ import type { components } from "./schema.gen";
 type Schemas = components["schemas"];
 
 export type AnalysisOut = Schemas["AnalysisOut"];
+export type AnglesOut = Schemas["AnglesOut"];
 export type BikeOut = Schemas["BikeOut"];
+export type ProvenanceOut = Schemas["ProvenanceOut"];
+export type SessionContextOut = Schemas["SessionContextOut"];
+export type SessionListItem = Schemas["SessionListItem"];
 export type DifferenceOut = Schemas["DifferenceOut"];
 export type HistoryEntryOut = Schemas["HistoryEntryOut"];
 export type PositionHistoryOut = Schemas["PositionHistoryOut"];

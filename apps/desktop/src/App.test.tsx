@@ -5,15 +5,29 @@ import { parseScale } from "./features/analyze/AnalyzePage";
 import { fakeEngine, SESSION } from "./test/fakeEngine";
 
 describe("App", () => {
-  it("lists sessions and opens one", async () => {
+  it("shows the home screen and opens the latest report", async () => {
     const { client } = fakeEngine();
     render(<App client={client} />);
-    expect(await screen.findByRole("heading", { name: "Séances" })).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole("link", { name: "Ouvrir" }));
-    expect(await screen.findByText("Fiabilité de la mesure")).toBeInTheDocument();
-    expect(screen.getByText("Élevée")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Accueil" })).toBeInTheDocument();
+    const latest = await screen.findByTestId("latest");
+    expect(latest).toHaveTextContent("Route · Cocottes");
+    expect(await screen.findByTestId("ready")).toHaveTextContent("Moteur 0.1.0");
+    expect(screen.getByTestId("ready")).toHaveTextContent("Téléphone non jumelé");
+    expect(screen.getByTestId("home-bikes")).toHaveTextContent("Route");
+    fireEvent.click(screen.getByRole("link", { name: "Voir le rapport →" }));
+
+    expect(await screen.findByRole("heading", { name: "Rapport d'analyse" })).toBeInTheDocument();
+    expect(screen.getByTestId("report-context")).toHaveTextContent("Route · Cocottes · Gauche");
+    expect(screen.getByTestId("quality")).toHaveTextContent("Élevée");
     expect(screen.getByTestId("advice")).toHaveTextContent("Gardez la hauteur de selle actuelle");
     expect(screen.getByTestId("finding-knee_bdc_flexion")).toHaveTextContent("Dans la plage");
+    // Measures without a target range are shown for information.
+    expect(screen.getByTestId("info-hip_closed_angle")).toHaveTextContent("Information");
+    expect(screen.getAllByText("Pourquoi ?").length).toBeGreaterThan(3);
+    expect(await screen.findByTestId("knee-chart")).toBeInTheDocument();
+    expect(screen.getAllByTestId("bdc-point").length).toBeGreaterThan(2);
+    expect(screen.getByTestId("provenance")).toHaveTextContent("modèle simulated (00000000…)");
+    expect(screen.getByText(/Hauteur de selle 726 mm/)).toBeInTheDocument();
   });
 
   it("explains why there is no advice when the measure is unreliable", async () => {

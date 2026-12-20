@@ -10,6 +10,14 @@ export function formatNumber(value: number | null | undefined, digits = 0): stri
   });
 }
 
+/** A bike setting with its unit: "726 mm", "172,5 mm", "-6°". */
+export function formatSetting(value: number, unit: string | undefined): string {
+  const digits = Number.isInteger(value) ? 0 : 1;
+  const number = formatNumber(value, digits);
+  if (unit === "deg") return `${number}°`;
+  return unit ? `${number} ${unit}` : number;
+}
+
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(LOCALE, { dateStyle: "long", timeStyle: "short" });
 }

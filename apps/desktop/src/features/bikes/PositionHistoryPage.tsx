@@ -5,7 +5,7 @@ import { Link, useParams } from "react-router";
 
 import { useEngine } from "../../shared/api/context";
 import type { HistoryEntryOut, SettingOut } from "../../shared/api/types";
-import { formatDate, formatNumber } from "../../shared/format";
+import { formatDate, formatNumber, formatSetting } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
 import { Badge } from "../session/AnalysisPanel";
 import { DifferenceList } from "../session/DifferenceList";
@@ -90,7 +90,7 @@ function Entry({ entry, units }: { entry: HistoryEntryOut; units: Record<string,
       {settings.length > 0 && (
         <p className="muted">
           {settings
-            .map(([k, v]) => `${t(`settingKeys.${k}`)} ${formatNumber(v, 1)} ${t(`units.${units[k] ?? "mm"}`)}`)
+            .map(([k, v]) => `${t(`settingKeys.${k}`)} ${formatSetting(v, units[k])}`)
             .join(" · ")}
         </p>
       )}

@@ -3,23 +3,37 @@
 import { EngineClient } from "../shared/api/client";
 import { fromPort } from "../shared/api/engine";
 import type {
+  AnglesOut,
   BikeOut,
   PositionHistoryOut,
   ProfileOut,
   SessionDetailOut,
+  SessionListItem,
   SettingOut,
 } from "../shared/api/types";
+import angles from "./fixtures/angles.json";
 import bikeSettings from "./fixtures/bike-settings.json";
 import bikes from "./fixtures/bikes.json";
 import history from "./fixtures/history.json";
 import profiles from "./fixtures/profiles.json";
 import session from "./fixtures/session.json";
+import sessions from "./fixtures/sessions.json";
 
 export const SESSION = session as unknown as SessionDetailOut;
 export const PROFILES = profiles as unknown as ProfileOut[];
 export const BIKES = bikes as unknown as BikeOut[];
 export const HISTORY = history as unknown as PositionHistoryOut;
 export const BIKE_SETTINGS = bikeSettings as unknown as SettingOut[];
+export const SESSIONS = sessions as unknown as SessionListItem[];
+export const ANGLES = angles as unknown as AnglesOut;
+const VERSION = {
+  engine: "0.1.0",
+  protocol: 1,
+  algorithm: "1.0.0",
+  python: "3.12",
+  onnxruntime: "1.20",
+  providers: ["CPUExecutionProvider"],
+};
 
 export interface Recorded {
   method: string;
@@ -33,11 +47,19 @@ type Handler = (body: unknown) => { status: number; body?: unknown };
 export function fakeEngine(overrides: Record<string, Handler> = {}) {
   const calls: Recorded[] = [];
   const routes: Record<string, Handler> = {
-    "GET /sessions": () => ({ status: 200, body: [SESSION.session] }),
+    "GET /sessions": () => ({ status: 200, body: SESSIONS }),
+    "GET /version": () => ({ status: 200, body: VERSION }),
+    "GET /pairing": () => ({ status: 200, body: { state: "idle" } }),
     [`GET /sessions/${SESSION.session.id}`]: () => ({ status: 200, body: SESSION }),
     "GET /profiles": () => ({ status: 200, body: PROFILES }),
     "GET /bikes": () => ({ status: 200, body: BIKES }),
     "GET /bike-settings": () => ({ status: 200, body: BIKE_SETTINGS }),
+    ...Object.fromEntries(
+      SESSION.captures.map((c) => [
+        `GET /captures/${c.id}/angles`,
+        () => ({ status: 200, body: ANGLES }),
+      ]),
+    ),
     [`GET /positions/${HISTORY.position.id}/history`]: () => ({ status: 200, body: HISTORY }),
     ...overrides,
   };
