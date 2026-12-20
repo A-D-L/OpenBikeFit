@@ -1,0 +1,46 @@
+name: Windows installer (test build)
+
+# Builds the Windows installer as a CI artifact, for testing on a real machine. Nothing is
+# published: no tag, no release. Runs on demand, or on a pull request labelled "installer".
+# Technical preview: the Python engine is not bundled yet (issue #29), so the installed app
+# needs OBF_ENGINE pointing at an engine executable (CONTRIBUTING.md, "Tester l'installateur Windows").
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Build Windows installer
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'installer')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm --filter @openbikefit/desktop tauri build --bundles nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openbikefit-windows-installer
+          path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
