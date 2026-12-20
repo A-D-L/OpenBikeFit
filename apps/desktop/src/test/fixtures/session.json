@@ -1,15 +1,15 @@
 {
   "session": {
-    "id": "f3f3256893e34500aca1fa63f81c026b",
-    "created_at": "2026-12-20T14:46:34.219230Z",
+    "id": "4931750699f3439a94fbf9d829f747c1",
+    "created_at": "2026-12-20T15:36:04.287102Z",
     "note": "",
-    "revision_id": "5c9d7ad2f23c4b688c3f1439c25db337"
+    "revision_id": "4271415c78264db793e9960928a3a679"
   },
   "captures": [
     {
-      "id": "08f44aaa46634cbab78be49a2b3c1d2e",
+      "id": "34c17319129c4934b73cc6bbc1161546",
       "view": "left",
-      "created_at": "2026-12-20T14:46:34.219230Z",
+      "created_at": "2026-12-20T15:36:04.287102Z",
       "camera": {
         "device": "file:avi",
         "width": 1600,
@@ -18,7 +18,7 @@
         "mm_per_px": 0.5
       },
       "has_video": true,
-      "track_id": "f3a742ae791a46fbb4bb648734000117",
+      "track_id": "28060550cd7d431497bbab868f743dce",
       "analysis": {
         "algorithm_version": "1.0.0",
         "side": "left",
@@ -185,18 +185,34 @@
         "thigh_px": 420.0,
         "shin_px": 410.0,
         "knee_jitter_deg": 0.054130890222347766
+      },
+      "provenance": {
+        "model_id": "simulated",
+        "model_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "provider": "none",
+        "precision": "fp64",
+        "profile_id": "road-endurance",
+        "algorithm_version": "1.0.0",
+        "analysed_at": "2026-12-20T15:36:04.303148Z"
       }
     }
   ],
   "revision": {
-    "id": "5c9d7ad2f23c4b688c3f1439c25db337",
-    "position_id": "af60ea1acd0448e995845a6f7024caa5",
-    "created_at": "2026-12-20T14:46:32.288861Z",
+    "id": "4271415c78264db793e9960928a3a679",
+    "position_id": "b07239a05f5c438a8bda4247e38afef1",
+    "created_at": "2026-12-20T15:36:02.399328Z",
     "settings": {
       "crank_length": 172.5,
       "saddle_height": 726.0
     },
     "note": ""
+  },
+  "context": {
+    "bike_id": "966a682ef9784eb1bf5030c3d692f1fc",
+    "bike_name": "Route",
+    "position_id": "b07239a05f5c438a8bda4247e38afef1",
+    "position_name": "Cocottes",
+    "position_kind": "hoods"
   },
   "asymmetry": []
 }

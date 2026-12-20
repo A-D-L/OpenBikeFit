@@ -118,6 +118,14 @@ def test_bikes_positions_and_history(
 
     detail = client.get(f"/sessions/{job['session_id']}", headers=AUTH).json()
     assert detail["revision"]["settings"]["saddle_height"] == 726
+    assert detail["context"]["bike_name"] == "Route carbone"
+    assert detail["context"]["position_kind"] == "hoods"
+    listed = next(
+        i
+        for i in client.get("/sessions", headers=AUTH).json()
+        if i["session"]["id"] == job["session_id"]
+    )
+    assert listed["context"]["position_id"] == position
 
     history = client.get(f"/positions/{position}/history", headers=AUTH).json()
     assert history["bike"]["name"] == "Route carbone"

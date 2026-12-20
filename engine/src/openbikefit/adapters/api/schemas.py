@@ -209,6 +209,7 @@ class CaptureOut(Model):
     has_video: bool
     track_id: str | None
     analysis: AnalysisOut | None
+    provenance: ProvenanceOut | None = None
 
 
 class SessionSummary(Model):
@@ -216,6 +217,48 @@ class SessionSummary(Model):
     created_at: datetime
     note: str
     revision_id: str | None
+
+
+class SessionContextOut(Model):
+    bike_id: str
+    bike_name: str
+    position_id: str
+    position_name: str
+    position_kind: str
+
+
+class ProvenanceOut(Model):
+    """What a result was computed from: enough to reproduce it (ARCHITECTURE.md §7)."""
+
+    model_id: str
+    model_sha256: str
+    provider: str
+    precision: str
+    profile_id: str
+    algorithm_version: str
+    analysed_at: datetime
+
+
+class SessionListItem(Model):
+    session: SessionSummary
+    context: SessionContextOut | None
+    views: list[ViewName]
+    side: Side | None = Field(description="Side of the headline analysis (left first)")
+    quality_score: float | None
+    quality_level: Literal["high", "medium", "low"] | None
+    can_recommend: bool
+    knee_bdc_flexion: float | None
+
+
+class AnglesOut(Model):
+    """Angles of the filmed side per frame (degrees, null when not measurable)."""
+
+    side: Side
+    ts: list[float]
+    knee_flexion: list[float | None]
+    hip_angle: list[float | None]
+    back_angle: list[float | None]
+    bdc_indices: list[int]
 
 
 class DifferenceOut(Model):
@@ -231,6 +274,7 @@ class SessionDetailOut(Model):
     session: SessionSummary
     captures: list[CaptureOut]
     revision: RevisionOut | None = None
+    context: SessionContextOut | None = None
     asymmetry: list[DifferenceOut] = Field(
         default_factory=list[DifferenceOut], description="Right minus left, both sides analysed"
     )

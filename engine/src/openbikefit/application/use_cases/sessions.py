@@ -11,12 +11,15 @@ from openbikefit.application.serialization import metric_stats
 from openbikefit.domain.comparison import Difference, asymmetry
 from openbikefit.domain.entities import (
     AnalysisRecord,
+    Bike,
     Capture,
     KeypointTrackRef,
+    Position,
     PositionRevision,
     Session,
 )
-from openbikefit.domain.kinematics import Track
+from openbikefit.domain.errors import NotFoundError
+from openbikefit.domain.kinematics import AngleSeries, Track, angle_series
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,12 +30,42 @@ class CaptureDetail:
     analyses: tuple[AnalysisRecord, ...]
 
     @property
+    def latest_analysis(self) -> AnalysisRecord | None:
+        return max(self.analyses, key=lambda a: a.created_at) if self.analyses else None
+
+    @property
     def latest_result(self) -> dict[str, Any] | None:
-        if not self.analyses:
+        latest = self.latest_analysis
+        if latest is None:
             return None
-        latest = max(self.analyses, key=lambda a: a.created_at)
         result: dict[str, Any] = json.loads(latest.result_json)
         return result
+
+    @property
+    def latest_track(self) -> KeypointTrackRef | None:
+        """The track the latest analysis was computed from (else the newest track)."""
+        latest = self.latest_analysis
+        if latest is not None:
+            for track in self.tracks:
+                if track.id == latest.track_id:
+                    return track
+        return max(self.tracks, key=lambda t: t.created_at) if self.tracks else None
+
+
+@dataclass(frozen=True, slots=True)
+class SessionContext:
+    """Which bike and position a session measured (through its settings revision)."""
+
+    bike: Bike
+    position: Position
+
+
+@dataclass(frozen=True, slots=True)
+class CaptureAngles:
+    """Joint angles over time and the detected bottom dead centres, for the report's chart."""
+
+    series: AngleSeries
+    bdc_indices: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +73,7 @@ class SessionDetail:
     session: Session
     captures: tuple[CaptureDetail, ...]
     revision: PositionRevision | None = None
+    context: SessionContext | None = None
 
     def latest_by_side(self) -> dict[str, dict[str, Any]]:
         """Most recent analysis of each filmed side."""
@@ -75,10 +109,34 @@ class SessionQueries:
             analyses = tuple(a for t in tracks for a in self._repo.list_analyses(t.id))
             captures.append(CaptureDetail(capture, capture.video_id is not None, tracks, analyses))
         revision = self._repo.get_revision(session.revision_id) if session.revision_id else None
-        return SessionDetail(session, tuple(captures), revision)
+        return SessionDetail(session, tuple(captures), revision, self._context(revision))
+
+    def details(self) -> list[SessionDetail]:
+        """Every session with its captures, newest first (the home screen's list)."""
+        return [self.detail(s.id) for s in self.list()]
 
     def track(self, track_id: str) -> Track:
         return self._tracks.read(track_id)
+
+    def capture_angles(self, capture_id: str) -> CaptureAngles:
+        capture = self._repo.get_capture(capture_id)
+        tracks = tuple(self._repo.list_tracks(capture.id))
+        analyses = tuple(a for t in tracks for a in self._repo.list_analyses(t.id))
+        detail = CaptureDetail(capture, capture.video_id is not None, tracks, analyses)
+        ref, result = detail.latest_track, detail.latest_result
+        if ref is None or result is None:
+            raise NotFoundError(f"capture {capture_id} has not been analysed")
+        series = angle_series(self._tracks.read(ref.id), result["side"])
+        return CaptureAngles(series, tuple(int(i) for i in result["bdc_indices"]))
+
+    def _context(self, revision: PositionRevision | None) -> SessionContext | None:
+        if revision is None:
+            return None
+        try:
+            position = self._repo.get_position(revision.position_id)
+            return SessionContext(self._repo.get_bike(position.bike_id), position)
+        except NotFoundError:
+            return None  # the bike was deleted since; the session keeps its settings
 
 
 class SessionCleanup:

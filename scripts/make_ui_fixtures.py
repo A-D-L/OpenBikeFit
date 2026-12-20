@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import cv2
+import numpy as np
 from fastapi.testclient import TestClient
 from openbikefit import simulation
 from openbikefit.adapters.api.app import create_app
@@ -69,6 +70,9 @@ def main() -> None:
         bikes = client.get("/bikes", headers=auth).json()
         history = client.get(f"/positions/{position}/history", headers=auth).json()
         settings = client.get("/bike-settings", headers=auth).json()
+        sessions = client.get("/sessions", headers=auth).json()
+        capture_id = detail["captures"][0]["id"]
+        angles = client.get(f"/captures/{capture_id}/angles", headers=auth).json()
 
     analyses = [c["analysis"] for c in detail["captures"]]
     analyses += [s["analysis"] for e in history["entries"] for s in e["sessions"]]
@@ -76,6 +80,11 @@ def main() -> None:
         analysis["bdc_indices"] = analysis["bdc_indices"][:KEEP_VALUES]
         for metric in analysis["metrics"].values():
             metric["values"] = metric["values"][:KEEP_VALUES]
+    # Three seconds of angles are enough to draw the chart in tests.
+    keep = int(np.searchsorted(angles["ts"], angles["ts"][0] + 3.0))
+    for key in ("ts", "knee_flexion", "hip_angle", "back_angle"):
+        angles[key] = [None if v is None else round(v, 2) for v in angles[key][:keep]]
+    angles["bdc_indices"] = [i for i in angles["bdc_indices"] if i < keep]
     OUT.mkdir(parents=True, exist_ok=True)
     files = {
         "session.json": detail,
@@ -83,6 +92,8 @@ def main() -> None:
         "bikes.json": bikes,
         "history.json": history,
         "bike-settings.json": settings,
+        "sessions.json": sessions,
+        "angles.json": angles,
     }
     for name, data in files.items():
         (OUT / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")

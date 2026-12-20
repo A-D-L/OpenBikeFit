@@ -86,14 +86,28 @@ def test_analysis_flow(client: TestClient, wait_job: WaitJob, full_video: Path) 
         assert "job.progress" in types
 
     session_id = job["session_id"]
-    sessions = client.get("/sessions", headers=AUTH).json()
-    assert [s["id"] for s in sessions] == [session_id]
+    (item,) = client.get("/sessions", headers=AUTH).json()
+    assert item["session"]["id"] == session_id
+    assert item["views"] == ["left"]
+    assert item["context"] is None  # not attached to a bike
     detail = client.get(f"/sessions/{session_id}", headers=AUTH).json()
     (capture,) = detail["captures"]
     analysis = capture["analysis"]
     assert analysis["strokes"] >= 10
     assert analysis["quality"]["level"] in ("high", "medium", "low")
     assert capture["camera"]["mm_per_px"] == 0.5
+    assert item["quality_level"] == analysis["quality"]["level"]
+    assert item["knee_bdc_flexion"] == analysis["metrics"]["knee_bdc_flexion"]["median"]
+    provenance = capture["provenance"]
+    assert provenance["model_id"] == "simulated"
+    assert provenance["algorithm_version"] == analysis["algorithm_version"]
+
+    angles = client.get(f"/captures/{capture['id']}/angles", headers=AUTH).json()
+    assert len(angles["ts"]) == len(angles["knee_flexion"]) == analysis["frames"]
+    assert angles["bdc_indices"] == analysis["bdc_indices"]
+    bdc = [angles["knee_flexion"][i] for i in angles["bdc_indices"]]
+    median_bdc = sorted(bdc)[len(bdc) // 2]
+    assert abs(median_bdc - analysis["metrics"]["knee_bdc_flexion"]["median"]) < 2.0
 
     track = client.get(f"/tracks/{capture['track_id']}", headers=AUTH).json()
     assert len(track["ts"]) == analysis["frames"]

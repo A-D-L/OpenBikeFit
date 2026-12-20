@@ -241,6 +241,86 @@
         "title": "AnalyzeRequest",
         "type": "object"
       },
+      "AnglesOut": {
+        "additionalProperties": false,
+        "description": "Angles of the filmed side per frame (degrees, null when not measurable).",
+        "properties": {
+          "back_angle": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Back Angle",
+            "type": "array"
+          },
+          "bdc_indices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Bdc Indices",
+            "type": "array"
+          },
+          "hip_angle": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Hip Angle",
+            "type": "array"
+          },
+          "knee_flexion": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Knee Flexion",
+            "type": "array"
+          },
+          "side": {
+            "enum": [
+              "left",
+              "right"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "ts": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Ts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "side",
+          "ts",
+          "knee_flexion",
+          "hip_angle",
+          "back_angle",
+          "bdc_indices"
+        ],
+        "title": "AnglesOut",
+        "type": "object"
+      },
       "BikeIn": {
         "additionalProperties": false,
         "properties": {
@@ -359,6 +439,16 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "track_id": {
             "anyOf": [
@@ -1537,6 +1627,52 @@
         "title": "ProfileOut",
         "type": "object"
       },
+      "ProvenanceOut": {
+        "additionalProperties": false,
+        "description": "What a result was computed from: enough to reproduce it (ARCHITECTURE.md §7).",
+        "properties": {
+          "algorithm_version": {
+            "title": "Algorithm Version",
+            "type": "string"
+          },
+          "analysed_at": {
+            "format": "date-time",
+            "title": "Analysed At",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "model_sha256": {
+            "title": "Model Sha256",
+            "type": "string"
+          },
+          "precision": {
+            "title": "Precision",
+            "type": "string"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "model_sha256",
+          "provider",
+          "precision",
+          "profile_id",
+          "algorithm_version",
+          "analysed_at"
+        ],
+        "title": "ProvenanceOut",
+        "type": "object"
+      },
       "QualityOut": {
         "additionalProperties": false,
         "properties": {
@@ -1872,6 +2008,40 @@
         "title": "ScaleRequest",
         "type": "object"
       },
+      "SessionContextOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bike_id": {
+            "title": "Bike Id",
+            "type": "string"
+          },
+          "bike_name": {
+            "title": "Bike Name",
+            "type": "string"
+          },
+          "position_id": {
+            "title": "Position Id",
+            "type": "string"
+          },
+          "position_kind": {
+            "title": "Position Kind",
+            "type": "string"
+          },
+          "position_name": {
+            "title": "Position Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bike_id",
+          "bike_name",
+          "position_id",
+          "position_name",
+          "position_kind"
+        ],
+        "title": "SessionContextOut",
+        "type": "object"
+      },
       "SessionDetailOut": {
         "additionalProperties": false,
         "properties": {
@@ -1889,6 +2059,16 @@
             },
             "title": "Captures",
             "type": "array"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionContextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "revision": {
             "anyOf": [
@@ -1945,6 +2125,107 @@
           "detail"
         ],
         "title": "SessionExport",
+        "type": "object"
+      },
+      "SessionListItem": {
+        "additionalProperties": false,
+        "properties": {
+          "can_recommend": {
+            "title": "Can Recommend",
+            "type": "boolean"
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionContextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "knee_bdc_flexion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knee Bdc Flexion"
+          },
+          "quality_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Level"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionSummary"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Side of the headline analysis (left first)",
+            "title": "Side"
+          },
+          "views": {
+            "items": {
+              "enum": [
+                "left",
+                "right",
+                "front",
+                "rear"
+              ],
+              "type": "string"
+            },
+            "title": "Views",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session",
+          "context",
+          "views",
+          "side",
+          "quality_score",
+          "quality_level",
+          "can_recommend",
+          "knee_bdc_flexion"
+        ],
+        "title": "SessionListItem",
         "type": "object"
       },
       "SessionSummary": {
@@ -2768,6 +3049,81 @@
           }
         },
         "summary": "Calibration Scale"
+      }
+    },
+    "/captures/{capture_id}/angles": {
+      "get": {
+        "operationId": "capture_angles_captures__capture_id__angles_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "capture_id",
+            "required": true,
+            "schema": {
+              "title": "Capture Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnglesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Capture Angles"
       }
     },
     "/captures/{capture_id}/frame": {
@@ -4053,7 +4409,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/SessionSummary"
+                    "$ref": "#/components/schemas/SessionListItem"
                   },
                   "title": "Response List Sessions Sessions Get",
                   "type": "array"

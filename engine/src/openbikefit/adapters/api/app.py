@@ -37,6 +37,7 @@ from openbikefit.application.ports import PairingService, PairingState, PairingS
 from openbikefit.application.serialization import (
     analysis_to_dict,
     difference_to_dict,
+    num,
     pose_to_list,
 )
 from openbikefit.application.use_cases.analyze_video import AnalyzeVideoRequest
@@ -44,8 +45,10 @@ from openbikefit.application.use_cases.bikes import BikeCatalog, BikeDetail, Pos
 from openbikefit.application.use_cases.live_preview import LivePreview, LiveStatus
 from openbikefit.application.use_cases.reanalyze import Reanalyze, ReanalyzeRequest
 from openbikefit.application.use_cases.sessions import (
+    CaptureAngles,
     CaptureDetail,
     SessionCleanup,
+    SessionContext,
     SessionDetail,
     SessionQueries,
 )
@@ -176,6 +179,63 @@ def _capture_out(c: CaptureDetail) -> s.CaptureOut:
         has_video=c.has_video,
         track_id=c.tracks[-1].id if c.tracks else None,
         analysis=s.AnalysisOut.model_validate(result) if result else None,
+        provenance=_provenance_out(c),
+    )
+
+
+def _provenance_out(c: CaptureDetail) -> s.ProvenanceOut | None:
+    analysis, track = c.latest_analysis, c.latest_track
+    if analysis is None or track is None:
+        return None
+    return s.ProvenanceOut(
+        model_id=track.key.model_id,
+        model_sha256=track.key.model_sha256,
+        provider=track.key.provider,
+        precision=track.key.precision,
+        profile_id=analysis.profile_id,
+        algorithm_version=analysis.algorithm_version,
+        analysed_at=analysis.created_at,
+    )
+
+
+def _context_out(c: SessionContext | None) -> s.SessionContextOut | None:
+    if c is None:
+        return None
+    return s.SessionContextOut(
+        bike_id=c.bike.id,
+        bike_name=c.bike.name,
+        position_id=c.position.id,
+        position_name=c.position.name,
+        position_kind=c.position.kind.value,
+    )
+
+
+def _list_item(d: SessionDetail) -> s.SessionListItem:
+    sides = d.latest_by_side()
+    headline = sides.get("left") or sides.get("right")
+    quality = s.QualityOut.model_validate(headline["quality"]) if headline else None
+    knee = headline["metrics"].get("knee_bdc_flexion") if headline else None
+    return s.SessionListItem(
+        session=_session_out(d.session),
+        context=_context_out(d.context),
+        views=sorted({c.capture.view.value for c in d.captures}),
+        side=headline["side"] if headline else None,
+        quality_score=quality.score if quality else None,
+        quality_level=quality.level if quality else None,
+        can_recommend=quality.can_recommend if quality else False,
+        knee_bdc_flexion=knee["median"] if knee else None,
+    )
+
+
+def _angles_out(a: CaptureAngles) -> s.AnglesOut:
+    series = a.series
+    return s.AnglesOut(
+        side=series.side,
+        ts=[float(t) for t in series.ts],
+        knee_flexion=[num(180.0 - float(v)) for v in series.knee],
+        hip_angle=[num(float(v)) for v in series.hip],
+        back_angle=[num(float(v)) for v in series.back],
+        bdc_indices=list(a.bdc_indices),
     )
 
 
@@ -211,6 +271,7 @@ def _detail_out(d: SessionDetail) -> s.SessionDetailOut:
         session=_session_out(d.session),
         captures=[_capture_out(c) for c in d.captures],
         revision=_revision_out(d.revision) if d.revision else None,
+        context=_context_out(d.context),
         asymmetry=[_difference_out(x) for x in d.asymmetry],
     )
 
@@ -503,9 +564,13 @@ def create_app(svc: Services) -> FastAPI:
 
     # sessions --------------------------------------------------------------------------------
 
-    @app.get("/sessions", response_model=list[s.SessionSummary], dependencies=protected)
-    def list_sessions() -> list[s.SessionSummary]:  # pyright: ignore[reportUnusedFunction]
-        return [_session_out(x) for x in svc.sessions.list()]
+    @app.get("/sessions", response_model=list[s.SessionListItem], dependencies=protected)
+    def list_sessions() -> list[s.SessionListItem]:  # pyright: ignore[reportUnusedFunction]
+        return [_list_item(d) for d in svc.sessions.details()]
+
+    @app.get("/captures/{capture_id}/angles", response_model=s.AnglesOut, dependencies=protected)
+    def capture_angles(capture_id: str) -> s.AnglesOut:  # pyright: ignore[reportUnusedFunction]
+        return _angles_out(svc.sessions.capture_angles(capture_id))
 
     @app.get("/sessions/{session_id}", response_model=s.SessionDetailOut, dependencies=protected)
     def get_session(session_id: str) -> s.SessionDetailOut:  # pyright: ignore[reportUnusedFunction]
