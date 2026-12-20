@@ -1,0 +1,65 @@
+# Contribuer à OpenBikeFit
+
+Merci de votre intérêt ! Ce guide explique comment installer le projet, le vérifier et proposer un changement. Les règles de conception sont dans [CLAUDE.md](CLAUDE.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Installer
+
+Outils : [uv](https://docs.astral.sh/uv/) (Python 3.12), [just](https://just.systems), Node 22 avec [pnpm](https://pnpm.io) 9, et [Rust](https://rustup.rs) pour l'application de bureau (avec les [prérequis Tauri](https://v2.tauri.app/start/prerequisites/)).
+
+```sh
+just setup        # uv sync --all-packages + pnpm install
+```
+
+## Lancer en développement
+
+Sans poids de modèle ni caméra, le moteur peut tourner en **mode simulé** : un cycliste de synthèse remplace la vidéo et le modèle.
+
+```sh
+just engine       # moteur simulé ; il affiche son port et un secret
+just ui           # interface sur http://localhost:1420
+```
+
+Copiez le port et le secret affichés par le moteur dans `apps/desktop/.env.local` :
+
+```sh
+VITE_ENGINE_PORT=…
+VITE_ENGINE_SECRET=…
+```
+
+Ou lancez tout dans la coquille Tauri, qui démarre le moteur elle-même : `just desktop` (ajoutez `OBF_SIMULATED=1` pour le mode simulé).
+
+## Vérifier
+
+```sh
+just check        # lint + typage + tests + contrats : ce que fait la CI
+```
+
+| Partie | Outils |
+| --- | --- |
+| Moteur Python | ruff, pyright strict, import-linter (couches hexagonales), pytest + hypothesis |
+| Interface, page caméra, relais | ESLint, tsc strict, Vitest |
+| Coquille Tauri | rustfmt, clippy, cargo test |
+| Contrats d'API | `just gen-contracts`, puis la CI vérifie que `contracts/` est à jour |
+
+## Branches et pull requests
+
+- `main` : versions publiées. `dev` : intégration. On travaille sur des branches courtes (`feat/…`, `fix/…`, `docs/…`) ouvertes vers `dev`.
+- Une PR par sujet ; titre et commits au format [Conventional Commits](https://www.conventionalcommits.org/fr/) (`feat(engine): …`, `fix(desktop): …`). La CI vérifie les sujets de commit.
+- Une correction de bogue commence par un test qui échoue.
+- Jamais de poids de modèle, de vidéo ni de secret dans le dépôt.
+- Licences acceptées pour les dépendances et les modèles : MIT, BSD, Apache-2.0.
+
+## Protection des branches (pour les mainteneurs)
+
+Réglages conseillés dans GitHub → Settings → Branches, pour `main` et `dev` :
+
+- exiger une pull request avant de fusionner, avec au moins une approbation ;
+- exiger le statut **CI ok** (le job qui résume toute la CI) ;
+- exiger des branches à jour avant la fusion ;
+- interdire les force-push et la suppression ;
+- pour `main` : fusion par « squash » ou « merge commit », depuis `dev` seulement.
+
+## Publier une version
+
+1. PR de `dev` vers `main`, avec le numéro de version mis à jour (`engine/pyproject.toml`, `apps/desktop/package.json`, `apps/desktop/src-tauri/tauri.conf.json` et `Cargo.toml`).
+2. Après la fusion, créer le tag `vX.Y.Z` : le workflow *Release (draft)* construit les installeurs et prépare une version **brouillon**, publiée à la main.
