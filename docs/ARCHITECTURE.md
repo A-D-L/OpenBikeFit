@@ -107,6 +107,7 @@ flowchart TB
 
   subgraph adapters
     api[api<br/>FastAPI, WebSockets, schémas pydantic]
+    mcp[mcp<br/>consultation par un agent IA,<br/>stdio, jamais de vidéo]
     inference[inference<br/>sessions ONNX, choix de l'accélérateur,<br/>registre et cache des modèles,<br/>pré/post-traitement par modèle]
     capture[capture<br/>webcam OpenCV, fichier vidéo]
     phonelink[phone_link<br/>relais + aiortc]
@@ -379,6 +380,7 @@ Chaque algorithme est versionné ; la version est enregistrée dans `ANALYSIS`.
 | D14 | v1 non signée ; SignPath (Windows) et compte Apple plus tard | Prise |
 | D15 | Cibles : Windows x64, Linux x64/ARM64, macOS ARM64/x64 | Prise, disponibilité d'onnxruntime à vérifier en S1 |
 | D16 | Modèles choisis par banc d'essai ; AGPL et licences non commerciales refusées | Prise |
+| D17 | Agent IA branché par un serveur MCP local (stdio), lancé par le client de l'agent ; seulement des chiffres, jamais de vidéo, d'image ni de chemin de fichier ([AGENT.md](AGENT.md)) | Prise |
 
 ## 18. Questions ouvertes
 

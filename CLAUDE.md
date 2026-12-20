@@ -18,6 +18,7 @@ Bike fitting open source (MIT) à partir de vidéo. Les choix qui comptent, tir�
 - Téléphone : QR + WebRTC + relais Cloudflare ; repli « importer le fichier ».
 - Direct = valeurs indicatives ; recommandations seulement depuis l'enregistrement, en FP32 de référence.
 - Modèles de pose choisis par banc d'essai.
+- Agent IA : serveur MCP local ([docs/AGENT.md](docs/AGENT.md)). **Jamais de vidéo, d'image ni de chemin de fichier vers un fournisseur d'IA** ; un test le vérifie.
 
 ## Décisions ouvertes (ne pas trancher sans l'utilisateur)
 
@@ -32,7 +33,7 @@ engine/               Paquet Python openbikefit
   src/openbikefit/
     domain/           Pur : skeleton, camera, geometry, kinematics, quality, fit, entités
     application/      Cas d'usage, étape de pipeline pure, ports (Protocols)
-    adapters/         api/, inference/, capture/, phone_link/, storage/
+    adapters/         api/, mcp/, inference/, capture/, phone_link/, profiles/, storage/
     bootstrap.py      Seul endroit qui assemble les implémentations concrètes
   tests/              unit/, integration/, golden/
 bench/                Paquet openbikefit_bench (dépend d'engine, jamais l'inverse)
@@ -114,5 +115,6 @@ Ports (v1) : `FrameSource`, `PoseFrameProcessor`, `PairingService`, `SessionRepo
 | Coquille Tauri | `cargo fmt --check` · `cargo clippy --all-targets -- -D warnings` · `cargo test` (dans `apps/desktop/src-tauri`) |
 | Données de test de l'interface | `just ui-fixtures` |
 | Moteur sans modèle ni caméra | `uv run python -m openbikefit.engine --simulated` |
+| Serveur MCP (agent IA) | `uv run python -m openbikefit.mcp --data-dir <dossier>` |
 
 Branches : `main` (versions), `dev` (intégration) ; les PR vont vers `dev`. Le job **CI ok** résume toute la CI.

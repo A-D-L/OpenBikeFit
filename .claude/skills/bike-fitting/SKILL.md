@@ -15,6 +15,7 @@ The reference is [docs/BIKEFITTING.md](../../../docs/BIKEFITTING.md) (literature
 | Approach model (evidence, basis, order, needs) | `engine/src/openbikefit/domain/fit.py` |
 | Questionnaire values (zones, triggers, red flags) | `engine/src/openbikefit/domain/symptoms.py` |
 | Knowledge base and reasoning | `engine/src/openbikefit/domain/advice.py` (`KNOWLEDGE`, `MOVES`, `advise`) |
+| What an AI agent reads (MCP) | `engine/src/openbikefit/adapters/mcp/` (`server.py` instructions, `knowledge.py`), docs/AGENT.md |
 | Interface texts | `apps/desktop/src/i18n/fr.json` → `fit.*` (a test checks every code has a text) |
 
 ## Rules that must not be broken
@@ -26,6 +27,7 @@ The reference is [docs/BIKEFITTING.md](../../../docs/BIKEFITTING.md) (literature
 5. **Every rule carries its evidence level**: `S` study, `CR` clinical review or consensus, `PL` practitioner lore. Do not upgrade a level without a verified source; write the source in the profile's `sources` or in BIKEFITTING.md.
 6. **Static vs dynamic.** Video measures while pedalling (dynamic). Static targets (Holmes 25-35°) must be converted (`basis: static_converted`, `static_offset_deg`) and shown as approximate.
 7. **Below the quality threshold, nothing is checked** (`Measurement.reliable`), so no saddle direction is proposed.
+8. **Agents never get video.** The MCP server shares numbers, the questionnaire and the advice only: no video, image or file path. A new MCP tool goes into `TOOLS` in `tests/integration/test_mcp.py`.
 
 ## Adding a cause or a school
 
