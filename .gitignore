@@ -21,3 +21,20 @@ bench/data/
 *.mp4
 *.mov
 *.egg-info/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.avi
+*.sqlite3
+*.parquet
+
+# Rust / Tauri
+target/
+apps/desktop/src-tauri/gen/
+
+# Cloudflare
+.wrangler/
+
+# Generated from contracts/ (pnpm gen:api)
+apps/desktop/src/shared/api/schema.gen.ts

@@ -1,0 +1,19 @@
+name: Idée ou demande
+description: Proposer une fonctionnalité ou une amélioration
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Le besoin
+      description: Quel problème de fit voulez-vous résoudre ?
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposition
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Études ou méthodes de fitters reconnues, si la demande touche une plage cible.

@@ -1,0 +1,28 @@
+name: Bogue
+description: Quelque chose ne fonctionne pas comme prévu
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Ce qui se passe
+      description: Et ce que vous attendiez à la place.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Réglages → bas de page (moteur, protocole, algorithme), et votre système.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Journaux
+      render: text
+  - type: markdown
+    attributes:
+      value: "Ne joignez pas de vidéo où l'on peut vous reconnaître : une capture d'écran du squelette suffit."
