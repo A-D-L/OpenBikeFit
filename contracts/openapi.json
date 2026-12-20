@@ -2077,6 +2077,11 @@
             "title": "Because",
             "type": "array"
           },
+          "likely": {
+            "description": "The rider's answers point to it",
+            "title": "Likely",
+            "type": "boolean"
+          },
           "measured": {
             "description": "Backed by the measurement, not only by the symptom",
             "title": "Measured",
@@ -2111,6 +2116,7 @@
           "because",
           "symptoms",
           "measured",
+          "likely",
           "now"
         ],
         "title": "PlanStepOut",

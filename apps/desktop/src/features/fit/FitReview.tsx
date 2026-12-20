@@ -295,6 +295,7 @@ export function AdviceView({ advice }: { advice: AdviceOut }) {
                   <span className={`badge ${step.measured ? "ok" : "warn"}`}>
                     {t(step.measured ? "fit.measured" : "fit.fromSymptom")}
                   </span>
+                  {step.likely && <span className="muted"> · {t("fit.likely")}</span>}
                   <span className="muted">
                     {" "}
                     · {step.because.map((c) => t(`fit.cause.${c}`)).join(", ")}

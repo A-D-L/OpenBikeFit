@@ -52,6 +52,17 @@ def test_cors_only_for_tauri_origins(client: TestClient) -> None:
     assert "access-control-allow-origin" not in bad.headers
 
 
+@pytest.mark.parametrize("method", ["GET", "POST", "PUT", "DELETE"])
+def test_cors_allows_every_method_the_api_uses(client: TestClient, method: str) -> None:
+    """The interface saves the questionnaire with PUT: a missing method fails in the webview."""
+    r = client.options(
+        "/sessions/x/symptoms",
+        headers={"Origin": "tauri://localhost", "Access-Control-Request-Method": method},
+    )
+    assert r.status_code == 200, r.text
+    assert method in r.headers["access-control-allow-methods"]
+
+
 def test_catalogue(client: TestClient) -> None:
     models = client.get("/models", headers=AUTH).json()
     rtm = next(m for m in models if m["id"] == "rtmpose-m-halpe26")

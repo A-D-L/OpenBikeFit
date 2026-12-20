@@ -147,6 +147,7 @@ class PlanStepOut(Model):
     because: list[str]
     symptoms: list[int]
     measured: bool = Field(description="Backed by the measurement, not only by the symptom")
+    likely: bool = Field(description="The rider's answers point to it")
     now: bool = Field(description="The one change to make first")
 
 

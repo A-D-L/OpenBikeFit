@@ -386,6 +386,7 @@ def _advice_out(session_id: str, a: SessionAdvice) -> s.AdviceOut:
                 because=list(p.because),
                 symptoms=list(p.symptoms),
                 measured=p.measured,
+                likely=p.likely,
                 now=p.now,
             )
             for p in adv.plan
@@ -508,7 +509,7 @@ def create_app(svc: Services) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=sorted(ALLOWED_ORIGINS | svc.extra_origins),
-        allow_methods=["GET", "POST", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
         expose_headers=["X-Frame-Width", "X-Frame-Height", "X-Frame-Time", "X-Video-Duration"],
     )

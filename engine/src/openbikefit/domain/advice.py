@@ -427,6 +427,7 @@ class PlanStep:
     because: tuple[str, ...]  # cause codes
     symptoms: tuple[int, ...]
     measured: bool  # backed by the measurement, not only by the symptom
+    likely: bool  # the rider's answers (triggers, recent changes) point to it
     now: bool  # the one change to make first
 
 
@@ -581,6 +582,7 @@ def _plan(
                 because=(*(prev.because if prev else ()), h.cause),
                 symptoms=tuple(sorted({*(prev.symptoms if prev else ()), h.symptom})),
                 measured=(prev.measured if prev else False) or h.support is Support.SUPPORTED,
+                likely=(prev.likely if prev else False) or h.likely,
                 now=False,
             )
     # Two opposite saddle moves, neither measured: the direction must come from a recording.
@@ -589,14 +591,14 @@ def _plan(
             steps.pop(adjust, None)
             steps.pop(opposite, None)
 
-    def rank(s: PlanStep) -> tuple[int, int, int, int]:
+    def rank(s: PlanStep) -> tuple[int, int, int, int, int]:
+        """Measured first, then what the answers point to, then the approach's order."""
         area = order.index(s.area) if s.area in order else len(order)
         weight = max((report.symptoms[i].intensity for i in s.symptoms), default=0)
-        return (0 if s.measured else 1, area, -len(s.symptoms), -weight)
+        return (0 if s.measured else 1, 0 if s.likely else 1, area, -len(s.symptoms), -weight)
 
     ordered = sorted(steps.values(), key=rank)
-    first = next((s for s in ordered if s.area is not Area.RIDING), None)
-    return tuple(replace(s, now=s is first) for s in ordered)
+    return tuple(replace(s, now=i == 0) for i, s in enumerate(ordered))
 
 
 def _step(adjust: Adjust, move: Move, saddle_change_mm: float | None) -> float:

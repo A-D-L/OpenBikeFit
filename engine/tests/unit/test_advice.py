@@ -123,6 +123,27 @@ def test_in_range_knee_points_to_other_causes() -> None:
     assert "front" in a.missing_views
 
 
+def test_answers_rank_a_cause_before_symptom_only_ones() -> None:
+    """Pain when climbing points to gearing: before the cleat rotation the front view needs."""
+    a = advise(
+        report(Symptom(Zone.KNEE_FRONT, triggers=frozenset({Trigger.CLIMBING}))),
+        PROFILE,
+        side(),
+    )
+    assert a.plan[0].adjust is Adjust.EASIER_GEARS
+    assert a.plan[0].now
+    assert a.plan[0].likely
+
+
+def test_measured_step_still_comes_before_the_answers() -> None:
+    a = advise(
+        report(Symptom(Zone.KNEE_FRONT, triggers=frozenset({Trigger.CLIMBING}))),
+        PROFILE,
+        side(**{KNEE_BDC: 48.0}),
+    )
+    assert a.plan[0].adjust is Adjust.SADDLE_UP
+
+
 def test_low_back_with_low_front_end() -> None:
     a = advise(report(Symptom(Zone.LOW_BACK)), PROFILE, side(**{BACK: 28.0}))
     assert support_of(a.hypotheses, "front_end_low_or_long") is Support.SUPPORTED

@@ -97,6 +97,7 @@ export const ADVICE: AdviceOut = {
       because: ["saddle_low"],
       symptoms: [0],
       measured: true,
+      likely: false,
       now: true,
     },
     {
@@ -107,6 +108,7 @@ export const ADVICE: AdviceOut = {
       because: ["knee_tracking_in"],
       symptoms: [0],
       measured: false,
+      likely: false,
       now: false,
     },
   ],
