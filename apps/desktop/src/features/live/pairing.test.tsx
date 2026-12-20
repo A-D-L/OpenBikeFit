@@ -58,7 +58,10 @@ describe("phone pairing", () => {
     expect(start).toBeEnabled();
     fireEvent.click(start);
     await screen.findByRole("button", { name: "Arrêter" });
-    expect(calls.find((c) => c.path === "/live/start")?.body).toEqual({ source: "phone" });
+    expect(calls.find((c) => c.path === "/live/start")?.body).toEqual({
+      source: "phone",
+      profile_id: "road-endurance",
+    });
   });
 
   it("explains when pairing is not configured", async () => {

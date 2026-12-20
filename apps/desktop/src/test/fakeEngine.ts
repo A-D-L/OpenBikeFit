@@ -5,6 +5,7 @@ import { fromPort } from "../shared/api/engine";
 import type {
   AnglesOut,
   BikeOut,
+  ModelOut,
   PositionHistoryOut,
   ProfileOut,
   SessionDetailOut,
@@ -35,7 +36,7 @@ const VERSION = {
   providers: ["CPUExecutionProvider"],
 };
 
-export const MODEL = {
+export const MODEL: ModelOut = {
   id: "rtmpose-m-halpe26",
   runtime: "rtmpose",
   installed: true,
