@@ -3,6 +3,10 @@
 A rider on a bike always has the shoulders above the ankles. The direction ankle → shoulder in
 the image tells how many quarter turns put the rider upright. Pose models trained on upright
 people still find a turned rider well enough for that, but not well enough to measure angles.
+
+A phone also knows the true vertical from its accelerometer. That gives the quarter turns and,
+beyond them, the camera's roll: a phone a few degrees off level tilts every angle measured
+against the horizontal (the back angle) by as much, which the rider's posture cannot reveal.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from openbikefit.domain.skeleton import LEGS, Pose
 MIN_CONF = 0.3
 MIN_LENGTH_PX = 20.0  # shorter than that, the direction is noise
 QUARTER_DEG = 90.0
+MIN_UP_NORM = 1e-6
 TURNS = 4
 
 
@@ -43,7 +48,46 @@ def quarter_turns(pose: Pose) -> int | None:
     if up is None:
         return None
     angle = math.degrees(math.atan2(-up[1], up[0]))  # 90° = straight up on screen
-    return round((QUARTER_DEG - angle) / QUARTER_DEG) % TURNS
+    return _turns_of_angle(angle)
+
+
+def _turns_of_angle(angle_deg: float) -> int:
+    return round((QUARTER_DEG - angle_deg) / QUARTER_DEG) % TURNS
+
+
+def turns_and_roll(up: tuple[float, float]) -> tuple[int, float] | None:
+    """Quarter turns and remaining roll (degrees, -45 to 45) from the camera's measured up.
+
+    ``up`` is the direction opposite gravity in the image's pixel axes (y down). After the
+    quarter turns, a positive roll means up points to the right of the image's vertical: the
+    camera leans to the left, and level points are found by turning them back by ``roll``.
+    """
+    x, y = up
+    if not (math.isfinite(x) and math.isfinite(y)) or math.hypot(x, y) < MIN_UP_NORM:
+        return None
+    angle = math.degrees(math.atan2(-y, x))  # 90° = straight up on screen
+    turns = _turns_of_angle(angle)
+    roll = QUARTER_DEG - (angle + turns * QUARTER_DEG)
+    roll = (roll + 180.0) % 360.0 - 180.0
+    return turns, roll
+
+
+def level_matrix(width: int, height: int, roll_deg: float) -> NDArray[np.float64]:
+    """2×3 affine map that turns an image (and its points) by ``roll_deg`` about its centre.
+
+    Positive turns clockwise on screen, which levels a camera whose roll is positive. Same
+    convention as OpenCV's ``warpAffine``.
+    """
+    a = math.radians(roll_deg)
+    c, s = math.cos(a), math.sin(a)
+    cx, cy = width / 2.0, height / 2.0
+    # Clockwise on screen with y down: x' = c·x − s·y, y' = s·x + c·y about the centre.
+    return np.array([[c, -s, cx - c * cx + s * cy], [s, c, cy - s * cx - c * cy]], dtype=np.float64)
+
+
+def apply_affine(xy: NDArray[np.float64], matrix: NDArray[np.float64]) -> NDArray[np.float64]:
+    pts = np.asarray(xy, dtype=np.float64)
+    return pts @ matrix[:, :2].T + matrix[:, 2]
 
 
 def rotate_image(image: NDArray[np.uint8], turns: int) -> NDArray[np.uint8]:

@@ -1,6 +1,7 @@
 // Camera page: scan the QR code, allow the camera, keep the phone still beside the bike.
 import { cameraConstraints, keepAwake, sentVideo, tuneSender } from "./camera";
 import { NostrChannel } from "./nostr";
+import { allowMotion, SEND_PERIOD_MS, SENSOR_CHANNEL, Vertical } from "./sensors";
 import {
   importKey,
   open,
@@ -46,7 +47,7 @@ function say(text: string, tone: "info" | "error" = "info"): void {
 const OFFER_RETRY_MS = 5000; // resend the offer until the computer answers
 const OFFER_ATTEMPTS = 6;
 
-async function run(): Promise<void> {
+async function run(motion: Promise<boolean>): Promise<void> {
   let params: PairingParams;
   try {
     params = parseFragment(location.hash);
@@ -74,6 +75,9 @@ async function run(): Promise<void> {
   for (const track of stream.getVideoTracks()) {
     await tuneSender(pc.addTrack(track, stream));
   }
+  // Created before the offer so that it is negotiated with the video.
+  const sensors = pc.createDataChannel(SENSOR_CHANNEL, { ordered: false, maxRetransmits: 0 });
+  if (await motion) sendVertical(sensors);
 
   say(TEXT.connecting);
   const answered = { value: false }; // set from the relay callback
@@ -123,6 +127,23 @@ async function run(): Promise<void> {
   }
 }
 
+/** The phone's vertical, so the computer can level the measurements. */
+function sendVertical(channel: RTCDataChannel): void {
+  const vertical = new Vertical();
+  window.addEventListener("devicemotion", (e) => {
+    const g = e.accelerationIncludingGravity;
+    vertical.push(g?.x ?? null, g?.y ?? null);
+  });
+  const timer = setInterval(() => {
+    if (channel.readyState === "closed") {
+      clearInterval(timer);
+      return;
+    }
+    const message = vertical.message(screen.orientation.angle);
+    if (channel.readyState === "open" && message) channel.send(message);
+  }, SEND_PERIOD_MS);
+}
+
 /** What is really sent, so a slow link shows on the phone too. */
 function showSentVideo(pc: RTCPeerConnection): void {
   const timer = setInterval(() => {
@@ -163,5 +184,6 @@ function iceGatheringComplete(pc: RTCPeerConnection, timeoutMs = 3000): Promise<
 $("start").textContent = TEXT.start;
 $("start").addEventListener("click", () => {
   $("start").hidden = true;
-  void run();
+  // Asked within the tap itself: iOS only allows it there.
+  void run(allowMotion());
 });

@@ -128,6 +128,7 @@ class FakeCamera:
         self.key = base64.urlsafe_b64decode(params["key"] + "=" * (-len(params["key"]) % 4))
         self.relays = tuple(params["relays"].split(","))
         self.connected = threading.Event()
+        self.up: tuple[float, float] | None = (9.81, 0.0)  # held sideways, rotation lock on
         self._loop = asyncio.new_event_loop()
         self._pc: RTCPeerConnection | None = None
         self._task: Future[None]
@@ -157,6 +158,12 @@ class FakeCamera:
         pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
         self._pc = pc
         pc.addTrack(SyntheticTrack())
+        sensors = pc.createDataChannel("sensors", ordered=False, maxRetransmits=0)
+
+        @sensors.on("open")  # pyright: ignore[reportUnknownMemberType, reportUntypedFunctionDecorator]
+        def on_open() -> None:  # pyright: ignore[reportUnusedFunction]
+            if self.up is not None:
+                sensors.send(json.dumps({"up": list(self.up)}))
 
         @pc.on("connectionstatechange")
         def on_state() -> None:  # pyright: ignore[reportUnusedFunction]

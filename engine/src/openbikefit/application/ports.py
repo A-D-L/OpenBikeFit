@@ -35,6 +35,9 @@ class Frame:
     ts_arrival: float  # seconds, monotonic clock of the engine
     source_id: str
     frame_id: int
+    # Direction opposite gravity in this image's pixel axes (y down), from the camera's motion
+    # sensor when it has one (phone). Gives the true vertical: see domain.orientation.
+    up: tuple[float, float] | None = None
 
     @property
     def height(self) -> int:

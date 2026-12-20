@@ -53,6 +53,9 @@ def test_phone_streams_to_the_engine() -> None:
                 assert first.image.shape == (480, 640, 3)
                 assert second.ts_source > first.ts_source  # RTP clock, not the engine's
                 assert second.frame_id > first.frame_id
+                # The phone's vertical arrives over its data channel and rides on the frames.
+                later = [next(frames) for _ in range(30)]
+                assert later[-1].up == camera.up
             finally:
                 camera.stop()
             # The phone hung up: the state says so and the reader is released.

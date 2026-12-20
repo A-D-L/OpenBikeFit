@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import cv2
 import numpy as np
 import pytest
-from hypothesis import given
+from hypothesis import assume, given
 from hypothesis import strategies as st
 from openbikefit import simulation
 from openbikefit.domain.orientation import (
+    apply_affine,
+    level_matrix,
     quarter_turns,
     rotate_image,
     rotate_points,
+    turns_and_roll,
     up_direction,
 )
 from openbikefit.domain.skeleton import LEGS, Pose
@@ -62,3 +66,53 @@ def test_no_copy_without_a_turn() -> None:
     image = np.zeros((H, W, 3), dtype=np.uint8)
     assert rotate_image(image, 0) is image
     assert rotate_image(image, 1).shape == (W, H, 3)
+
+
+@pytest.mark.parametrize(
+    ("up", "turns", "roll"),
+    [
+        ((0.0, -1.0), 0, 0.0),  # upright, level
+        ((1.0, 0.0), 1, 0.0),  # phone sideways: up is the image's right
+        ((0.0, 1.0), 2, 0.0),
+        ((-1.0, 0.0), 3, 0.0),
+        ((np.sin(np.radians(4.0)), -np.cos(np.radians(4.0))), 0, 4.0),  # 4° off level
+        ((np.cos(np.radians(3.0)), np.sin(np.radians(3.0))), 1, 3.0),  # sideways and 3° off
+    ],
+)
+def test_turns_and_roll_from_the_phone(up: tuple[float, float], turns: int, roll: float) -> None:
+    found = turns_and_roll(up)
+    assert found is not None
+    assert found[0] == turns
+    assert found[1] == pytest.approx(roll, abs=1e-9)
+
+
+def test_no_vertical_without_a_reading() -> None:
+    assert turns_and_roll((0.0, 0.0)) is None
+    assert turns_and_roll((float("nan"), 1.0)) is None
+
+
+def test_levelling_undoes_the_roll() -> None:
+    """A level torso at 40° seen by a camera rolled by 5° reads 35° or 45°; levelled, 40°."""
+    roll = 5.0
+    hip, shoulder = (
+        np.array([400.0, 300.0]),
+        np.array([400.0 + np.cos(np.radians(40)), 300.0 - np.sin(np.radians(40))]),
+    )
+    # What the rolled camera sees: the scene turned by -roll (counterclockwise on screen).
+    seen = apply_affine(np.stack([hip, shoulder]), level_matrix(W, H, -roll))
+    up_in_image = (np.sin(np.radians(roll)), -np.cos(np.radians(roll)))
+    _, measured_roll = turns_and_roll(up_in_image) or (0, 0.0)
+    level = apply_affine(seen, level_matrix(W, H, measured_roll))
+    assert np.allclose(level, np.stack([hip, shoulder]))
+
+
+@given(st.floats(-30, 30), st.floats(50, W - 50), st.floats(50, H - 50))
+def test_points_follow_the_levelled_image(roll: float, x: float, y: float) -> None:
+    image = np.zeros((H, W, 3), dtype=np.uint8)
+    xi, yi = int(x), int(y)
+    image[yi - 1 : yi + 2, xi - 1 : xi + 2] = 255
+    m = level_matrix(W, H, roll)
+    out = cv2.warpAffine(image, m, (W, H))
+    p = apply_affine(np.array([[xi + 0.5, yi + 0.5]]), m)[0]
+    assume(2 <= p[0] < W - 2 and 2 <= p[1] < H - 2)  # still inside the turned image
+    assert out[int(p[1]), int(p[0]), 0] > 0

@@ -59,6 +59,8 @@ class AnalyzeVideoRequest:
     # Live recordings: the source timestamps of each frame (a video file only keeps a nominal
     # frame rate), and the temporary file to remove once stored.
     timestamps: tuple[float, ...] | None = None
+    # Live recordings from a phone: its vertical (accelerometer) in the video's pixel axes.
+    camera_up: tuple[float, float] | None = None
     delete_source: bool = False
 
 
@@ -181,6 +183,8 @@ class AnalyzeVideo:
             if stamps is not None and i >= len(stamps):
                 break
             frame = raw if stamps is None else replace(raw, ts_source=stamps[i])
+            if request.camera_up is not None:
+                frame = replace(frame, up=request.camera_up)
             result = step.process(frame, self._clock())
             size = (result.width, result.height)
             # Duplicate or out-of-order timestamps happen in phone videos: keep the first.

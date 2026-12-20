@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import math
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from openbikefit import simulation
 from openbikefit.application.pipeline import PipelineStep
 from openbikefit.application.ports import Frame, ProcessorInfo
-from openbikefit.domain.orientation import rotate_image, rotate_points
+from openbikefit.domain.orientation import (
+    apply_affine,
+    level_matrix,
+    rotate_image,
+    rotate_points,
+)
 from openbikefit.domain.skeleton import ALL_KEYPOINTS, Pose, SkeletonCapabilities
 
 W, H = 1600, 1200  # upright image, where the simulated rider lives
@@ -94,3 +102,44 @@ def test_reset_forgets_the_orientation() -> None:
     step.reset()
     first = camera_frames(0, 1)[0]
     assert step.process(first, 0.0).turns == 0
+
+
+def sensed(frames: list[Frame], up: tuple[float, float]) -> list[Frame]:
+    return [replace(f, up=up) for f in frames]
+
+
+def test_the_phone_vertical_needs_no_extra_pose() -> None:
+    processor = TurnAwareProcessor()
+    step = PipelineStep(processor, live_filter=False)
+    # Camera turned once counterclockwise: the upright scene's top lies on the image's left.
+    for f in sensed(camera_frames(1, 10), up=(-1.0, 0.0)):
+        r = step.process(f, f.ts_arrival)
+        assert r.turns == 3
+    assert processor.calls == 10
+
+
+class RolledCamera(TurnAwareProcessor):
+    """The upright rider seen through a camera rolled by ``roll`` degrees."""
+
+    def __init__(self, roll: float) -> None:
+        super().__init__()
+        self.roll = roll
+
+    def process(self, frame: Frame) -> Pose | None:
+        self.calls += 1
+        pose = simulation.pose_at(frame.ts_source, GEOMETRY, simulation.Motion())
+        return Pose(xy=apply_affine(pose.xy, level_matrix(W, H, -self.roll)), conf=pose.conf)
+
+
+def test_a_tilted_phone_is_levelled() -> None:
+    roll = 6.0
+    up = (math.sin(math.radians(roll)), -math.cos(math.radians(roll)))
+    frames = camera_frames(0, 8)
+    unlevelled = PipelineStep(RolledCamera(roll), live_filter=False)
+    tilted = unlevelled.process(frames[0], 0.0).angles["back_angle"]
+    assert abs(tilted - GEOMETRY.back_angle_deg) == pytest.approx(roll, abs=0.5)
+    step = PipelineStep(RolledCamera(roll), live_filter=False)
+    for f in sensed(frames, up):
+        r = step.process(f, f.ts_arrival)
+        assert r.roll_deg == pytest.approx(roll)
+        assert r.angles["back_angle"] == pytest.approx(GEOMETRY.back_angle_deg, abs=0.5)

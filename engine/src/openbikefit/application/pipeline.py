@@ -17,11 +17,19 @@ from openbikefit.domain.camera import Intrinsics, undistort_points
 from openbikefit.domain.framing import FramingReport, assess_framing
 from openbikefit.domain.geometry import flexion, incline_to_horizontal, joint_angle
 from openbikefit.domain.kinematics import CONF_THRESHOLD, OneEuroFilter
-from openbikefit.domain.orientation import quarter_turns, rotate_image
+from openbikefit.domain.orientation import (
+    apply_affine,
+    level_matrix,
+    quarter_turns,
+    rotate_image,
+    turns_and_roll,
+)
 from openbikefit.domain.skeleton import LEGS, Kp, Pose, Side
 
 LIVE_ANGLES = ("knee_flexion", "hip_angle", "back_angle", "elbow_flexion", "ankle_angle")
 VOTES_TO_LOCK = 5  # frames that agree on the orientation before it is kept for good
+SENSOR_VOTES = 3  # the phone's accelerometer counts for this many frames: the rider can overrule
+MIN_ROLL_DEG = 0.3  # smaller tilts are left alone
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +45,7 @@ class FrameResult:
     latency_s: float  # from frame arrival to result, for diagnostics
     framing: FramingReport | None = None  # framing assistant (#12), set by the pipeline step
     turns: int = 0  # counterclockwise quarter turns applied to the frame; width/height are after
+    roll_deg: float = 0.0  # camera tilt removed from the points (phone accelerometer)
 
     @property
     def detected(self) -> bool:
@@ -79,6 +88,8 @@ class PipelineStep:
     _votes: Counter[int] = field(default_factory=Counter[int], init=False)
     _turns: int = field(default=0, init=False)
     _locked: bool = field(default=False, init=False)
+    _sensed: bool = field(default=False, init=False)
+    _roll: float = field(default=0.0, init=False)
 
     def reset(self) -> None:
         self.processor.reset()
@@ -86,12 +97,39 @@ class PipelineStep:
             f.reset()
         self._votes.clear()
         self._turns, self._locked = 0, False
+        self._sensed, self._roll = False, 0.0
+
+    @property
+    def _orienting(self) -> bool:
+        return self.auto_orient and self.intrinsics is None
+
+    def _sense(self, frame: Frame) -> None:
+        """Take the true vertical from the camera's accelerometer, when the frame has it."""
+        if frame.up is None or not self._orienting:
+            return
+        sensed = turns_and_roll(frame.up)
+        if sensed is None:
+            return
+        turns, self._roll = sensed
+        if not self._sensed and not self._locked:
+            self._sensed = True
+            self._votes[turns] += SENSOR_VOTES
+            if turns != self._turns:
+                self._turns = turns
+                self.processor.reset()
+
+    def _level(self, pose: Pose | None, frame: Frame) -> Pose | None:
+        if pose is None or abs(self._roll) < MIN_ROLL_DEG:
+            return pose
+        m = level_matrix(frame.width, frame.height, self._roll)
+        return Pose(xy=apply_affine(pose.xy, m), conf=pose.conf)
 
     def _orient(self, frame: Frame) -> tuple[Frame, Pose | None]:
         """The frame turned upright and its pose; learns the turn from the first frames."""
+        self._sense(frame)
         turned = self._turned(frame, self._turns)
         pose = self.processor.process(turned)
-        if self._locked or pose is None or not self.auto_orient or self.intrinsics is not None:
+        if self._locked or pose is None or not self._orienting:
             return turned, pose
         relative = quarter_turns(pose)
         if relative is None:
@@ -119,6 +157,7 @@ class PipelineStep:
     def process(self, frame: Frame, now: float) -> FrameResult:
         """Run the processor on ``frame``. ``now`` is a monotonic clock reading, in seconds."""
         frame, pose = self._orient(frame)
+        pose = self._level(pose, frame)
         if pose is not None and self.intrinsics is not None:
             pose = Pose(xy=undistort_points(pose.xy, self.intrinsics), conf=pose.conf)
         side: Side | None = None
@@ -143,4 +182,5 @@ class PipelineStep:
             latency_s=max(0.0, now - frame.ts_arrival),
             framing=assess_framing(pose, side, frame.width, frame.height),
             turns=self._turns,
+            roll_deg=self._roll if abs(self._roll) >= MIN_ROLL_DEG else 0.0,
         )

@@ -96,6 +96,7 @@ class RecordingTee:
         self._lock = threading.Lock()
         self._recorder: FrameRecorder | None = None
         self._timestamps: list[float] = []
+        self._ups: list[tuple[float, float]] = []  # the camera's vertical, while recording
 
     @property
     def info(self) -> SourceInfo:
@@ -107,6 +108,8 @@ class RecordingTee:
                 newer = not self._timestamps or frame.ts_source > self._timestamps[-1]
                 if self._recorder is not None and newer and self._recorder.write(frame):
                     self._timestamps.append(frame.ts_source)
+                    if frame.up is not None:
+                        self._ups.append(frame.up)
             yield frame
 
     def close(self) -> None:
@@ -119,6 +122,7 @@ class RecordingTee:
                 raise ConflictError("already recording")
             self._recorder = recorder
             self._timestamps = []
+            self._ups = []
 
     def stop(self) -> tuple[Path, tuple[float, ...]] | None:
         with self._lock:
@@ -128,6 +132,16 @@ class RecordingTee:
             return None
         recorder.close()
         return recorder.path, timestamps
+
+    @property
+    def camera_up(self) -> tuple[float, float] | None:
+        """Median vertical of the camera over the recording (a phone on a stand barely moves)."""
+        with self._lock:
+            if not self._ups:
+                return None
+            xs = sorted(u[0] for u in self._ups)
+            ys = sorted(u[1] for u in self._ups)
+            return xs[len(xs) // 2], ys[len(ys) // 2]
 
     @property
     def frames_written(self) -> int:
@@ -227,6 +241,7 @@ class LiveRecorder:
 
     def _finish(self) -> None:
         elapsed = self._final_elapsed = self._elapsed()
+        camera_up = self._tee.camera_up
         clip = self._tee.stop()
         if clip is None:
             self._state = RecordingState.IDLE
@@ -241,6 +256,7 @@ class LiveRecorder:
                 self._request.analysis,
                 video_path=path,
                 timestamps=timestamps,
+                camera_up=camera_up,
                 delete_source=True,
             )
             self._job_id = self._submit(request)

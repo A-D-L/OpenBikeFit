@@ -25,6 +25,9 @@ INFO = SourceInfo(64, 48, FPS, None, "fake")
 SUMMARY: AnalysisResult = analyze(sim.track(6.0, FPS), Profile("p", "P", ""), 1080)
 
 
+PHONE_UP = (0.4, -9.8)  # a phone with an accelerometer, slightly off level
+
+
 class FakeSource:
     def __init__(self, seconds: float) -> None:
         self._n = int(seconds * FPS)
@@ -36,7 +39,7 @@ class FakeSource:
     def frames(self) -> Iterator[Frame]:
         image = np.zeros((48, 64, 3), np.uint8)
         for i in range(self._n):
-            yield Frame(image, i / FPS, 0.0, "fake", i)
+            yield Frame(image, i / FPS, 0.0, "fake", i, PHONE_UP)
 
     def close(self) -> None:
         pass
@@ -120,6 +123,7 @@ def test_auto_start_on_steady_cadence_then_analysis() -> None:
     assert sent.timestamps is not None
     assert 3.5 <= sent.timestamps[0] <= 6.0
     assert len(sent.timestamps) == pytest.approx(12.0 * FPS, abs=2)
+    assert sent.camera_up == PHONE_UP  # the reference analysis levels the recording too
 
 
 def test_manual_start_and_too_short_stop_is_discarded() -> None:

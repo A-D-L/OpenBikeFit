@@ -39,7 +39,12 @@ from openbikefit.adapters.phone_link.crypto import (
     seal,
 )
 from openbikefit.adapters.phone_link.relay import NostrChannel, PairingConfig, RelayError, new_room
-from openbikefit.adapters.phone_link.tuning import RateMeter, with_bitrate_floor
+from openbikefit.adapters.phone_link.tuning import (
+    SENSOR_CHANNEL,
+    RateMeter,
+    parse_sensor,
+    with_bitrate_floor,
+)
 from openbikefit.application.ports import (
     Frame,
     FrameSource,
@@ -49,6 +54,7 @@ from openbikefit.application.ports import (
     SourceInfo,
 )
 from openbikefit.domain.errors import ConflictError
+from openbikefit.domain.orientation import turns_and_roll
 
 log = logging.getLogger(__name__)
 
@@ -167,6 +173,7 @@ class WebRtcPairing:
         self._pc: RTCPeerConnection | None = None
         self._consumer: tuple[PhoneSource, queue.Queue[Frame | _Closed]] | None = None
         self._frame_id = 0
+        self._up: tuple[float, float] | None = None  # the phone's vertical, latest reading
 
     # PairingService ---------------------------------------------------------------------------
 
@@ -180,6 +187,7 @@ class WebRtcPairing:
         )
         with self._lock:
             self._generation += 1
+            self._up = None
             generation = self._generation
             self._status = PairingStatus(PairingState.WAITING, ticket)
             self._task = self._loop.submit(self._run(generation, room, key))
@@ -212,6 +220,7 @@ class WebRtcPairing:
     def stop(self) -> PairingStatus:
         with self._lock:
             self._generation += 1
+            self._up = None
             task, self._task = self._task, None
             pc, self._pc = self._pc, None
             if self._status.state in (
@@ -291,6 +300,15 @@ class WebRtcPairing:
         up: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
         consumers: set[asyncio.Task[None]] = set()
 
+        @pc.on("datachannel")
+        def on_channel(dc: Any) -> None:  # pyright: ignore[reportUnusedFunction]
+            if getattr(dc, "label", None) != SENSOR_CHANNEL:
+                return
+
+            @dc.on("message")  # pyright: ignore[reportUnknownMemberType, reportUntypedFunctionDecorator]
+            def on_message(message: str | bytes) -> None:  # pyright: ignore[reportUnusedFunction]
+                self._on_sensor(generation, message)
+
         @pc.on("track")
         def on_track(track: MediaStreamTrack) -> None:  # pyright: ignore[reportUnusedFunction]
             if track.kind == "video":
@@ -344,13 +362,28 @@ class WebRtcPairing:
                 consumer = self._consumer
                 self._frame_id += 1
                 frame_id = self._frame_id
+                up = self._up
             if frame_id % LOG_EVERY_FRAMES == 1 and meter.fps is not None:
                 log.info(
                     "phone video: %dx%d at %.1f frames/s", image.shape[1], image.shape[0], meter.fps
                 )
             if consumer is not None and not consumer[0].closed:
-                put_latest(consumer[1], Frame(image, float(ts), now, SOURCE_ID, frame_id))
+                put_latest(consumer[1], Frame(image, float(ts), now, SOURCE_ID, frame_id, up))
         self._on_ended(generation, failed=False)
+
+    def _on_sensor(self, generation: int, message: str | bytes) -> None:
+        up = parse_sensor(message)
+        if up is None:
+            return
+        with self._lock:
+            if generation != self._generation:
+                return
+            first = self._up is None
+            self._up = up
+        if first:
+            sensed = turns_and_roll(up)
+            if sensed is not None:
+                log.info("phone vertical: %d quarter turn(s), %.1f° roll", *sensed)
 
     def _on_ended(self, generation: int, failed: bool) -> None:
         with self._lock:
