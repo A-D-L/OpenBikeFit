@@ -127,6 +127,7 @@ def test_recording_from_live_mode(client: TestClient) -> None:
     assert recording["state"] == "submitted", recording
     assert "recording" in seen  # it started by itself on the steady cadence
     job_id = recording["job_id"]
+    job: dict[str, Any] = {}
     while time.monotonic() < deadline + 60:
         job = client.get(f"/jobs/{job_id}", headers=AUTH).json()
         if job["status"] in ("done", "failed"):
