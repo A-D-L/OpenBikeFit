@@ -10,6 +10,7 @@ import json
 import struct
 import time
 from collections.abc import Callable
+from dataclasses import replace
 
 import cv2
 import numpy as np
@@ -35,6 +36,18 @@ PREVIEW_MAX_WIDTH = 960
 JPEG_QUALITY = 75
 ANGLES_EVENT_PERIOD_S = 0.2
 HEADER_LENGTH = struct.Struct("<I")
+
+
+def shrink_for_preview(frame: Frame) -> Frame:
+    """The frame at preview size (what the smooth preview keeps in memory)."""
+    image = frame.image
+    longest = max(image.shape[0], image.shape[1])
+    ratio = PREVIEW_MAX_WIDTH / longest
+    if ratio >= 1.0:
+        return frame
+    size = (int(image.shape[1] * ratio), int(image.shape[0] * ratio))
+    small = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
+    return replace(frame, image=np.asarray(small, dtype=np.uint8))
 
 
 def encode_preview(frame: Frame, result: FrameResult) -> bytes:

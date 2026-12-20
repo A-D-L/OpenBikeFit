@@ -31,7 +31,11 @@ from openbikefit.adapters.api.app import Services, create_app
 from openbikefit.adapters.api.hub import PREVIEW_QUEUE_SIZE, Hub
 from openbikefit.adapters.api.jobs import JobManager
 from openbikefit.adapters.api.models import ModelInstaller, Progress
-from openbikefit.adapters.api.preview import PreviewPublisher, SummaryPublisher
+from openbikefit.adapters.api.preview import (
+    PreviewPublisher,
+    SummaryPublisher,
+    shrink_for_preview,
+)
 from openbikefit.adapters.api.schemas import AgentOut, EventMessage, ModelOut, VersionInfo
 from openbikefit.adapters.api.security import new_secret
 from openbikefit.adapters.capture.frames import read_frame
@@ -290,6 +294,7 @@ def build_services(config: Config, secret: str) -> Services:
             profiles.get,
             SummaryPublisher(events),
             recordings,
+            shrink=shrink_for_preview,
         ),
         profiles=profiles,
         advisor=FitAdvisor(repo, sessions, profiles.get),

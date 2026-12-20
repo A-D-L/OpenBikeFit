@@ -17,6 +17,7 @@ from openbikefit.application.ports import (
     SourceInfo,
 )
 from openbikefit.application.runner import ResultSink, RunnerStats, ThreadedPipelineRunner
+from openbikefit.application.smooth_preview import FrameTap, SmoothPreview
 from openbikefit.application.use_cases.analyze_video import AnalyzeVideoRequest
 from openbikefit.application.use_cases.live_recording import (
     LiveRecorder,
@@ -67,8 +68,13 @@ class LivePreview:
         profiles: Callable[[str], Profile] | None = None,
         summary_sink: SummarySink | None = None,
         recording: RecordingPorts | None = None,
+        shrink: Callable[[Frame], Frame] | None = None,
     ) -> None:
+        """``shrink`` turns on the smooth preview (every frame, slightly late): see
+        :mod:`openbikefit.application.smooth_preview`. Without it, analysed frames only."""
         self._open_source = open_source
+        self._shrink = shrink
+        self._smooth: SmoothPreview | None = None
         self._processor = processor
         self._sink = sink
         self._profiles = profiles
@@ -86,6 +92,11 @@ class LivePreview:
             if self._runner is not None and self._runner.running:
                 raise ConflictError(f"live mode already running on {self._source_name}")
             frames = RecordingTee(self._open_source(source))
+            if self._smooth is not None:
+                self._smooth.stop()
+            self._smooth = (
+                SmoothPreview(self._sink, self._shrink) if self._shrink is not None else None
+            )
             ports = self._recording_ports
             self._recorder = (
                 LiveRecorder(frames, ports.new_recorder, ports.submit, ports.discard)
@@ -93,10 +104,13 @@ class LivePreview:
                 else None
             )
             sink = self._with_summary(profile_id, side, self._recorder)
+            tapped = FrameTap(frames, self._smooth.add_frame) if self._smooth else frames
             self._runner = ThreadedPipelineRunner(
-                frames, PipelineStep(self._processor(), side=side), sink
+                tapped, PipelineStep(self._processor(), side=side), sink
             )
             self._source_name = source
+            if self._smooth is not None:
+                self._smooth.start()
             self._runner.start()
             log.info("live mode started on %s", source)
             return self._status()
@@ -104,10 +118,18 @@ class LivePreview:
     def _with_summary(
         self, profile_id: str, side: Side | None, recorder: LiveRecorder | None
     ) -> ResultSink:
+        smooth = self._smooth
+        preview: ResultSink = self._sink
+        if smooth is not None:
+
+            def to_timeline(frame: Frame, result: FrameResult) -> None:
+                smooth.add_result(result)  # the image itself is already in the timeline
+
+            preview = to_timeline
         if self._profiles is None or self._summary_sink is None:
-            return self._sink
+            return preview
         summariser = LiveSummariser(self._profiles(profile_id), side)
-        preview, publish = self._sink, self._summary_sink
+        publish = self._summary_sink
 
         def sink(frame: Frame, result: FrameResult) -> None:
             preview(frame, result)
@@ -149,6 +171,8 @@ class LivePreview:
                 self._recorder.stop()  # what was recorded is kept, if long enough
             if self._runner is not None:
                 self._runner.stop()
+                if self._smooth is not None:
+                    self._smooth.stop()
                 s = self._runner.stats
                 log.info(
                     "live mode stopped: %d frames captured, %d analysed, %d dropped, %d errors",
