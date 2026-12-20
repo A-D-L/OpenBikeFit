@@ -1,49 +1,22 @@
 from __future__ import annotations
 
-import time
-from collections.abc import Iterator
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
-import cv2
 import pytest
 from fastapi.testclient import TestClient
-from openbikefit import simulation
-from openbikefit.adapters.api.app import create_app
 from openbikefit.adapters.api.preview import decode_preview
 from openbikefit.adapters.api.security import WS_PROTOCOL
-from openbikefit.adapters.capture.sources import render_rider
-from openbikefit.bootstrap import Config, build_services
 from starlette.websockets import WebSocketDisconnect
+
+WaitJob = Callable[[str], dict[str, Any]]
 
 pytestmark = pytest.mark.integration
 
-SECRET = "test-secret"
+SECRET = "test-secret"  # same as conftest.py
 AUTH = {"Authorization": f"Bearer {SECRET}"}
 WS = [WS_PROTOCOL, f"token.{SECRET}"]
-BASE = "http://127.0.0.1"
-
-
-@pytest.fixture
-def client(tmp_path: Path) -> Iterator[TestClient]:
-    config = Config(
-        data_dir=tmp_path / "data",
-        models_dir=tmp_path / "models",
-        manifest=Path(__file__).resolve().parents[3] / "models" / "manifest.json",
-        simulated=True,
-    )
-    app = create_app(build_services(config, SECRET))
-    with TestClient(app, base_url=BASE) as c:
-        yield c
-
-
-def wait_job(client: TestClient, job_id: str, timeout: float = 60.0) -> dict[str, object]:
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        job = client.get(f"/jobs/{job_id}", headers=AUTH).json()
-        if job["status"] in ("done", "failed"):
-            return job
-        time.sleep(0.1)
-    raise AssertionError("job did not finish")
 
 
 def test_health_and_version_need_no_token(client: TestClient) -> None:
@@ -98,21 +71,14 @@ def test_bad_inputs_are_problems(client: TestClient, tmp_path: Path) -> None:
     assert r.status_code == 422
 
 
-def test_analysis_flow(client: TestClient, tmp_path: Path) -> None:
-    video = tmp_path / "full.avi"  # full-size, in the simulated processor's pixel space
-    writer = cv2.VideoWriter(str(video), cv2.VideoWriter.fourcc(*"MJPG"), 30.0, (1600, 1200))
-    for i in range(240):
-        writer.write(
-            render_rider(i / 30.0, 1600, 1200, simulation.RiderGeometry(), simulation.Motion())
-        )
-    writer.release()
-
+def test_analysis_flow(client: TestClient, wait_job: WaitJob, full_video: Path) -> None:
+    video = full_video
     with client.websocket_connect("ws://127.0.0.1/ws/events", subprotocols=WS) as ws:
         r = client.post(
             "/analyses", headers=AUTH, json={"video_path": str(video), "mm_per_px": 0.5}
         )
         assert r.status_code == 202
-        job = wait_job(client, r.json()["id"])
+        job = wait_job(r.json()["id"])
         assert job["status"] == "done", job
         types: set[str] = set()
         while "job.done" not in types:

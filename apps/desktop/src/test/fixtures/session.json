@@ -1,15 +1,15 @@
 {
   "session": {
-    "id": "d2da42e0065143df8d04bdc00f9890b1",
-    "created_at": "2026-12-20T14:21:21.978048Z",
+    "id": "562e76c76fdb446c809fa47f668b3add",
+    "created_at": "2026-12-20T14:42:10.324518Z",
     "note": "",
     "revision_id": null
   },
   "captures": [
     {
-      "id": "3cddeab719af4936825a82b6b4ad9d49",
+      "id": "fca1ab209f7d42718d60389579bc8ecb",
       "view": "left",
-      "created_at": "2026-12-20T14:21:21.978048Z",
+      "created_at": "2026-12-20T14:42:10.340398Z",
       "camera": {
         "device": "file:avi",
         "width": 1600,
@@ -18,7 +18,7 @@
         "mm_per_px": 0.5
       },
       "has_video": true,
-      "track_id": "17380b5d31bf46c1b4189c07e8ebada9",
+      "track_id": "c121c69bfe034cff9a131fcaec81fc8d",
       "analysis": {
         "algorithm_version": "1.0.0",
         "side": "left",
@@ -187,5 +187,7 @@
         "knee_jitter_deg": 0.054130890222347766
       }
     }
-  ]
+  ],
+  "revision": null,
+  "asymmetry": []
 }

@@ -94,6 +94,10 @@ class AnalyzeVideo:
         self, request: AnalyzeVideoRequest, progress: ProgressCallback | None = None
     ) -> AnalyzeVideoResponse:
         profile = self._profiles(request.profile_id)
+        if request.session_id is not None:
+            self._repo.get_session(request.session_id)
+        if request.revision_id is not None:
+            self._repo.get_revision(request.revision_id)
         video = self._videos.import_file(request.video_path)
         self._repo.add_video(video)
         stored_path = self._videos.path(video)

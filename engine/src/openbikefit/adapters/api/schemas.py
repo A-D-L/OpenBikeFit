@@ -86,7 +86,40 @@ class AnalyzeRequest(Model):
     side: Side | None = None
     mm_per_px: float | None = Field(default=None, gt=0)
     keep_video: bool = True
-    session_id: str | None = None
+    session_id: str | None = Field(default=None, description="Add a view to this session")
+    revision_id: str | None = Field(
+        default=None, description="Bike settings the new session was measured with"
+    )
+
+
+class ReanalyzeRequest(Model):
+    """Omit a field to keep its current value; ``mm_per_px: null`` removes the scale."""
+
+    profile_id: str | None = None
+    mm_per_px: float | None = Field(default=None, gt=0)
+
+
+class FrameRequest(Model):
+    video_path: str = Field(description="Absolute path of a video file on this computer")
+    t_s: float = Field(default=0.0, ge=0)
+
+
+Point = tuple[float, float]
+
+
+class ScaleRequest(Model):
+    """Two ends of an object of known length, in source pixels (issue #13)."""
+
+    a: Point
+    b: Point
+    length_mm: float = Field(gt=0)
+    object_distance_mm: float | None = Field(default=None, gt=0)
+    bike_plane_distance_mm: float | None = Field(default=None, gt=0)
+
+
+class ScaleOut(Model):
+    mm_per_px: float
+    length_px: float
 
 
 class JobOut(Model):
@@ -176,9 +209,96 @@ class SessionSummary(Model):
     revision_id: str | None
 
 
+class DifferenceOut(Model):
+    metric: str
+    before: float | None
+    after: float | None
+    change: float | None
+    threshold: float | None
+    notable: bool
+
+
 class SessionDetailOut(Model):
     session: SessionSummary
     captures: list[CaptureOut]
+    revision: RevisionOut | None = None
+    asymmetry: list[DifferenceOut] = Field(
+        default_factory=list[DifferenceOut], description="Right minus left, both sides analysed"
+    )
+
+
+class SessionExport(Model):
+    """A session as a self-contained JSON document (issue #28)."""
+
+    format: Literal["openbikefit.session"] = "openbikefit.session"
+    format_version: Literal[1] = 1
+    exported_at: datetime
+    engine: VersionInfo
+    detail: SessionDetailOut
+
+
+# --- bikes, positions, revisions ---------------------------------------------------------------
+
+PositionKindName = Literal["hoods", "drops", "aero", "tops"]
+
+
+class SettingOut(Model):
+    key: str
+    unit: str
+
+
+class PositionIn(Model):
+    name: str = Field(min_length=1, max_length=80)
+    kind: PositionKindName = "hoods"
+
+
+class PositionOut(Model):
+    id: str
+    bike_id: str
+    name: str
+    kind: PositionKindName
+
+
+class BikeIn(Model):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class BikeOut(Model):
+    id: str
+    name: str
+    created_at: datetime
+    positions: list[PositionOut]
+
+
+class RevisionIn(Model):
+    settings: dict[str, float] = Field(default_factory=dict[str, float])
+    note: str = Field(default="", max_length=2000)
+
+
+class RevisionOut(Model):
+    id: str
+    position_id: str
+    created_at: datetime
+    settings: dict[str, float]
+    note: str
+
+
+class MeasuredSessionOut(Model):
+    session: SessionSummary
+    analysis: AnalysisOut | None
+
+
+class HistoryEntryOut(Model):
+    revision: RevisionOut
+    adjustment: dict[str, float]
+    sessions: list[MeasuredSessionOut]
+    changes: list[DifferenceOut]
+
+
+class PositionHistoryOut(Model):
+    bike: BikeOut
+    position: PositionOut
+    entries: list[HistoryEntryOut]
 
 
 class TrackOut(Model):
@@ -295,3 +415,7 @@ class PreviewHeader(Model):
     jpeg_height: int
     side: Side | None
     points: list[list[float | None]] | None
+
+
+SessionDetailOut.model_rebuild()
+SessionExport.model_rebuild()

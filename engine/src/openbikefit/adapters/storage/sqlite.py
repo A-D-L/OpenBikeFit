@@ -22,8 +22,12 @@ from typing import Any
 from openbikefit.domain.camera import CameraSetup, Distortion, Intrinsics, Scale
 from openbikefit.domain.entities import (
     AnalysisRecord,
+    Bike,
     Capture,
     KeypointTrackRef,
+    Position,
+    PositionKind,
+    PositionRevision,
     Session,
     TrackKey,
     Video,
@@ -155,6 +159,98 @@ class SqliteRepository:
         if self._exec("DELETE FROM sessions WHERE id = ?", session_id) == 0:
             raise NotFoundError(f"session {session_id} not found")
 
+    def list_sessions_for_revision(self, revision_id: str) -> Sequence[Session]:
+        rows = self._all(
+            "SELECT * FROM sessions WHERE revision_id = ? ORDER BY created_at", revision_id
+        )
+        return [self._session(r) for r in rows]
+
+    # bikes, positions, revisions --------------------------------------------------------------
+
+    def add_bike(self, bike: Bike) -> None:
+        self._exec(
+            "INSERT INTO bikes (id, name, created_at) VALUES (?, ?, ?)",
+            bike.id,
+            bike.name,
+            bike.created_at.isoformat(),
+        )
+
+    @staticmethod
+    def _bike(r: sqlite3.Row) -> Bike:
+        return Bike(r["id"], r["name"], datetime.fromisoformat(r["created_at"]))
+
+    def get_bike(self, bike_id: str) -> Bike:
+        return self._bike(self._one("SELECT * FROM bikes WHERE id = ?", bike_id))
+
+    def list_bikes(self) -> Sequence[Bike]:
+        return [self._bike(r) for r in self._all("SELECT * FROM bikes ORDER BY created_at")]
+
+    def rename_bike(self, bike_id: str, name: str) -> None:
+        if self._exec("UPDATE bikes SET name = ? WHERE id = ?", name, bike_id) == 0:
+            raise NotFoundError(f"bike {bike_id} not found")
+
+    def delete_bike(self, bike_id: str) -> None:
+        if self._exec("DELETE FROM bikes WHERE id = ?", bike_id) == 0:
+            raise NotFoundError(f"bike {bike_id} not found")
+
+    def add_position(self, position: Position) -> None:
+        self._exec(
+            "INSERT INTO positions (id, bike_id, name, kind) VALUES (?, ?, ?, ?)",
+            position.id,
+            position.bike_id,
+            position.name,
+            position.kind.value,
+        )
+
+    @staticmethod
+    def _position(r: sqlite3.Row) -> Position:
+        return Position(r["id"], r["bike_id"], r["name"], PositionKind(r["kind"]))
+
+    def get_position(self, position_id: str) -> Position:
+        return self._position(self._one("SELECT * FROM positions WHERE id = ?", position_id))
+
+    def list_positions(self, bike_id: str) -> Sequence[Position]:
+        rows = self._all("SELECT * FROM positions WHERE bike_id = ? ORDER BY rowid", bike_id)
+        return [self._position(r) for r in rows]
+
+    def delete_position(self, position_id: str) -> None:
+        if self._exec("DELETE FROM positions WHERE id = ?", position_id) == 0:
+            raise NotFoundError(f"position {position_id} not found")
+
+    def add_revision(self, revision: PositionRevision) -> None:
+        self._exec(
+            "INSERT INTO position_revisions (id, position_id, created_at, settings, note)"
+            " VALUES (?, ?, ?, ?, ?)",
+            revision.id,
+            revision.position_id,
+            revision.created_at.isoformat(),
+            json.dumps(revision.settings, sort_keys=True),
+            revision.note,
+        )
+
+    @staticmethod
+    def _revision(r: sqlite3.Row) -> PositionRevision:
+        settings: dict[str, float] = json.loads(r["settings"])
+        return PositionRevision(
+            r["id"],
+            r["position_id"],
+            datetime.fromisoformat(r["created_at"]),
+            {k: float(v) for k, v in settings.items()},
+            r["note"],
+        )
+
+    def get_revision(self, revision_id: str) -> PositionRevision:
+        return self._revision(
+            self._one("SELECT * FROM position_revisions WHERE id = ?", revision_id)
+        )
+
+    def list_revisions(self, position_id: str) -> Sequence[PositionRevision]:
+        rows = self._all(
+            "SELECT * FROM position_revisions WHERE position_id = ? ORDER BY created_at",
+            position_id,
+        )
+        return [self._revision(r) for r in rows]
+
     # captures --------------------------------------------------------------------------------
 
     def add_capture(self, capture: Capture) -> None:
@@ -188,6 +284,13 @@ class SqliteRepository:
             "SELECT * FROM captures WHERE session_id = ? ORDER BY created_at", session_id
         )
         return [self._capture(r) for r in rows]
+
+    def set_capture_camera(self, capture_id: str, camera: CameraSetup) -> None:
+        updated = self._exec(
+            "UPDATE captures SET camera = ? WHERE id = ?", camera_to_json(camera), capture_id
+        )
+        if updated == 0:
+            raise NotFoundError(f"capture {capture_id} not found")
 
     def set_capture_video(self, capture_id: str, video_id: str | None) -> None:
         if self._exec("UPDATE captures SET video_id = ? WHERE id = ?", video_id, capture_id) == 0:

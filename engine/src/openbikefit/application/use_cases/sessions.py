@@ -7,7 +7,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from openbikefit.application.ports import SessionRepository, TrackStore, VideoStore
-from openbikefit.domain.entities import AnalysisRecord, Capture, KeypointTrackRef, Session
+from openbikefit.application.serialization import metric_stats
+from openbikefit.domain.comparison import Difference, asymmetry
+from openbikefit.domain.entities import (
+    AnalysisRecord,
+    Capture,
+    KeypointTrackRef,
+    PositionRevision,
+    Session,
+)
 from openbikefit.domain.kinematics import Track
 
 
@@ -31,6 +39,24 @@ class CaptureDetail:
 class SessionDetail:
     session: Session
     captures: tuple[CaptureDetail, ...]
+    revision: PositionRevision | None = None
+
+    def latest_by_side(self) -> dict[str, dict[str, Any]]:
+        """Most recent analysis of each filmed side."""
+        out: dict[str, dict[str, Any]] = {}
+        for capture in sorted(self.captures, key=lambda c: c.capture.created_at):
+            result = capture.latest_result
+            if result is not None:
+                out[str(result.get("side"))] = result
+        return out
+
+    @property
+    def asymmetry(self) -> list[Difference]:
+        """Right minus left, when both sides were analysed in this session."""
+        sides = self.latest_by_side()
+        if "left" not in sides or "right" not in sides:
+            return []
+        return asymmetry(metric_stats(sides["left"]), metric_stats(sides["right"]))
 
 
 class SessionQueries:
@@ -48,7 +74,8 @@ class SessionQueries:
             tracks = tuple(self._repo.list_tracks(capture.id))
             analyses = tuple(a for t in tracks for a in self._repo.list_analyses(t.id))
             captures.append(CaptureDetail(capture, capture.video_id is not None, tracks, analyses))
-        return SessionDetail(session, tuple(captures))
+        revision = self._repo.get_revision(session.revision_id) if session.revision_id else None
+        return SessionDetail(session, tuple(captures), revision)
 
     def track(self, track_id: str) -> Track:
         return self._tracks.read(track_id)

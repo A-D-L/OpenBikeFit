@@ -9,6 +9,7 @@ import math
 from typing import Any
 
 from openbikefit.domain.analysis import AnalysisResult, MetricSummary
+from openbikefit.domain.comparison import Difference, MetricStats
 from openbikefit.domain.fit import Finding, Recommendation
 from openbikefit.domain.skeleton import Pose
 
@@ -86,3 +87,27 @@ def pose_to_list(pose: Pose) -> list[list[float | None]]:
         [num(float(pose.xy[i, 0])), num(float(pose.xy[i, 1])), float(pose.conf[i])]
         for i in range(pose.xy.shape[0])
     ]
+
+
+def _float(x: object) -> float:
+    return float(x) if isinstance(x, int | float) else math.nan
+
+
+def metric_stats(result: JsonDict) -> dict[str, MetricStats]:
+    """The comparable part of a stored analysis: median, spread and count per metric."""
+    metrics: dict[str, JsonDict] = result.get("metrics", {})
+    return {
+        name: MetricStats(_float(m.get("median")), _float(m.get("sd")), int(m.get("n", 0)))
+        for name, m in metrics.items()
+    }
+
+
+def difference_to_dict(d: Difference) -> JsonDict:
+    return {
+        "metric": d.metric,
+        "before": num(d.before),
+        "after": num(d.after),
+        "change": num(d.change),
+        "threshold": num(d.threshold),
+        "notable": d.notable,
+    }

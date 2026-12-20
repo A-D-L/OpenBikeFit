@@ -29,3 +29,7 @@ class NotFoundError(DomainError):
 
 class ConflictError(DomainError):
     """The operation conflicts with the current state (for example an immutable track)."""
+
+
+class InvalidSettingsError(DomainError):
+    """Bike settings with an unknown key or an implausible value."""

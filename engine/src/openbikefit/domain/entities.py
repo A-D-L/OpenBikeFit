@@ -10,6 +10,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from openbikefit.domain.camera import CameraSetup
+from openbikefit.domain.errors import InvalidSettingsError
 
 
 class View(StrEnum):
@@ -39,6 +40,31 @@ class Position:
     bike_id: str
     name: str
     kind: PositionKind
+
+
+# Bike settings a revision may record, with their unit. Lengths in mm, angles in degrees.
+SETTING_UNITS: dict[str, str] = {
+    "saddle_height": "mm",  # centre of the bottom bracket to the top of the saddle
+    "saddle_setback": "mm",  # saddle nose behind the bottom bracket
+    "saddle_tilt": "deg",
+    "crank_length": "mm",
+    "stem_length": "mm",
+    "stem_angle": "deg",
+    "spacers": "mm",
+    "handlebar_reach": "mm",
+    "handlebar_drop": "mm",  # saddle top to handlebar top
+}
+MAX_SETTING_ABS = 2000.0  # nothing on a bike is two metres long: a typo
+
+
+def validate_settings(settings: dict[str, float]) -> dict[str, float]:
+    """Known keys and plausible finite values only."""
+    for key, value in settings.items():
+        if key not in SETTING_UNITS:
+            raise InvalidSettingsError(f"unknown setting {key!r}")
+        if not (abs(value) <= MAX_SETTING_ABS):  # also rejects NaN
+            raise InvalidSettingsError(f"implausible value for {key}: {value}")
+    return dict(settings)
 
 
 @dataclass(frozen=True, slots=True)

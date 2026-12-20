@@ -31,6 +31,7 @@ from openbikefit.adapters.api.jobs import JobManager
 from openbikefit.adapters.api.preview import PreviewPublisher
 from openbikefit.adapters.api.schemas import EventMessage, ModelOut, VersionInfo
 from openbikefit.adapters.api.security import new_secret
+from openbikefit.adapters.capture.frames import read_frame
 from openbikefit.adapters.capture.sources import SyntheticSource, VideoFileSource, WebcamSource
 from openbikefit.adapters.inference.factory import (
     DEFAULT_MODEL,
@@ -44,7 +45,9 @@ from openbikefit.adapters.storage.files import FileVideoStore, ParquetTrackStore
 from openbikefit.adapters.storage.sqlite import SqliteRepository
 from openbikefit.application.ports import FrameSource, PoseFrameProcessor
 from openbikefit.application.use_cases.analyze_video import AnalyzeVideo
+from openbikefit.application.use_cases.bikes import BikeCatalog
 from openbikefit.application.use_cases.live_preview import LivePreview
+from openbikefit.application.use_cases.reanalyze import Reanalyze
 from openbikefit.application.use_cases.sessions import SessionCleanup, SessionQueries
 from openbikefit.domain.analysis import ALGORITHM_VERSION
 from openbikefit.domain.errors import NotFoundError
@@ -171,6 +174,13 @@ def build_services(config: Config, secret: str) -> Services:
         path = videos.path(repo.get_video(capture.video_id))
         return path if path.is_file() else None
 
+    def new_id() -> str:
+        return uuid.uuid4().hex
+
+    def now() -> datetime:
+        return datetime.now(UTC)
+
+    sessions = SessionQueries(repo, tracks)
     return Services(
         secret=secret,
         version=VersionInfo(
@@ -181,8 +191,11 @@ def build_services(config: Config, secret: str) -> Services:
             onnxruntime=str(ort.__version__),  # pyright: ignore[reportUnknownArgumentType]
             providers=[str(p) for p in ort.get_available_providers()],  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
         ),
-        sessions=SessionQueries(repo, tracks),
+        sessions=sessions,
         cleanup=SessionCleanup(repo, videos, tracks),
+        bikes=BikeCatalog(repo, sessions, new_id, now),
+        reanalyze=Reanalyze(repo, tracks, profiles.get, new_id, now),
+        read_frame=read_frame,
         jobs=JobManager(analyze, events),
         live=LivePreview(open_live, live.get, PreviewPublisher(preview, events)),
         profiles=profiles,

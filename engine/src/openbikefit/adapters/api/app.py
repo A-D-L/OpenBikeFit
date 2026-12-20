@@ -8,6 +8,7 @@ import logging
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -28,22 +29,40 @@ from openbikefit.adapters.api.security import (
     origin_allowed,
     ws_token_ok,
 )
+from openbikefit.adapters.capture.frames import StillFrame
 from openbikefit.adapters.inference.registry import ModelIntegrityError, ModelNotInstalledError
 from openbikefit.adapters.profiles.catalog import ProfileCatalog
-from openbikefit.application.serialization import pose_to_list
+from openbikefit.application.serialization import (
+    analysis_to_dict,
+    difference_to_dict,
+    pose_to_list,
+)
 from openbikefit.application.use_cases.analyze_video import AnalyzeVideoRequest
+from openbikefit.application.use_cases.bikes import BikeCatalog, BikeDetail, PositionHistory
 from openbikefit.application.use_cases.live_preview import LivePreview, LiveStatus
+from openbikefit.application.use_cases.reanalyze import Reanalyze, ReanalyzeRequest
 from openbikefit.application.use_cases.sessions import (
     CaptureDetail,
     SessionCleanup,
+    SessionDetail,
     SessionQueries,
 )
-from openbikefit.domain.entities import Session, View
+from openbikefit.domain.camera import scale_from_reference
+from openbikefit.domain.comparison import Difference
+from openbikefit.domain.entities import (
+    SETTING_UNITS,
+    Position,
+    PositionKind,
+    PositionRevision,
+    Session,
+    View,
+)
 from openbikefit.domain.errors import (
     CalibrationError,
     ConflictError,
     DomainError,
     InsufficientDataError,
+    InvalidSettingsError,
     InvalidTrackError,
     NotFoundError,
 )
@@ -60,6 +79,7 @@ ERROR_STATUS: dict[type[DomainError], tuple[int, str]] = {
     InsufficientDataError: (422, "insufficient_data"),
     CalibrationError: (422, "calibration"),
     InvalidTrackError: (422, "invalid_track"),
+    InvalidSettingsError: (422, "invalid_settings"),
 }
 
 
@@ -69,6 +89,9 @@ class Services:
     version: s.VersionInfo
     sessions: SessionQueries
     cleanup: SessionCleanup
+    bikes: BikeCatalog
+    reanalyze: Reanalyze
+    read_frame: Callable[[Path, float], StillFrame]
     jobs: JobManager
     live: LivePreview
     profiles: ProfileCatalog
@@ -149,6 +172,71 @@ def _capture_out(c: CaptureDetail) -> s.CaptureOut:
         track_id=c.tracks[-1].id if c.tracks else None,
         analysis=s.AnalysisOut.model_validate(result) if result else None,
     )
+
+
+def _difference_out(d: Difference) -> s.DifferenceOut:
+    return s.DifferenceOut.model_validate(difference_to_dict(d))
+
+
+def _revision_out(r: PositionRevision) -> s.RevisionOut:
+    return s.RevisionOut(
+        id=r.id,
+        position_id=r.position_id,
+        created_at=r.created_at,
+        settings=r.settings,
+        note=r.note,
+    )
+
+
+def _position_out(p: Position) -> s.PositionOut:
+    return s.PositionOut(id=p.id, bike_id=p.bike_id, name=p.name, kind=p.kind.value)
+
+
+def _bike_out(b: BikeDetail) -> s.BikeOut:
+    return s.BikeOut(
+        id=b.bike.id,
+        name=b.bike.name,
+        created_at=b.bike.created_at,
+        positions=[_position_out(p) for p in b.positions],
+    )
+
+
+def _detail_out(d: SessionDetail) -> s.SessionDetailOut:
+    return s.SessionDetailOut(
+        session=_session_out(d.session),
+        captures=[_capture_out(c) for c in d.captures],
+        revision=_revision_out(d.revision) if d.revision else None,
+        asymmetry=[_difference_out(x) for x in d.asymmetry],
+    )
+
+
+def _history_out(h: PositionHistory) -> s.PositionHistoryOut:
+    return s.PositionHistoryOut(
+        bike=_bike_out(BikeDetail(h.bike, (h.position,))),
+        position=_position_out(h.position),
+        entries=[
+            s.HistoryEntryOut(
+                revision=_revision_out(e.revision),
+                adjustment=e.adjustment,
+                sessions=[
+                    s.MeasuredSessionOut(
+                        session=_session_out(m.session),
+                        analysis=s.AnalysisOut.model_validate(m.result) if m.result else None,
+                    )
+                    for m in e.sessions
+                ],
+                changes=[_difference_out(x) for x in e.changes],
+            )
+            for e in h.entries
+        ],
+    )
+
+
+def _existing_video(video_path: str) -> Path:
+    path = Path(video_path)
+    if not path.is_absolute() or not path.is_file():
+        raise NotFoundError("video_path must be an existing absolute file path")
+    return path
 
 
 def _live_out(st: LiveStatus) -> s.LiveStatusOut:
@@ -245,9 +333,7 @@ def create_app(svc: Services) -> FastAPI:
 
     @app.post("/analyses", response_model=s.JobOut, status_code=202, dependencies=protected)
     def start_analysis(body: s.AnalyzeRequest) -> s.JobOut:  # pyright: ignore[reportUnusedFunction]
-        path = Path(body.video_path)
-        if not path.is_absolute() or not path.is_file():
-            raise NotFoundError("video_path must be an existing absolute file path")
+        path = _existing_video(body.video_path)
         svc.profiles.get(body.profile_id)
         job = svc.jobs.submit(
             AnalyzeVideoRequest(
@@ -258,9 +344,112 @@ def create_app(svc: Services) -> FastAPI:
                 mm_per_px=body.mm_per_px,
                 keep_video=body.keep_video,
                 session_id=body.session_id,
+                revision_id=body.revision_id,
             )
         )
         return _job_out(job)
+
+    @app.post(
+        "/captures/{capture_id}/reanalyze", response_model=s.AnalysisOut, dependencies=protected
+    )
+    def reanalyze(capture_id: str, body: s.ReanalyzeRequest) -> s.AnalysisOut:  # pyright: ignore[reportUnusedFunction]
+        if body.profile_id is not None:
+            svc.profiles.get(body.profile_id)
+        result = svc.reanalyze.execute(
+            ReanalyzeRequest(
+                capture_id=capture_id,
+                profile_id=body.profile_id,
+                change_scale="mm_per_px" in body.model_fields_set,
+                mm_per_px=body.mm_per_px,
+            )
+        )
+        return s.AnalysisOut.model_validate(analysis_to_dict(result))
+
+    # calibration -----------------------------------------------------------------------------
+
+    @app.post(
+        "/videos/frame",
+        dependencies=protected,
+        response_class=Response,
+        responses={200: {"content": {"image/jpeg": {}}}},
+    )
+    def video_frame(body: s.FrameRequest) -> Response:  # pyright: ignore[reportUnusedFunction]
+        frame = svc.read_frame(_existing_video(body.video_path), body.t_s)
+        headers = {
+            "X-Frame-Width": str(frame.width),
+            "X-Frame-Height": str(frame.height),
+            "X-Frame-Time": f"{frame.ts_s:.3f}",
+            "Cache-Control": "no-store",
+        }
+        if frame.duration_s is not None:
+            headers["X-Video-Duration"] = f"{frame.duration_s:.3f}"
+        return Response(frame.jpeg, media_type="image/jpeg", headers=headers)
+
+    @app.post("/calibration/scale", response_model=s.ScaleOut, dependencies=protected)
+    def calibration_scale(body: s.ScaleRequest) -> s.ScaleOut:  # pyright: ignore[reportUnusedFunction]
+        import numpy as np  # noqa: PLC0415
+
+        a = np.asarray(body.a, dtype=np.float64)
+        b = np.asarray(body.b, dtype=np.float64)
+        scale = scale_from_reference(
+            a, b, body.length_mm, body.object_distance_mm, body.bike_plane_distance_mm
+        )
+        return s.ScaleOut(mm_per_px=scale.mm_per_px, length_px=float(np.linalg.norm(b - a)))
+
+    # bikes -----------------------------------------------------------------------------------
+
+    @app.get("/bike-settings", response_model=list[s.SettingOut], dependencies=protected)
+    def bike_settings() -> list[s.SettingOut]:  # pyright: ignore[reportUnusedFunction]
+        return [s.SettingOut(key=k, unit=u) for k, u in SETTING_UNITS.items()]
+
+    @app.get("/bikes", response_model=list[s.BikeOut], dependencies=protected)
+    def list_bikes() -> list[s.BikeOut]:  # pyright: ignore[reportUnusedFunction]
+        return [_bike_out(b) for b in svc.bikes.list()]
+
+    @app.post("/bikes", response_model=s.BikeOut, status_code=201, dependencies=protected)
+    def create_bike(body: s.BikeIn) -> s.BikeOut:  # pyright: ignore[reportUnusedFunction]
+        return _bike_out(svc.bikes.create_bike(body.name))
+
+    @app.post("/bikes/{bike_id}/name", status_code=204, dependencies=protected)
+    def rename_bike(bike_id: str, body: s.BikeIn) -> Response:  # pyright: ignore[reportUnusedFunction]
+        svc.bikes.rename_bike(bike_id, body.name)
+        return Response(status_code=204)
+
+    @app.delete("/bikes/{bike_id}", status_code=204, dependencies=protected)
+    def delete_bike(bike_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]
+        svc.bikes.delete_bike(bike_id)
+        return Response(status_code=204)
+
+    @app.post(
+        "/bikes/{bike_id}/positions",
+        response_model=s.PositionOut,
+        status_code=201,
+        dependencies=protected,
+    )
+    def add_position(bike_id: str, body: s.PositionIn) -> s.PositionOut:  # pyright: ignore[reportUnusedFunction]
+        return _position_out(svc.bikes.add_position(bike_id, body.name, PositionKind(body.kind)))
+
+    @app.delete("/positions/{position_id}", status_code=204, dependencies=protected)
+    def delete_position(position_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]
+        svc.bikes.delete_position(position_id)
+        return Response(status_code=204)
+
+    @app.post(
+        "/positions/{position_id}/revisions",
+        response_model=s.RevisionOut,
+        status_code=201,
+        dependencies=protected,
+    )
+    def add_revision(position_id: str, body: s.RevisionIn) -> s.RevisionOut:  # pyright: ignore[reportUnusedFunction]
+        return _revision_out(svc.bikes.add_revision(position_id, body.settings, body.note))
+
+    @app.get(
+        "/positions/{position_id}/history",
+        response_model=s.PositionHistoryOut,
+        dependencies=protected,
+    )
+    def position_history(position_id: str) -> s.PositionHistoryOut:  # pyright: ignore[reportUnusedFunction]
+        return _history_out(svc.bikes.history(position_id))
 
     @app.get("/jobs/{job_id}", response_model=s.JobOut, dependencies=protected)
     def get_job(job_id: str) -> s.JobOut:  # pyright: ignore[reportUnusedFunction]
@@ -274,9 +463,16 @@ def create_app(svc: Services) -> FastAPI:
 
     @app.get("/sessions/{session_id}", response_model=s.SessionDetailOut, dependencies=protected)
     def get_session(session_id: str) -> s.SessionDetailOut:  # pyright: ignore[reportUnusedFunction]
-        d = svc.sessions.detail(session_id)
-        return s.SessionDetailOut(
-            session=_session_out(d.session), captures=[_capture_out(c) for c in d.captures]
+        return _detail_out(svc.sessions.detail(session_id))
+
+    @app.get(
+        "/sessions/{session_id}/export", response_model=s.SessionExport, dependencies=protected
+    )
+    def export_session(session_id: str) -> s.SessionExport:  # pyright: ignore[reportUnusedFunction]
+        return s.SessionExport(
+            exported_at=datetime.now(UTC),
+            engine=svc.version,
+            detail=_detail_out(svc.sessions.detail(session_id)),
         )
 
     @app.delete("/sessions/{session_id}", status_code=204, dependencies=protected)
