@@ -41,4 +41,4 @@ apps/desktop/src-tauri/gen/
 apps/desktop/src/shared/api/schema.gen.ts
 
 # Engine bundled by the installer build (apps/desktop/scripts/bundle_engine.py)
-apps/desktop/src-tauri/engine-bundle/
+apps/desktop/src-tauri/engine/
