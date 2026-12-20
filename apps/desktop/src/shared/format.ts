@@ -18,6 +18,21 @@ export function formatSetting(value: number, unit: string | undefined): string {
   return unit ? `${number} ${unit}` : number;
 }
 
+/** Readable accelerator names, from ONNX Runtime execution providers (unknown ones skipped). */
+const PROVIDERS: Record<string, string> = {
+  CUDAExecutionProvider: "GPU NVIDIA (CUDA)",
+  TensorrtExecutionProvider: "GPU NVIDIA (TensorRT)",
+  DmlExecutionProvider: "GPU (DirectML)",
+  OpenVINOExecutionProvider: "Intel (OpenVINO)",
+  CoreMLExecutionProvider: "Apple (Core ML)",
+  CPUExecutionProvider: "CPU",
+};
+
+export function formatProviders(providers: string[]): string {
+  const names = providers.map((p) => PROVIDERS[p]).filter((n): n is string => n !== undefined);
+  return names.length ? names.join(", ") : "CPU";
+}
+
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(LOCALE, { dateStyle: "long", timeStyle: "short" });
 }

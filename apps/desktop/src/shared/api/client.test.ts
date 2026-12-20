@@ -1,4 +1,4 @@
-import { fakeEngine, SESSION } from "../../test/fakeEngine";
+import { fakeEngine, SESSION, SESSIONS } from "../../test/fakeEngine";
 import { ApiError } from "./client";
 import { decodePreview, protocols, WS_PROTOCOL } from "./ws";
 
@@ -6,7 +6,7 @@ describe("EngineClient", () => {
   it("sends the session secret as a bearer token", async () => {
     const { client, calls } = fakeEngine();
     const sessions = await client.sessions();
-    expect(sessions).toHaveLength(1);
+    expect(sessions).toHaveLength(SESSIONS.length);
     expect(calls[0]?.headers.Authorization).toBe("Bearer secret");
     expect(calls[0]?.path).toBe("/sessions");
   });

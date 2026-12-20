@@ -3,10 +3,11 @@ import { useTranslation } from "react-i18next";
 
 import { useEngine } from "../../shared/api/context";
 import type { AnglesOut } from "../../shared/api/types";
-import { linePath, makeScale, ticks, type Box } from "../../shared/chart/series";
+import { linePath, makeScale, strokeWindow, ticks, type Box } from "../../shared/chart/series";
 
 const BOX: Box = { width: 900, height: 220, left: 44, top: 10, bottom: 10 };
 const BDC_RADIUS = 4;
+const STROKES_SHOWN = 12; // as many as stay readable at this width
 
 export function KneeChartView({
   angles,
@@ -16,8 +17,11 @@ export function KneeChartView({
   band: [number, number] | null;
 }) {
   const { t } = useTranslation();
-  const values = angles.knee_flexion;
-  const scale = makeScale(angles.ts, values, band, BOX);
+  const [start, end] = strokeWindow(angles.ts.length, angles.bdc_indices, STROKES_SHOWN);
+  const ts = angles.ts.slice(start, end);
+  const values = angles.knee_flexion.slice(start, end);
+  const bdc = angles.bdc_indices.filter((i) => i >= start && i < end).map((i) => i - start);
+  const scale = makeScale(ts, values, band, BOX);
   return (
     <svg
       viewBox={`0 0 ${String(BOX.width)} ${String(BOX.height)}`}
@@ -43,9 +47,9 @@ export function KneeChartView({
           </text>
         </g>
       ))}
-      <path className="chart-line" d={linePath(angles.ts, values, scale)} />
-      {angles.bdc_indices.map((i) => {
-        const t0 = angles.ts[i];
+      <path className="chart-line" d={linePath(ts, values, scale)} />
+      {bdc.map((i) => {
+        const t0 = ts[i];
         const v = values[i];
         if (t0 === undefined || v == null) return null;
         return (

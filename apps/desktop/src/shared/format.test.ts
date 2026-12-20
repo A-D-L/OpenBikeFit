@@ -1,4 +1,14 @@
-import { formatSetting } from "./format";
+import { formatProviders, formatSetting } from "./format";
+
+describe("formatProviders", () => {
+  it("names accelerators and hides the irrelevant ones", () => {
+    expect(formatProviders(["AzureExecutionProvider", "CPUExecutionProvider"])).toBe("CPU");
+    expect(formatProviders(["CUDAExecutionProvider", "CPUExecutionProvider"])).toBe(
+      "GPU NVIDIA (CUDA), CPU",
+    );
+    expect(formatProviders([])).toBe("CPU");
+  });
+});
 
 describe("formatSetting", () => {
   it("shows the unit and French decimals", () => {

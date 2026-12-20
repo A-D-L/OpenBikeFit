@@ -1,4 +1,4 @@
-import { linePath, makeScale, ticks, type Box } from "./series";
+import { linePath, makeScale, strokeWindow, ticks, type Box } from "./series";
 
 const BOX: Box = { width: 140, height: 120, left: 40, top: 10, bottom: 10 };
 
@@ -22,5 +22,12 @@ describe("series chart helpers", () => {
   it("labels the axis from top to bottom", () => {
     const scale = makeScale([0, 1], [70, 150], null, BOX);
     expect(ticks(scale)).toEqual([150, 110, 70]);
+  });
+
+  it("keeps a readable window of strokes", () => {
+    const bdc = [10, 30, 50, 70, 90];
+    expect(strokeWindow(100, bdc, 2)).toEqual([0, 51]);
+    expect(strokeWindow(100, bdc, 10)).toEqual([0, 100]);
+    expect(strokeWindow(100, [], 3)).toEqual([0, 100]);
   });
 });

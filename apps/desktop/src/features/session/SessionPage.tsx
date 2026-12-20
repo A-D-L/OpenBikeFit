@@ -110,14 +110,15 @@ function CaptureSection({ sessionId, capture }: { sessionId: string; capture: Ca
         <label className="inline">
           {t("session.changeProfile")}
           <select
-            defaultValue=""
+            value={profileId ?? ""}
+            disabled={reanalyze.isPending}
             onChange={(e) => {
-              if (e.target.value) reanalyze.mutate({ profile_id: e.target.value });
+              if (e.target.value && e.target.value !== profileId) {
+                reanalyze.mutate({ profile_id: e.target.value });
+              }
             }}
           >
-            <option value="" disabled>
-              …
-            </option>
+            {profileId === undefined && <option value="">…</option>}
             {(profiles.data ?? []).map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}

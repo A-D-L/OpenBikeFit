@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { useEngine } from "../../shared/api/context";
 import type { BikeOut, SessionListItem } from "../../shared/api/types";
-import { formatDate, formatNumber } from "../../shared/format";
+import { formatDate, formatNumber, formatProviders } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
 import { Badge } from "../session/AnalysisPanel";
 import { usePairing } from "../live/PhonePairing";
@@ -74,7 +74,7 @@ function ReadyCard() {
         <li>
           <span className="muted">
             {t("home.acceleration", {
-              providers: version.data?.providers.join(", ") ?? "…",
+              providers: version.data ? formatProviders(version.data.providers) : "…",
             })}
           </span>
         </li>

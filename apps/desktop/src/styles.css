@@ -538,3 +538,18 @@ ul.session-list li {
 a {
   color: var(--info);
 }
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.card-head .badge {
+  flex: none;
+}
+
+.stage {
+  max-height: 62vh;
+}

@@ -56,6 +56,18 @@ export function linePath(ts: number[], values: (number | null)[], scale: Scale):
   return path;
 }
 
+/**
+ * Frames ``[start, end)`` covering the first ``strokes`` pedal strokes (from just before the
+ * first detected bottom dead centre); everything when there are fewer.
+ */
+export function strokeWindow(length: number, bdc: number[], strokes: number): [number, number] {
+  const first = bdc[0];
+  const last = bdc[strokes];
+  if (first === undefined || last === undefined) return [0, length];
+  const lead = Math.round(((bdc[1] ?? first) - first) / 2);
+  return [Math.max(0, first - lead), Math.min(length, last + 1)];
+}
+
 /** Evenly spaced tick values between the scale's bounds (both included). */
 export function ticks(scale: Scale, count = 3): number[] {
   if (count < 2) return [scale.yMin];

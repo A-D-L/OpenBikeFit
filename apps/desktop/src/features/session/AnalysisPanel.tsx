@@ -135,7 +135,7 @@ function FindingCard({ finding, metric }: { finding: FindingOut; metric: MetricO
   const tone = findingTone(finding);
   return (
     <div className="card" data-testid={`finding-${finding.metric}`}>
-      <div className="row" style={{ justifyContent: "space-between" }}>
+      <div className="card-head">
         <span className="muted">{t(`metric.${finding.metric}`)}</span>
         <Badge tone={tone} label={t(`verdict.${finding.verdict}`)} />
       </div>
@@ -172,7 +172,7 @@ function InfoCard({ metric }: { metric: MetricOut }) {
   const { t } = useTranslation();
   return (
     <div className="card" data-testid={`info-${metric.name}`}>
-      <div className="row" style={{ justifyContent: "space-between" }}>
+      <div className="card-head">
         <span className="muted">{t(`metric.${metric.name}`)}</span>
         <span className="badge neutral">{t("report.info")}</span>
       </div>
