@@ -29,6 +29,7 @@ from openbikefit.application.pipeline import FrameResult
 from openbikefit.application.ports import Frame
 from openbikefit.application.serialization import finding_to_dict, num, pose_to_list
 from openbikefit.domain.analysis import AnalysisResult
+from openbikefit.domain.orientation import rotate_image
 
 PREVIEW_MAX_WIDTH = 960
 JPEG_QUALITY = 75
@@ -37,7 +38,7 @@ HEADER_LENGTH = struct.Struct("<I")
 
 
 def encode_preview(frame: Frame, result: FrameResult) -> bytes:
-    image = frame.image
+    image = rotate_image(frame.image, result.turns)  # shown upright, as measured
     ratio = min(1.0, PREVIEW_MAX_WIDTH / image.shape[1])
     if ratio < 1.0:
         image = cv2.resize(

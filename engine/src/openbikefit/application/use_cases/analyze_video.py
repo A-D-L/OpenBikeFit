@@ -111,7 +111,7 @@ class AnalyzeVideo:
         source = self._open_source(stored_path)
         try:
             info = source.info
-            track = self._run(source, request, progress)
+            track, (width, height) = self._run(source, request, progress)
         finally:
             source.close()
         if len(track) == 0:
@@ -125,8 +125,8 @@ class AnalyzeVideo:
             view=request.view,
             camera=CameraSetup(
                 device=info.device,
-                width=info.width,
-                height=info.height,
+                width=width,  # upright, like the keypoints (a turned phone is put upright)
+                height=height,
                 fps=info.fps,
                 intrinsics=request.intrinsics,
                 scale=scale,
@@ -137,7 +137,7 @@ class AnalyzeVideo:
         self._repo.add_capture(capture)
 
         track_ref = self._store_track(capture.id, track, request)
-        result = analyze(track, profile, info.height, scale, request.side)
+        result = analyze(track, profile, height, scale, request.side)
         analysis = AnalysisRecord(
             id=self._new_id(),
             track_id=track_ref.id,
@@ -167,19 +167,22 @@ class AnalyzeVideo:
 
     def _run(
         self, source: FrameSource, request: AnalyzeVideoRequest, progress: ProgressCallback | None
-    ) -> Track:
+    ) -> tuple[Track, tuple[int, int]]:
+        """Keypoints of every frame, and the size of the upright image they refer to."""
         step = PipelineStep(self._processor, request.intrinsics, request.side, live_filter=False)
         step.reset()
         total = source.info.frame_count
         ts: list[float] = []
         poses: list[Pose] = []
         last_ts = float("-inf")
+        size = (source.info.width, source.info.height)
         stamps = request.timestamps
         for i, raw in enumerate(source.frames()):
             if stamps is not None and i >= len(stamps):
                 break
             frame = raw if stamps is None else replace(raw, ts_source=stamps[i])
             result = step.process(frame, self._clock())
+            size = (result.width, result.height)
             # Duplicate or out-of-order timestamps happen in phone videos: keep the first.
             if result.pose is not None and frame.ts_source > last_ts:
                 ts.append(frame.ts_source)
@@ -187,7 +190,9 @@ class AnalyzeVideo:
                 last_ts = frame.ts_source
             if progress and total and i % PROGRESS_EVERY_FRAMES == 0:
                 progress(min(0.99, i / total))
-        return Track.from_poses(ts, poses)
+        if step.turns:
+            log.info("video turned upright: %d quarter turn(s)", step.turns)
+        return Track.from_poses(ts, poses), size
 
     def _store_track(
         self, capture_id: str, track: Track, request: AnalyzeVideoRequest
