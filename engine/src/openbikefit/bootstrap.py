@@ -1,0 +1,256 @@
+"""Composition root: the only place that assembles concrete implementations.
+
+The engine binds to port 0 on 127.0.0.1 and announces the real port on stdout as one JSON line,
+so the Tauri shell never races for a port (ARCHITECTURE.md §3).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import platform
+import socket
+import sys
+import threading
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+import onnxruntime as ort
+import platformdirs
+import uvicorn
+
+from openbikefit import PROTOCOL_VERSION, __version__
+from openbikefit.adapters.api.app import Services, create_app
+from openbikefit.adapters.api.hub import PREVIEW_QUEUE_SIZE, Hub
+from openbikefit.adapters.api.jobs import JobManager
+from openbikefit.adapters.api.preview import PreviewPublisher
+from openbikefit.adapters.api.schemas import EventMessage, ModelOut, VersionInfo
+from openbikefit.adapters.api.security import new_secret
+from openbikefit.adapters.capture.sources import SyntheticSource, VideoFileSource, WebcamSource
+from openbikefit.adapters.inference.factory import (
+    DEFAULT_MODEL,
+    SUPPORTED_RUNTIMES,
+    build_processor,
+)
+from openbikefit.adapters.inference.fake import SimulatedPoseProcessor
+from openbikefit.adapters.inference.registry import ModelRegistry
+from openbikefit.adapters.profiles.catalog import ProfileCatalog
+from openbikefit.adapters.storage.files import FileVideoStore, ParquetTrackStore
+from openbikefit.adapters.storage.sqlite import SqliteRepository
+from openbikefit.application.ports import FrameSource, PoseFrameProcessor
+from openbikefit.application.use_cases.analyze_video import AnalyzeVideo
+from openbikefit.application.use_cases.live_preview import LivePreview
+from openbikefit.application.use_cases.sessions import SessionCleanup, SessionQueries
+from openbikefit.domain.analysis import ALGORITHM_VERSION
+from openbikefit.domain.errors import NotFoundError
+
+log = logging.getLogger("openbikefit")
+
+APP_NAME = "OpenBikeFit"
+SECRET_ENV = "OBF_SESSION_SECRET"
+LOOPBACK = "127.0.0.1"
+
+
+@dataclass(frozen=True, slots=True)
+class Config:
+    data_dir: Path
+    models_dir: Path
+    manifest: Path
+    model_id: str = DEFAULT_MODEL
+    simulated: bool = False  # synthetic camera + simulated pose: no weights needed
+    extra_origins: frozenset[str] = frozenset()
+
+    @staticmethod
+    def default(simulated: bool = False) -> Config:
+        data = Path(os.environ.get("OBF_DATA_DIR") or platformdirs.user_data_dir(APP_NAME, False))
+        return Config(
+            data_dir=data,
+            models_dir=Path(os.environ.get("OBF_MODELS_DIR") or data / "models"),
+            manifest=Path(os.environ.get("OBF_MANIFEST") or _find_manifest()),
+            simulated=simulated,
+        )
+
+
+def _find_manifest() -> Path:
+    """``models/manifest.json`` of the repository in development, or next to the package."""
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        candidate = parent / "models" / "manifest.json"
+        if candidate.is_file():
+            return candidate
+    return here.parent / "manifest.json"
+
+
+class LazyProcessor:
+    """Loads the model on first use (seconds of start-up saved) and shares it between users."""
+
+    def __init__(self, factory: Callable[[], PoseFrameProcessor]) -> None:
+        self._factory = factory
+        self._instance: PoseFrameProcessor | None = None
+        self._lock = threading.Lock()
+
+    def get(self) -> PoseFrameProcessor:
+        with self._lock:
+            if self._instance is None:
+                self._instance = self._factory()
+            return self._instance
+
+
+def build_services(config: Config, secret: str) -> Services:
+    repo = SqliteRepository(config.data_dir / "openbikefit.sqlite3")
+    tracks = ParquetTrackStore(config.data_dir / "tracks")
+    videos = FileVideoStore(config.data_dir / "videos")
+    profiles = ProfileCatalog(config.data_dir / "profiles")
+    registry = (
+        ModelRegistry(config.manifest, config.models_dir) if config.manifest.is_file() else None
+    )
+    events: Hub[EventMessage] = Hub()
+    preview: Hub[bytes] = Hub(PREVIEW_QUEUE_SIZE)
+
+    def make_reference() -> PoseFrameProcessor:
+        if config.simulated:
+            return SimulatedPoseProcessor()
+        if registry is None:
+            raise NotFoundError("model manifest not found")
+        return build_processor(registry, config.model_id, reference=True, detect_every=1)
+
+    def make_live() -> PoseFrameProcessor:
+        if config.simulated:
+            return SimulatedPoseProcessor()
+        if registry is None:
+            raise NotFoundError("model manifest not found")
+        return build_processor(registry, config.model_id)
+
+    reference, live = LazyProcessor(make_reference), LazyProcessor(make_live)
+
+    def open_live(name: str) -> FrameSource:
+        if name == "synthetic":
+            return SyntheticSource()
+        if name.startswith("webcam:"):
+            return WebcamSource(int(name.split(":", 1)[1]))
+        raise NotFoundError(f"unknown live source {name!r}")
+
+    def analyze() -> AnalyzeVideo:
+        return AnalyzeVideo(
+            repository=repo,
+            videos=videos,
+            tracks=tracks,
+            open_source=VideoFileSource,
+            processor=reference.get(),
+            profiles=profiles.get,
+            new_id=lambda: uuid.uuid4().hex,
+            now=lambda: datetime.now(UTC),
+        )
+
+    def model_list() -> list[ModelOut]:
+        if registry is None:
+            return []
+        return [
+            ModelOut(
+                id=e.id,
+                runtime=e.runtime,
+                installed=registry.is_installed(e.id),
+                heel_toe=e.heel_toe,
+                weights_license=e.weights_license,
+                download_bytes=e.download_bytes,
+                training_data_caveat=e.training_data_caveat,
+                supported=e.runtime in SUPPORTED_RUNTIMES,
+            )
+            for e in registry.entries()
+        ]
+
+    def video_path(capture_id: str) -> Path | None:
+        capture = repo.get_capture(capture_id)
+        if capture.video_id is None:
+            return None
+        path = videos.path(repo.get_video(capture.video_id))
+        return path if path.is_file() else None
+
+    return Services(
+        secret=secret,
+        version=VersionInfo(
+            engine=__version__,
+            protocol=PROTOCOL_VERSION,
+            algorithm=ALGORITHM_VERSION,
+            python=platform.python_version(),
+            onnxruntime=str(ort.__version__),  # pyright: ignore[reportUnknownArgumentType]
+            providers=[str(p) for p in ort.get_available_providers()],  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+        ),
+        sessions=SessionQueries(repo, tracks),
+        cleanup=SessionCleanup(repo, videos, tracks),
+        jobs=JobManager(analyze, events),
+        live=LivePreview(open_live, live.get, PreviewPublisher(preview, events)),
+        profiles=profiles,
+        models=model_list,
+        video_path=video_path,
+        events=events,
+        preview=preview,
+        extra_origins=config.extra_origins,
+    )
+
+
+def bind_loopback(port: int = 0) -> socket.socket:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind((LOOPBACK, port))
+    sock.listen(128)
+    return sock
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="openbikefit-engine")
+    parser.add_argument("--port", type=int, default=0, help="0 = any free port (default)")
+    parser.add_argument(
+        "--simulated",
+        "--fake-camera",
+        action="store_true",
+        help="synthetic camera and simulated poses (no model needed)",
+    )
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--data-dir", type=Path, default=None)
+    parser.add_argument(
+        "--allow-origin",
+        action="append",
+        default=[],
+        help="extra allowed Origin (development only)",
+    )
+    parser.add_argument("--log-level", default="INFO")
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(
+        level=args.log_level,
+        stream=sys.stderr,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    base = Config.default(args.simulated)
+    config = Config(
+        data_dir=args.data_dir or base.data_dir,
+        models_dir=base.models_dir if args.data_dir is None else args.data_dir / "models",
+        manifest=base.manifest,
+        model_id=args.model,
+        simulated=args.simulated,
+        extra_origins=frozenset(args.allow_origin),
+    )
+    secret = os.environ.get(SECRET_ENV) or new_secret()
+    services = build_services(config, secret)
+    app = create_app(services)
+
+    sock = bind_loopback(args.port)
+    port = sock.getsockname()[1]
+    ready: dict[str, object] = {
+        "event": "ready",
+        "port": port,
+        "version": __version__,
+        "protocol": PROTOCOL_VERSION,
+    }
+    if SECRET_ENV not in os.environ:
+        ready["secret"] = secret  # standalone development run: nobody else knows it
+    print(json.dumps(ready), flush=True)
+    log.info("engine listening on %s:%d (data in %s)", LOOPBACK, port, config.data_dir)
+    server = uvicorn.Server(uvicorn.Config(app, log_level=args.log_level.lower(), access_log=False))
+    server.run(sockets=[sock])

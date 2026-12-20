@@ -1,0 +1,344 @@
+{
+  "$defs": {
+    "JobDoneEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "$ref": "#/$defs/JobDonePayload"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "job.done",
+          "default": "job.done",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "payload"
+      ],
+      "title": "JobDoneEvent",
+      "type": "object"
+    },
+    "JobDonePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "capture_id": {
+          "title": "Capture Id",
+          "type": "string"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id",
+        "session_id",
+        "capture_id"
+      ],
+      "title": "JobDonePayload",
+      "type": "object"
+    },
+    "JobFailedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "$ref": "#/$defs/JobFailedPayload"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "job.failed",
+          "default": "job.failed",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "payload"
+      ],
+      "title": "JobFailedEvent",
+      "type": "object"
+    },
+    "JobFailedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "title": "Error",
+          "type": "string"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "job_id",
+        "error"
+      ],
+      "title": "JobFailedPayload",
+      "type": "object"
+    },
+    "JobProgressEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "$ref": "#/$defs/JobProgressPayload"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "job.progress",
+          "default": "job.progress",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "payload"
+      ],
+      "title": "JobProgressEvent",
+      "type": "object"
+    },
+    "JobProgressPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "progress": {
+          "title": "Progress",
+          "type": "number"
+        }
+      },
+      "required": [
+        "job_id",
+        "progress"
+      ],
+      "title": "JobProgressPayload",
+      "type": "object"
+    },
+    "LiveAnglesEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "$ref": "#/$defs/LiveAnglesPayload"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "live.angles",
+          "default": "live.angles",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "payload"
+      ],
+      "title": "LiveAnglesEvent",
+      "type": "object"
+    },
+    "LiveAnglesPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "angles": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Angles",
+          "type": "object"
+        },
+        "frame_id": {
+          "title": "Frame Id",
+          "type": "integer"
+        },
+        "latency_ms": {
+          "title": "Latency Ms",
+          "type": "number"
+        },
+        "side": {
+          "anyOf": [
+            {
+              "enum": [
+                "left",
+                "right"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Side"
+        },
+        "ts_source": {
+          "title": "Ts Source",
+          "type": "number"
+        }
+      },
+      "required": [
+        "frame_id",
+        "ts_source",
+        "side",
+        "angles",
+        "latency_ms"
+      ],
+      "title": "LiveAnglesPayload",
+      "type": "object"
+    },
+    "LiveStatusEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "payload": {
+          "$ref": "#/$defs/LiveStatusOut"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "number"
+        },
+        "type": {
+          "const": "live.status",
+          "default": "live.status",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "const": 1,
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "payload"
+      ],
+      "title": "LiveStatusEvent",
+      "type": "object"
+    },
+    "LiveStatusOut": {
+      "additionalProperties": false,
+      "properties": {
+        "captured": {
+          "title": "Captured",
+          "type": "integer"
+        },
+        "dropped": {
+          "title": "Dropped",
+          "type": "integer"
+        },
+        "errors": {
+          "title": "Errors",
+          "type": "integer"
+        },
+        "processed": {
+          "title": "Processed",
+          "type": "integer"
+        },
+        "running": {
+          "title": "Running",
+          "type": "boolean"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Source"
+        }
+      },
+      "required": [
+        "running",
+        "source",
+        "captured",
+        "processed",
+        "dropped",
+        "errors"
+      ],
+      "title": "LiveStatusOut",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "job.done": "#/$defs/JobDoneEvent",
+      "job.failed": "#/$defs/JobFailedEvent",
+      "job.progress": "#/$defs/JobProgressEvent",
+      "live.angles": "#/$defs/LiveAnglesEvent",
+      "live.status": "#/$defs/LiveStatusEvent"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/JobProgressEvent"
+    },
+    {
+      "$ref": "#/$defs/JobDoneEvent"
+    },
+    {
+      "$ref": "#/$defs/JobFailedEvent"
+    },
+    {
+      "$ref": "#/$defs/LiveAnglesEvent"
+    },
+    {
+      "$ref": "#/$defs/LiveStatusEvent"
+    }
+  ]
+}

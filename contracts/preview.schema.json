@@ -1,0 +1,87 @@
+{
+  "additionalProperties": false,
+  "description": "JSON header of a binary preview message: ``uint32 LE length | header | JPEG``.",
+  "properties": {
+    "frame_id": {
+      "title": "Frame Id",
+      "type": "integer"
+    },
+    "height": {
+      "title": "Height",
+      "type": "integer"
+    },
+    "jpeg_height": {
+      "title": "Jpeg Height",
+      "type": "integer"
+    },
+    "jpeg_width": {
+      "title": "Jpeg Width",
+      "type": "integer"
+    },
+    "points": {
+      "anyOf": [
+        {
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Points"
+    },
+    "side": {
+      "anyOf": [
+        {
+          "enum": [
+            "left",
+            "right"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Side"
+    },
+    "ts_source": {
+      "title": "Ts Source",
+      "type": "number"
+    },
+    "v": {
+      "const": 1,
+      "default": 1,
+      "title": "V",
+      "type": "integer"
+    },
+    "width": {
+      "title": "Width",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "frame_id",
+    "ts_source",
+    "width",
+    "height",
+    "jpeg_width",
+    "jpeg_height",
+    "side",
+    "points"
+  ],
+  "title": "PreviewHeader",
+  "type": "object"
+}

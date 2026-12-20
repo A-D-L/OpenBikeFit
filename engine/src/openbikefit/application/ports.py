@@ -1,0 +1,152 @@
+"""Ports (ARCHITECTURE.md §5). Each has at least two implementations, or a fake for the tests."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+import numpy as np
+from numpy.typing import NDArray
+
+from openbikefit.domain.entities import (
+    AnalysisRecord,
+    Capture,
+    KeypointTrackRef,
+    Session,
+    TrackKey,
+    Video,
+)
+from openbikefit.domain.kinematics import Track
+from openbikefit.domain.skeleton import Pose, SkeletonCapabilities
+
+
+@dataclass(frozen=True, slots=True)
+class Frame:
+    image: NDArray[np.uint8]  # H×W×3, BGR
+    ts_source: float  # seconds, clock of the source (RTP, file timestamp, camera)
+    ts_arrival: float  # seconds, monotonic clock of the engine
+    source_id: str
+    frame_id: int
+
+    @property
+    def height(self) -> int:
+        return int(self.image.shape[0])
+
+    @property
+    def width(self) -> int:
+        return int(self.image.shape[1])
+
+
+@dataclass(frozen=True, slots=True)
+class SourceInfo:
+    width: int
+    height: int
+    fps: float  # nominal; kinematics never relies on it
+    frame_count: int | None  # None for live sources
+    device: str
+
+
+class FrameSource(Protocol):
+    @property
+    def info(self) -> SourceInfo: ...
+
+    def frames(self) -> Iterator[Frame]:
+        """Pull frames until the end of the stream."""
+        ...
+
+    def close(self) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessorInfo:
+    model_id: str
+    model_sha256: str
+    provider: str  # execution provider actually used
+    precision: str  # "fp32", "fp16"
+
+
+class PoseFrameProcessor(Protocol):
+    """Detection, tracking and cropping are internal: one-stage and top-down models fit alike."""
+
+    @property
+    def capabilities(self) -> SkeletonCapabilities: ...
+
+    @property
+    def info(self) -> ProcessorInfo: ...
+
+    def process(self, frame: Frame) -> Pose | None: ...
+
+    def reset(self) -> None:
+        """Forget tracking state before a new, unrelated stream."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class PairingTicket:
+    url: str
+    room: str
+    expires_at: float
+
+
+class PairingService(Protocol):
+    def start(self) -> PairingTicket: ...
+
+    def source(self, ticket: PairingTicket) -> FrameSource: ...
+
+
+class SessionRepository(Protocol):
+    def add_session(self, session: Session) -> None: ...
+
+    def get_session(self, session_id: str) -> Session: ...
+
+    def list_sessions(self) -> Sequence[Session]: ...
+
+    def delete_session(self, session_id: str) -> None: ...
+
+    def add_capture(self, capture: Capture) -> None: ...
+
+    def get_capture(self, capture_id: str) -> Capture: ...
+
+    def list_captures(self, session_id: str) -> Sequence[Capture]: ...
+
+    def set_capture_video(self, capture_id: str, video_id: str | None) -> None: ...
+
+    def add_video(self, video: Video) -> None: ...
+
+    def get_video(self, video_id: str) -> Video: ...
+
+    def delete_video(self, video_id: str) -> None: ...
+
+    def add_track(self, track: KeypointTrackRef) -> None: ...
+
+    def find_track(self, key: TrackKey) -> KeypointTrackRef | None: ...
+
+    def list_tracks(self, capture_id: str) -> Sequence[KeypointTrackRef]: ...
+
+    def add_analysis(self, analysis: AnalysisRecord) -> None: ...
+
+    def list_analyses(self, track_id: str) -> Sequence[AnalysisRecord]: ...
+
+
+class TrackStore(Protocol):
+    """Immutable keypoint tracks: writing an existing id is an error."""
+
+    def write(self, track_id: str, track: Track, metadata: dict[str, str]) -> None: ...
+
+    def read(self, track_id: str) -> Track: ...
+
+    def delete(self, track_id: str) -> None: ...
+
+
+class VideoStore(Protocol):
+    def import_file(self, source: Path) -> Video:
+        """Copy a video into the store; identical content is stored once (sha256)."""
+        ...
+
+    def path(self, video: Video) -> Path: ...
+
+    def delete(self, video: Video) -> None: ...
+
+    def used_bytes(self) -> int: ...
