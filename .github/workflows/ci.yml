@@ -114,6 +114,20 @@ jobs:
       - name: Build
         if: ${{ !cancelled() }}
         run: pnpm --filter "${{ matrix.package }}" build
+      # Development preview of the interface in a plain browser, against a local simulated engine
+      # (`just ui-preview`). The secret is public on purpose: it only opens a disposable engine.
+      - name: Preview build
+        if: ${{ !cancelled() && matrix.package == '@openbikefit/desktop' }}
+        env:
+          VITE_ENGINE_PORT: "47800"
+          VITE_ENGINE_SECRET: preview-only
+        run: pnpm --filter "${{ matrix.package }}" exec vite build --outDir dist-preview
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && matrix.package == '@openbikefit/desktop' }}
+        with:
+          name: desktop-preview
+          path: apps/desktop/dist-preview
+          retention-days: 7
 
   rust:
     name: Rust · Tauri shell (${{ matrix.os }})

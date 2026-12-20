@@ -60,6 +60,11 @@ contracts-check:
 ui-fixtures:
     uv run python scripts/make_ui_fixtures.py
 
+# Interface preview without Node: serve the CI's "desktop-preview" artifact from <dir> and run a
+# simulated engine it can reach (port and secret are fixed by that preview build).
+ui-preview dir:
+    OBF_SESSION_SECRET=preview-only uv run python -m openbikefit.engine --simulated --port 47800 --allow-origin http://127.0.0.1:4173 & python -m http.server 4173 --bind 127.0.0.1 --directory {{dir}}
+
 # Pose-model benchmark (spike S7); see bench/README.md
 bench model="rtmpose-m-halpe26":
     uv run python -m openbikefit_bench.zenodo --model {{model}} --perturb
