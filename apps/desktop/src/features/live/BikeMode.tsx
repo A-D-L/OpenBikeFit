@@ -40,7 +40,7 @@ export function BikeMode({ summary, onExit }: { summary: LiveSummary | null; onE
           const v = liveValue(summary, metric);
           return (
             <div key={metric} className={`bike-value tone-${v.tone}`} data-testid={`bike-${metric}`}>
-              <span className="bike-label">{t(`live.short.${metric}`)}</span>
+              <span className="bike-label">{t(`live.bikeLabel.${metric}`)}</span>
               <span className="bike-number">
                 {formatNumber(v.value)}
                 {v.value !== null && "°"}

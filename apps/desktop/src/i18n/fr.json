@@ -143,6 +143,11 @@
       "ok": "BON",
       "below": "TROP BAS",
       "above": "TROP HAUT"
+    },
+    "bikeLabel": {
+      "knee_bdc_flexion": "Genou (bas)",
+      "hip_closed_angle": "Hanche",
+      "back_angle": "Dos"
     }
   },
   "settings": {
