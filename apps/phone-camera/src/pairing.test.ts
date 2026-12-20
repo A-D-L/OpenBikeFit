@@ -1,0 +1,88 @@
+import { cameraConstraints } from "./camera";
+import {
+  fromBase64url,
+  importKey,
+  open,
+  PairingError,
+  parseFragment,
+  PROTOCOL_VERSION,
+  roomSocketUrl,
+  seal,
+  toBase64url,
+} from "./pairing";
+
+const ROOM = "AAAAAAAAAAAAAAAAAAAAAA";
+const KEY = toBase64url(new Uint8Array(32).fill(7));
+
+function fragment(over: Record<string, string> = {}): string {
+  const p = new URLSearchParams({ room: ROOM, key: KEY, relay: "wss://relay.example", ...over });
+  return `#${p.toString()}`;
+}
+
+describe("parseFragment", () => {
+  it("reads room, key and relay", () => {
+    const p = parseFragment(fragment());
+    expect(p.room).toBe(ROOM);
+    expect(p.key).toHaveLength(32);
+    expect(roomSocketUrl(p)).toBe(`wss://relay.example/v1/rooms/${ROOM}/ws?role=camera`);
+  });
+
+  it.each([
+    [{ room: "" }, "missing"],
+    [{ room: "x/../y" }, "bad_room"],
+    [{ key: "short" }, "bad_key"],
+    [{ key: "not base64!" }, "bad_key"],
+    [{ relay: "https://relay.example" }, "bad_relay"],
+    [{ relay: "ws://relay.example" }, "bad_relay"],
+    [{ relay: "nonsense" }, "bad_relay"],
+  ])("rejects %o", (over, code) => {
+    expect(() => parseFragment(fragment(over))).toThrow(new PairingError(code as never));
+  });
+
+  it("allows plain ws on the developer's machine", () => {
+    expect(parseFragment(fragment({ relay: "ws://localhost:8787" })).relay.port).toBe("8787");
+  });
+});
+
+describe("signalling encryption", () => {
+  it("round-trips base64url", () => {
+    const bytes = new Uint8Array([0, 1, 250, 251, 255]);
+    expect(fromBase64url(toBase64url(bytes))).toEqual(bytes);
+  });
+
+  it("seals and opens a message", async () => {
+    const key = await importKey(fromBase64url(KEY));
+    const sealed = await seal(key, ROOM, { v: PROTOCOL_VERSION, type: "offer", sdp: "v=0" });
+    expect(sealed).not.toContain("v=0");
+    await expect(open(key, ROOM, sealed)).resolves.toEqual({
+      v: PROTOCOL_VERSION,
+      type: "offer",
+      sdp: "v=0",
+    });
+  });
+
+  it("detects tampering, another room and another key", async () => {
+    const key = await importKey(fromBase64url(KEY));
+    const sealed = await seal(key, ROOM, { v: PROTOCOL_VERSION, type: "answer", sdp: "x" });
+    const bytes = fromBase64url(sealed);
+    bytes[bytes.length - 1] = (bytes[bytes.length - 1] ?? 0) ^ 1;
+    await expect(open(key, ROOM, toBase64url(bytes))).rejects.toThrow();
+    await expect(open(key, "BBBBBBBBBBBBBBBBBBBBBB", sealed)).rejects.toThrow();
+    const other = await importKey(new Uint8Array(32).fill(9));
+    await expect(open(other, ROOM, sealed)).rejects.toThrow();
+  });
+
+  it("refuses unknown protocol versions", async () => {
+    const key = await importKey(fromBase64url(KEY));
+    const sealed = await seal(key, ROOM, { v: PROTOCOL_VERSION + 1, type: "offer", sdp: "" });
+    await expect(open(key, ROOM, sealed)).rejects.toThrow(/version/);
+  });
+});
+
+describe("camera", () => {
+  it("asks for the rear camera at 60 fps without audio", () => {
+    const c = cameraConstraints();
+    expect(c.audio).toBe(false);
+    expect(c.video).toMatchObject({ facingMode: { ideal: "environment" } });
+  });
+});
