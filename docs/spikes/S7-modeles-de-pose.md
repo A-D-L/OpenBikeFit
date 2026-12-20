@@ -111,6 +111,48 @@ Le détecteur YOLOX-m coûte environ 400 ms sur CPU : en direct, il faut un dét
 3. **MediaPipe** est nettement derrière ici (PCK 66-75 %, sensibilité 2 à 3 fois plus forte, cheville à 18-20°), sur des vidéos amateurs souvent verticales et mal éclairées. C'est pourtant le seul modèle dont les poids sont explicitement sous Apache-2.0.
 4. **RTMO** n'a ni talon ni pointe et reste lent sur CPU : écarté.
 
+### D'où viennent les 3° restants
+
+Écart moyen de l'angle du genou entre deux sources, décalage constant retiré (475 images communes) :
+
+| Comparaison | Écart |
+| --- | --- |
+| RTMPose-m contre RTMPose-x | 1,7° |
+| RTMPose contre RTMO | 2,4-2,5° |
+| Chaque modèle contre l'annotation | 2,7-3,4° |
+| Moyenne des 3 modèles RTM contre l'annotation | 2,7° |
+
+La moyenne de trois modèles indépendants ne se rapproche pas de l'annotation : il y a un plancher qui vient du clic à la main. Déplacer le genou de 3 % de cuisse (environ 1,5 cm) change déjà l'angle d'environ 3°. **Ce jeu de données ne permet pas de mesurer mieux que 2 à 3°**, et entraîner un modèle dessus ne ferait qu'apprendre la convention de ses annotateurs. Pas d'entraînement maison pour l'instant.
+
+### Ce que valent 3° pour un fit
+
+- Géométrie (cuisse 42 cm, tibia 41 cm, genou à 145°) : 1° au point mort bas ≈ 2 mm de distance hanche-cheville, donc 3° ≈ 6-7 mm de selle, un peu moins en réalité car la cheville compense.
+- Plage visée au point mort bas : environ 10° de large (25-35° de flexion en statique, 30-40° ou 33-43° en dynamique selon l'intensité).
+- L'erreur aléatoire baisse avec la moyenne sur 20-30 coups de pédale (stabilité déjà à 0,4-0,6°) ; l'erreur **systématique** ne baisse pas : c'est elle qu'il faut corriger.
+
+Ordres de grandeur trouvés dans la littérature (résumés et extraits seulement, pas les articles complets) :
+
+| Méthode | Erreur typique sur le genou |
+| --- | --- |
+| Capture 3D de labo (référence) | < 1° |
+| Retül (marqueurs actifs, 3D) | Corrélation modérée à très élevée avec le 3D de labo, 18 Hz |
+| Vidéo 2D avec marqueurs (Kinovea, Dartfish) | Sous-estime le genou d'environ 2-3° par rapport au 3D (correction proposée : +2,2°) |
+| Goniomètre en statique | Plusieurs degrés selon l'opérateur ; l'angle statique diffère d'environ 10° de l'angle en pédalant |
+| Pose 2D sans marqueurs, en général | 3-12°, jusqu'à 22° pour OpenPose |
+
+Sources : [PubMed 24499342](https://pubmed.ncbi.nlm.nih.gov/24499342/), [García-López et al.](https://core.ac.uk/download/235627529.pdf), [Waikato](https://researchcommons.waikato.ac.nz/handle/10289/12633), [Retül, UFMG](https://repositorio.ufmg.br/bitstream/1843/65097/2/Does%20the%20Ret%c3%bcl%20System%20provide%20reliable%20kinematics%20information%20for%20cycling%20analysis_.pdf), [Sports Engineering 2023](https://link.springer.com/article/10.1007/s11332-023-01075-7), [thèse RTMPose bike fit](https://theses.cz/id/e5vdij/dp_odevzdani.pdf?lang=sk), [Cycling Weekly](https://www.cyclingweekly.com/fitness/bike-fit/set-saddle-height-how-to-25379).
+
+**Conclusion** : RTMPose est déjà au niveau d'un fit vidéo 2D fait par un professionnel, pas encore à celui de Retül. Conséquences pour le produit :
+
+1. Corriger les erreurs systématiques par calibration (décalage de définition par articulation, caméra perpendiculaire, distorsion).
+2. Afficher un indice de confiance avec chaque mesure.
+3. Présenter les conseils en plages (« dans la plage, à 1-2° du bord ») plutôt qu'au degré près.
+4. Prévoir un mode « pastilles » optionnel (repères osseux marqués) pour approcher la précision des systèmes à marqueurs.
+
+### Vérité terrain prévue
+
+Pastilles contrastées sur le grand trochanter, l'épicondyle latéral et la malléole latérale (plus talon et 5ᵉ métatarse), filmées de profil sur home-trainer, 60 s par réglage, deux réglages de selle à ±5 mm. La détection des pastilles par vision classique sert de référence (précision sous le degré). On en tire le décalage par articulation, l'erreur réelle de chaque modèle en vidéo continue et la sensibilité aux changements de selle. Affiner RTMPose-m seulement si l'erreur reste variable après correction du décalage.
+
 ### Critère de sortie
 
 | Critère | État |
@@ -122,7 +164,7 @@ Le détecteur YOLOX-m coûte environ 400 ms sur CPU : en direct, il faut un dét
 
 ### Limites et suite
 
-- **GPU** : relancer `obf-zenodo --device dml --speed` quand Zwift est fermé.
+- **GPU** : relancer `python -m openbikefit_bench.zenodo --device dml --speed` (environnement `.venv-dml`) quand Zwift est fermé.
 - **Vidéo continue** : le tremblement réel et le comptage des coups de pédale ne sont pas mesurés ; il faut des vidéos de profil sur home-trainer de 30 s ou plus.
 - **Vérité terrain biomécanique** : le décalage de +8° montre que « où est le genou » dépend de la convention. À régler avec une capture de mouvement, des marqueurs posés sur les repères osseux et filmés, ou un goniomètre.
 - **Licence des données d'entraînement** de RTMPose (body7) : à trancher avant M1 si RTMPose est retenu.
