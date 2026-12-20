@@ -28,6 +28,12 @@ export const HISTORY = history as unknown as PositionHistoryOut;
 export const BIKE_SETTINGS = bikeSettings as unknown as SettingOut[];
 export const SESSIONS = sessions as unknown as SessionListItem[];
 export const ANGLES = angles as unknown as AnglesOut;
+export const AGENT = {
+  server: "openbikefit",
+  command: "C:/OpenBikeFit/python.exe",
+  args: ["-m", "openbikefit.mcp", "--data-dir", "C:/Users/rider/OpenBikeFit"],
+};
+
 const VERSION = {
   engine: "0.1.0",
   protocol: 1,
@@ -128,6 +134,7 @@ export function fakeEngine(overrides: Record<string, Handler> = {}) {
   const routes: Record<string, Handler> = {
     "GET /sessions": () => ({ status: 200, body: SESSIONS }),
     "GET /version": () => ({ status: 200, body: VERSION }),
+    "GET /agent": () => ({ status: 200, body: AGENT }),
     "GET /models": () => ({ status: 200, body: [MODEL] }),
     "GET /pairing": () => ({ status: 200, body: { state: "idle" } }),
     [`GET /sessions/${SESSION.session.id}`]: () => ({ status: 200, body: SESSION }),

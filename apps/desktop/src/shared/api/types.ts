@@ -49,6 +49,7 @@ export type RecommendationOut = Schemas["RecommendationOut"];
 export type SessionDetailOut = Schemas["SessionDetailOut"];
 export type SessionSummary = Schemas["SessionSummary"];
 export type StorageOut = Schemas["StorageOut"];
+export type AgentOut = Schemas["AgentOut"];
 export type TrackOut = Schemas["TrackOut"];
 export type VersionInfo = Schemas["VersionInfo"];
 export type VideoTicket = Schemas["VideoTicket"];

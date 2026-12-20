@@ -1,5 +1,6 @@
 import type { EngineInfo } from "./engine";
 import type {
+  AgentOut,
   AdviceOut,
   AnalysisOut,
   AnglesOut,
@@ -103,6 +104,7 @@ export class EngineClient {
   analyze = (body: AnalyzeRequest) => this.request<JobOut>("POST", "/analyses", body);
   job = (id: string) => this.request<JobOut>("GET", `/jobs/${enc(id)}`);
   storage = () => this.request<StorageOut>("GET", "/storage");
+  agent = () => this.request<AgentOut>("GET", "/agent");
   deleteVideo = (captureId: string) =>
     this.request<undefined>("DELETE", `/captures/${enc(captureId)}/video`);
   reanalyze = (captureId: string, body: ReanalyzeRequest) =>

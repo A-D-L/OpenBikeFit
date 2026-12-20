@@ -759,3 +759,19 @@ fieldset.card > legend {
   border-color: var(--bad);
   background: var(--bad-soft);
 }
+
+pre.config {
+  overflow-x: auto;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-sunken);
+  font-size: 0.85rem;
+}
+
+blockquote {
+  margin: 0.5rem 0 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--accent);
+  color: var(--ink-muted);
+}

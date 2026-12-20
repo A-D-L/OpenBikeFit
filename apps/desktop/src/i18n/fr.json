@@ -567,5 +567,30 @@
       "sitting_too_long": "assis trop longtemps",
       "reach_long": "guidon trop loin"
     }
+  },
+  "agent": {
+    "title": "Consultation avec un agent IA",
+    "intro": "Un agent IA (Claude, ChatGPT, un autre) peut lire vos mesures et vos réponses pour mener une consultation de bike fitting avec vous, comme un fitter : il pose les questions, explique les hypothèses selon l'approche choisie et propose un changement à la fois. Il s'appuie sur la littérature et sur les règles du moteur.",
+    "sharedTitle": "Ce que l'agent peut lire",
+    "shared": {
+      "sessions": "Vos séances : date, vélo, position, vues filmées",
+      "angles": "Les angles mesurés et leur fiabilité",
+      "symptoms": "Le questionnaire (il peut aussi l'enregistrer)",
+      "advice": "Les approches de fit et le conseil du moteur"
+    },
+    "neverTitle": "Ce qui ne sort jamais",
+    "never": {
+      "video": "Vos vidéos",
+      "images": "Aucune image ni capture",
+      "files": "Aucun chemin de fichier"
+    },
+    "provider": "Les données lues par l'agent sont envoyées au fournisseur de l'agent (Anthropic, OpenAI…). Ce sont des données de santé : ne branchez l'agent que si vous l'acceptez.",
+    "notMedical": "L'agent aide à affiner la position sur le vélo. Ce n'est pas un avis médical ; en cas de signal d'alerte, il vous oriente vers un professionnel de santé.",
+    "howTitle": "Brancher un agent",
+    "how": "Collez ce bloc dans la configuration MCP de votre client (par exemple Claude Desktop : Réglages › Développeur › Modifier la configuration), puis redémarrez-le. L'application n'a pas besoin d'être ouverte.",
+    "copy": "Copier",
+    "copied": "Copié",
+    "example": "Ensuite, demandez par exemple :",
+    "examplePrompt": "« Va voir les données de mon bike fit. Je veux une position confortable et j'ai de l'inconfort au bas du dos. Qu'est-ce que tu me proposes ? »"
   }
 }

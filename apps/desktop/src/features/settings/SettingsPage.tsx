@@ -5,6 +5,7 @@ import { useEngine } from "../../shared/api/context";
 import { formatBytes } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
 import { ModelDownload, useModels } from "../models/ModelDownload";
+import { AgentConnection } from "./AgentConnection";
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -73,6 +74,8 @@ export function SettingsPage() {
           )}
         </QueryState>
       </section>
+
+      <AgentConnection />
 
       <section className="card">
         <QueryState query={storage}>
