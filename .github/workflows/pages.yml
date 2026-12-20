@@ -2,11 +2,12 @@ name: Camera page (GitHub Pages)
 
 # Publishes apps/phone-camera, the page the phone opens by scanning the QR code, at
 # https://a-d-l.github.io/OpenBikeFit/v1/camera/ (ARCHITECTURE.md §12, D5). A static page over
-# HTTPS: no server and no account. Deploys from main (the github-pages environment's rule).
+# HTTPS: no server and no account. The github-pages environment allows main and dev; the
+# pairing branch is listed until PR #38 is merged, so the phone link can be tested now.
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev, chore/engine-foundation]
     paths: ["apps/phone-camera/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
