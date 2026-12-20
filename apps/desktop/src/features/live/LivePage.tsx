@@ -10,6 +10,8 @@ import { BikeMode } from "./BikeMode";
 import { FramingVote, type FramingIssue } from "./framing";
 import { LiveSummaryView } from "./LiveSummaryView";
 import { PhonePairing, usePairing } from "./PhonePairing";
+import { isActive, RECORD_DURATION_S, useRecording } from "./recording";
+import { RecordingPanel } from "./RecordingPanel";
 import { RollingSeries, type LiveSummary } from "./summary";
 
 const SPARK_REFRESH_MS = 200;
@@ -47,6 +49,9 @@ export function LivePage() {
     setBikeMode(false);
   }, []);
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: engine.profiles });
+  const bikes = useQuery({ queryKey: ["bikes"], queryFn: engine.bikes });
+  const [view, setView] = useState<"left" | "right">("left");
+  const [positionId, setPositionId] = useState("");
 
   const start = useMutation({
     mutationFn: () => engine.liveStart({ source, profile_id: profileId }),
@@ -119,6 +124,53 @@ export function LivePage() {
   );
 
   const running = status?.running ?? false;
+  const rec = useRecording(running);
+  const recordBody = (autoStart: boolean) => ({
+    auto_start: autoStart,
+    duration_s: RECORD_DURATION_S,
+    view,
+    side: view,
+    profile_id: profileId,
+    position_id: positionId === "" ? null : positionId,
+  });
+  const recState = rec.recording?.state;
+  const actions = {
+    onArm: () => {
+      rec.arm.mutate(recordBody(true));
+    },
+    onStartNow: () => {
+      void rec.restart(recordBody(false));
+    },
+    onStop: () => {
+      rec.stop.mutate();
+    },
+    onRestart: () => {
+      void rec.restart(recordBody(true));
+    },
+    onCancel: () => {
+      rec.cancel.mutate();
+    },
+  };
+  // Space: record, or stop and start again, without reaching for the mouse (maquette Recording).
+  const onSpace = useRef(actions);
+  useEffect(() => {
+    onSpace.current = actions;
+  });
+  useEffect(() => {
+    if (!running) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (e.key !== " " || target?.closest("input, select, textarea, button")) return;
+      e.preventDefault();
+      if (isActive(recState)) onSpace.current.onRestart();
+      else onSpace.current.onArm();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [running, recState]);
+
   return (
     <div className="stack">
       <header className="page-header">
@@ -158,6 +210,38 @@ export function LivePage() {
               ))}
             </select>
           </label>
+          <label className="inline">
+            {t("recording.view")}
+            <select
+              value={view}
+              disabled={isActive(recState)}
+              onChange={(e) => {
+                setView(e.target.value as "left" | "right");
+              }}
+            >
+              <option value="left">{t("analyze.left")}</option>
+              <option value="right">{t("analyze.right")}</option>
+            </select>
+          </label>
+          <label className="inline">
+            {t("analyze.position")}
+            <select
+              value={positionId}
+              disabled={isActive(recState)}
+              onChange={(e) => {
+                setPositionId(e.target.value);
+              }}
+            >
+              <option value="">{t("analyze.noPosition")}</option>
+              {(bikes.data ?? []).flatMap((b) =>
+                b.positions.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {b.name} · {p.name}
+                  </option>
+                )),
+              )}
+            </select>
+          </label>
           {running ? (
             <>
               <button
@@ -189,11 +273,12 @@ export function LivePage() {
           )}
         </div>
       </header>
-      {(start.error ?? stop.error) && (
+      {(start.error ?? stop.error ?? rec.error) && (
         <p className="error" role="alert">
-          {t("common.error", { message: (start.error ?? stop.error)?.message })}
+          {t("common.error", { message: (start.error ?? stop.error ?? rec.error)?.message })}
         </p>
       )}
+      {running && <RecordingPanel recording={rec.recording} job={rec.job} actions={actions} />}
       {source === "phone" && <PhonePairing />}
       <div className="live-grid">
         <div className="stack">
@@ -217,7 +302,9 @@ export function LivePage() {
         </div>
         <LiveSummaryView summary={running ? summary : null} spark={spark} />
       </div>
-      {bikeMode && running && <BikeMode summary={summary} onExit={exitBikeMode} />}
+      {bikeMode && running && (
+        <BikeMode summary={summary} recording={rec.recording} onExit={exitBikeMode} />
+      )}
     </div>
   );
 }

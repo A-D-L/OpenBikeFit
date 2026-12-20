@@ -378,6 +378,17 @@
           "title": "Processed",
           "type": "integer"
         },
+        "recording": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecordingOut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "running": {
           "title": "Running",
           "type": "boolean"
@@ -624,6 +635,83 @@
         "progress"
       ],
       "title": "ModelProgressPayload",
+      "type": "object"
+    },
+    "RecordingOut": {
+      "additionalProperties": false,
+      "properties": {
+        "auto_start": {
+          "title": "Auto Start",
+          "type": "boolean"
+        },
+        "cadence_rpm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cadence Rpm"
+        },
+        "duration_s": {
+          "title": "Duration S",
+          "type": "number"
+        },
+        "elapsed_s": {
+          "title": "Elapsed S",
+          "type": "number"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "frames": {
+          "title": "Frames",
+          "type": "integer"
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Job Id"
+        },
+        "state": {
+          "enum": [
+            "idle",
+            "armed",
+            "recording",
+            "submitted",
+            "failed"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "auto_start",
+        "duration_s",
+        "elapsed_s",
+        "frames",
+        "cadence_rpm",
+        "job_id",
+        "error"
+      ],
+      "title": "RecordingOut",
       "type": "object"
     }
   },

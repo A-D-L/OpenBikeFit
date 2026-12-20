@@ -44,6 +44,7 @@ from openbikefit.application.serialization import (
 from openbikefit.application.use_cases.analyze_video import AnalyzeVideoRequest
 from openbikefit.application.use_cases.bikes import BikeCatalog, BikeDetail, PositionHistory
 from openbikefit.application.use_cases.live_preview import LivePreview, LiveStatus
+from openbikefit.application.use_cases.live_recording import RecordingRequest
 from openbikefit.application.use_cases.reanalyze import Reanalyze, ReanalyzeRequest
 from openbikefit.application.use_cases.sessions import (
     CaptureAngles,
@@ -339,6 +340,7 @@ def _frame_response(frame: StillFrame) -> Response:
 
 
 def _live_out(st: LiveStatus) -> s.LiveStatusOut:
+    r = st.recording
     return s.LiveStatusOut(
         running=st.running,
         source=st.source,
@@ -346,6 +348,16 @@ def _live_out(st: LiveStatus) -> s.LiveStatusOut:
         processed=st.stats.processed,
         dropped=st.stats.dropped,
         errors=st.stats.errors,
+        recording=s.RecordingOut(
+            state=r.state.value,
+            auto_start=r.auto_start,
+            duration_s=r.duration_s,
+            elapsed_s=r.elapsed_s,
+            frames=r.frames,
+            cadence_rpm=num(r.cadence_rpm) if r.cadence_rpm is not None else None,
+            job_id=r.job_id,
+            error=r.error,
+        ),
     )
 
 
@@ -448,10 +460,7 @@ def create_app(svc: Services) -> FastAPI:
     def start_analysis(body: s.AnalyzeRequest) -> s.JobOut:  # pyright: ignore[reportUnusedFunction]
         path = _existing_video(body.video_path)
         svc.profiles.get(body.profile_id)
-        revision_id = body.revision_id
-        if revision_id is None and body.position_id is not None:
-            latest = svc.bikes.latest_revision(body.position_id)
-            revision_id = (latest or svc.bikes.add_revision(body.position_id, {})).id
+        revision_id = _revision_for(body.revision_id, body.position_id)
         job = svc.jobs.submit(
             AnalyzeVideoRequest(
                 video_path=path,
@@ -645,6 +654,41 @@ def create_app(svc: Services) -> FastAPI:
     @app.post("/live/start", response_model=s.LiveStatusOut, dependencies=protected)
     def live_start(body: s.LiveStartRequest) -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]
         return _live_out(svc.live.start(body.source, body.side, body.profile_id))
+
+    def _revision_for(revision_id: str | None, position_id: str | None) -> str | None:
+        """Measure ``position_id`` with its latest settings (created empty if none)."""
+        if revision_id is None and position_id is not None:
+            latest = svc.bikes.latest_revision(position_id)
+            revision_id = (latest or svc.bikes.add_revision(position_id, {})).id
+        return revision_id
+
+    @app.post("/live/record", response_model=s.LiveStatusOut, dependencies=protected)
+    def live_record(body: s.LiveRecordRequest) -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]
+        """Arms a reference recording: it starts on a steady cadence (or at once), lasts
+        ``duration_s``, then goes to the reference analysis (``recording.job_id``)."""
+        svc.profiles.get(body.profile_id)
+        analysis = AnalyzeVideoRequest(
+            video_path=Path(),
+            view=View(body.view),
+            profile_id=body.profile_id,
+            side=body.side,
+            mm_per_px=body.mm_per_px,
+            keep_video=body.keep_video,
+            session_id=body.session_id,
+            revision_id=_revision_for(body.revision_id, body.position_id),
+        )
+        return _live_out(
+            svc.live.record(RecordingRequest(body.auto_start, body.duration_s, analysis))
+        )
+
+    @app.post("/live/record/stop", response_model=s.LiveStatusOut, dependencies=protected)
+    def live_record_stop() -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]
+        """Ends the recording now: analysed if at least 10 s long, discarded otherwise."""
+        return _live_out(svc.live.stop_recording())
+
+    @app.delete("/live/record", response_model=s.LiveStatusOut, dependencies=protected)
+    def live_record_cancel() -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]
+        return _live_out(svc.live.cancel_recording())
 
     @app.post("/live/stop", response_model=s.LiveStatusOut, dependencies=protected)
     def live_stop() -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]

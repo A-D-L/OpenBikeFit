@@ -64,6 +64,19 @@ class FrameSource(Protocol):
     def close(self) -> None: ...
 
 
+class FrameRecorder(Protocol):
+    """Writes the frames of a recording to a video file (live mode, issue #19)."""
+
+    @property
+    def path(self) -> Path: ...
+
+    def write(self, frame: Frame) -> bool:
+        """False when the frame was left out (it then has no timestamp in the recording)."""
+        ...
+
+    def close(self) -> None: ...
+
+
 @dataclass(frozen=True, slots=True)
 class ProcessorInfo:
     model_id: str

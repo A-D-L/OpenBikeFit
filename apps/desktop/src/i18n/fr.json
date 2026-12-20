@@ -371,5 +371,31 @@
     "import": "Analyser une vidéo",
     "skip": "Passer",
     "medical": "OpenBikeFit aide à régler une position ; il ne remplace pas un professionnel de la santé en cas de douleur."
+  },
+  "recording": {
+    "view": "Côté filmé",
+    "arm": "Enregistrer la mesure de référence ({{seconds}} s)",
+    "spaceHint": "Espace : enregistrer la mesure de référence",
+    "armedTitle": "Prêt à enregistrer",
+    "armedHelp": "Pédalez à cadence régulière, à l'effort habituel : l'enregistrement démarre seul après 5 s de cadence stable.",
+    "armedShort": "Cadence régulière 5 s : l'enregistrement démarre seul",
+    "startNow": "Démarrer maintenant",
+    "keepSteady": "Gardez une cadence régulière, mains à la position mesurée.",
+    "autoStarted": "Démarré seul sur une cadence stable. Espace pour arrêter et recommencer.",
+    "restart": "Arrêter et recommencer",
+    "stopNow": "Arrêter et analyser",
+    "analysingTitle": "Analyse de référence en cours",
+    "analysingHelp": "Toutes les images sont réanalysées en précision maximale. Vous pouvez descendre du vélo.",
+    "analysingShort": "Analyse de référence en cours : vous pouvez descendre du vélo",
+    "doneTitle": "Analyse terminée",
+    "steps": {
+      "points": "Points du corps, image par image",
+      "strokes": "Découpage en coups de pédale",
+      "angles": "Angles et dispersion",
+      "advice": "Recommandations en mm"
+    },
+    "openReport": "Voir le rapport →",
+    "again": "Nouvel enregistrement",
+    "failed": "L'enregistrement n'a pas abouti : {{error}}"
   }
 }

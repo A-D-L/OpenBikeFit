@@ -403,6 +403,34 @@ class LiveStartRequest(Model):
     )
 
 
+class RecordingOut(Model):
+    state: Literal["idle", "armed", "recording", "submitted", "failed"]
+    auto_start: bool
+    duration_s: float
+    elapsed_s: float
+    frames: int
+    cadence_rpm: float | None
+    job_id: str | None  # the reference analysis, once submitted
+    error: str | None
+
+
+class LiveRecordRequest(Model):
+    """Reference recording from live mode; the analysis options are those of POST /analyses."""
+
+    auto_start: bool = Field(
+        default=True, description="wait for a steady cadence (5 s) instead of starting at once"
+    )
+    duration_s: float = Field(default=30.0, ge=10.0, le=120.0)
+    view: ViewName = "left"
+    profile_id: str = "road-endurance"
+    side: Side | None = None
+    mm_per_px: float | None = Field(default=None, gt=0)
+    session_id: str | None = None
+    revision_id: str | None = None
+    position_id: str | None = None
+    keep_video: bool = True
+
+
 class LiveStatusOut(Model):
     running: bool
     source: str | None
@@ -410,6 +438,7 @@ class LiveStatusOut(Model):
     processed: int
     dropped: int
     errors: int
+    recording: RecordingOut | None = None
 
 
 # --- WebSocket events (reliable channel) -----------------------------------------------------

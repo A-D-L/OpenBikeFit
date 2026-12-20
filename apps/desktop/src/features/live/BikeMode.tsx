@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { RecordingOut } from "../../shared/api/types";
 import { formatNumber } from "../../shared/format";
+import { clock } from "./recording";
 import { TargetText } from "./LiveSummaryView";
 import { BIKE_METRICS, liveValue, type LiveSummary } from "./summary";
 
@@ -11,7 +13,15 @@ const STATUS_ICON = { ok: "✓", below: "▼", above: "▲", none: "" } as const
  * Bike mode (maquette BikeMode): three values readable from the saddle, about 3 m away.
  * Full screen, high contrast, no small text that matters; Escape leaves.
  */
-export function BikeMode({ summary, onExit }: { summary: LiveSummary | null; onExit: () => void }) {
+export function BikeMode({
+  summary,
+  recording = null,
+  onExit,
+}: {
+  summary: LiveSummary | null;
+  recording?: RecordingOut | null;
+  onExit: () => void;
+}) {
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -72,6 +82,20 @@ export function BikeMode({ summary, onExit }: { summary: LiveSummary | null; onE
           <strong>
             {summary?.quality_score == null ? "–" : formatNumber(summary.quality_score * 100)} %
           </strong>
+        </span>
+        <span data-testid="bike-recording">
+          {recording?.state === "recording" ? (
+            <strong className="rec">
+              <span className="rec-dot" aria-hidden="true" /> REC {clock(recording.elapsed_s)} /{" "}
+              {clock(recording.duration_s)}
+            </strong>
+          ) : recording?.state === "armed" ? (
+            t("recording.armedShort")
+          ) : recording?.state === "submitted" ? (
+            t("recording.analysingShort")
+          ) : (
+            t("recording.spaceHint")
+          )}
         </span>
         {summary === null && <span>{t("live.waiting")}</span>}
       </footer>

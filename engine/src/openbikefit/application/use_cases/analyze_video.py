@@ -11,7 +11,7 @@ import json
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -56,6 +56,10 @@ class AnalyzeVideoRequest:
     session_id: str | None = None  # None = new session
     revision_id: str | None = None
     keep_video: bool = True
+    # Live recordings: the source timestamps of each frame (a video file only keeps a nominal
+    # frame rate), and the temporary file to remove once stored.
+    timestamps: tuple[float, ...] | None = None
+    delete_source: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,6 +103,8 @@ class AnalyzeVideo:
         if request.revision_id is not None:
             self._repo.get_revision(request.revision_id)
         video = self._videos.import_file(request.video_path)
+        if request.delete_source:
+            request.video_path.unlink(missing_ok=True)
         self._repo.add_video(video)
         stored_path = self._videos.path(video)
 
@@ -168,7 +174,11 @@ class AnalyzeVideo:
         ts: list[float] = []
         poses: list[Pose] = []
         last_ts = float("-inf")
-        for i, frame in enumerate(source.frames()):
+        stamps = request.timestamps
+        for i, raw in enumerate(source.frames()):
+            if stamps is not None and i >= len(stamps):
+                break
+            frame = raw if stamps is None else replace(raw, ts_source=stamps[i])
             result = step.process(frame, self._clock())
             # Duplicate or out-of-order timestamps happen in phone videos: keep the first.
             if result.pose is not None and frame.ts_source > last_ts:

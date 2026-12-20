@@ -34,6 +34,7 @@ from openbikefit.adapters.api.preview import PreviewPublisher, SummaryPublisher
 from openbikefit.adapters.api.schemas import EventMessage, ModelOut, VersionInfo
 from openbikefit.adapters.api.security import new_secret
 from openbikefit.adapters.capture.frames import read_frame
+from openbikefit.adapters.capture.recorder import OpenCvRecorder, discard_recording
 from openbikefit.adapters.capture.sources import SyntheticSource, VideoFileSource, WebcamSource
 from openbikefit.adapters.inference.factory import (
     DEFAULT_MODEL,
@@ -51,7 +52,7 @@ from openbikefit.adapters.storage.sqlite import SqliteRepository
 from openbikefit.application.ports import FrameSource, PairingService, PoseFrameProcessor
 from openbikefit.application.use_cases.analyze_video import AnalyzeVideo
 from openbikefit.application.use_cases.bikes import BikeCatalog
-from openbikefit.application.use_cases.live_preview import LivePreview
+from openbikefit.application.use_cases.live_preview import LivePreview, RecordingPorts
 from openbikefit.application.use_cases.reanalyze import Reanalyze
 from openbikefit.application.use_cases.sessions import SessionCleanup, SessionQueries
 from openbikefit.domain.analysis import ALGORITHM_VERSION
@@ -219,6 +220,12 @@ def build_services(config: Config, secret: str) -> Services:
         return datetime.now(UTC)
 
     sessions = SessionQueries(repo, tracks)
+    jobs = JobManager(analyze, events)
+    recordings = RecordingPorts(
+        new_recorder=lambda info: OpenCvRecorder(config.data_dir / "recordings", info),
+        submit=lambda request: jobs.submit(request).id,
+        discard=discard_recording,
+    )
     return Services(
         secret=secret,
         version=VersionInfo(
@@ -234,13 +241,14 @@ def build_services(config: Config, secret: str) -> Services:
         bikes=BikeCatalog(repo, sessions, new_id, now),
         reanalyze=Reanalyze(repo, tracks, profiles.get, new_id, now),
         read_frame=read_frame,
-        jobs=JobManager(analyze, events),
+        jobs=jobs,
         live=LivePreview(
             open_live,
             live.get,
             PreviewPublisher(preview, events),
             profiles.get,
             SummaryPublisher(events),
+            recordings,
         ),
         profiles=profiles,
         models=model_list,

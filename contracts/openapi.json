@@ -1068,6 +1068,108 @@
         "title": "LiveMetricOut",
         "type": "object"
       },
+      "LiveRecordRequest": {
+        "additionalProperties": false,
+        "description": "Reference recording from live mode; the analysis options are those of POST /analyses.",
+        "properties": {
+          "auto_start": {
+            "default": true,
+            "description": "wait for a steady cadence (5 s) instead of starting at once",
+            "title": "Auto Start",
+            "type": "boolean"
+          },
+          "duration_s": {
+            "default": 30.0,
+            "maximum": 120.0,
+            "minimum": 10.0,
+            "title": "Duration S",
+            "type": "number"
+          },
+          "keep_video": {
+            "default": true,
+            "title": "Keep Video",
+            "type": "boolean"
+          },
+          "mm_per_px": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mm Per Px"
+          },
+          "position_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Id"
+          },
+          "profile_id": {
+            "default": "road-endurance",
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "revision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision Id"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
+          "view": {
+            "default": "left",
+            "enum": [
+              "left",
+              "right",
+              "front",
+              "rear"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "title": "LiveRecordRequest",
+        "type": "object"
+      },
       "LiveStartRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1150,6 +1252,17 @@
           "processed": {
             "title": "Processed",
             "type": "integer"
+          },
+          "recording": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordingOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "running": {
             "title": "Running",
@@ -2163,6 +2276,83 @@
           "rationale"
         ],
         "title": "RecommendationOut",
+        "type": "object"
+      },
+      "RecordingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "auto_start": {
+            "title": "Auto Start",
+            "type": "boolean"
+          },
+          "cadence_rpm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cadence Rpm"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "elapsed_s": {
+            "title": "Elapsed S",
+            "type": "number"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "frames": {
+            "title": "Frames",
+            "type": "integer"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "state": {
+            "enum": [
+              "idle",
+              "armed",
+              "recording",
+              "submitted",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "auto_start",
+          "duration_s",
+          "elapsed_s",
+          "frames",
+          "cadence_rpm",
+          "job_id",
+          "error"
+        ],
+        "title": "RecordingOut",
         "type": "object"
       },
       "RevisionIn": {
@@ -3980,6 +4170,214 @@
           }
         },
         "summary": "Live Status"
+      }
+    },
+    "/live/record": {
+      "delete": {
+        "operationId": "live_record_cancel_live_record_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Live Record Cancel"
+      },
+      "post": {
+        "description": "Arms a reference recording: it starts on a steady cadence (or at once), lasts\n``duration_s``, then goes to the reference analysis (``recording.job_id``).",
+        "operationId": "live_record_live_record_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveRecordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Live Record"
+      }
+    },
+    "/live/record/stop": {
+      "post": {
+        "description": "Ends the recording now: analysed if at least 10 s long, discarded otherwise.",
+        "operationId": "live_record_stop_live_record_stop_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Live Record Stop"
       }
     },
     "/live/start": {

@@ -6,6 +6,7 @@ import type {
   BikeOut,
   JobOut,
   LiveStartRequest,
+  LiveRecordRequest,
   LiveStatusOut,
   ModelOut,
   PairingOut,
@@ -146,6 +147,11 @@ export class EngineClient {
 
   liveStart = (body: LiveStartRequest) => this.request<LiveStatusOut>("POST", "/live/start", body);
   liveStop = () => this.request<LiveStatusOut>("POST", "/live/stop");
+  liveStatus = () => this.request<LiveStatusOut>("GET", "/live");
+  liveRecord = (body: LiveRecordRequest) =>
+    this.request<LiveStatusOut>("POST", "/live/record", body);
+  liveRecordStop = () => this.request<LiveStatusOut>("POST", "/live/record/stop");
+  liveRecordCancel = () => this.request<LiveStatusOut>("DELETE", "/live/record");
 
   /** Absolute URL of a capture's video, valid for a few minutes (no secret in it). */
   async videoUrl(captureId: string): Promise<string> {

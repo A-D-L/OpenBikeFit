@@ -106,3 +106,36 @@ def test_live_summary_events(client: TestClient) -> None:
     assert summary["metrics"]["knee_bdc_flexion"]["median"] is not None
     assert {f["metric"] for f in summary["findings"]} >= {"knee_bdc_flexion"}
     assert "recommendations" not in summary  # live values are indicative only
+
+
+def test_recording_from_live_mode(client: TestClient) -> None:
+    assert client.post("/live/record", headers=AUTH, json={}).status_code == 503  # not live
+    client.post("/live/start", headers=AUTH, json={"source": "synthetic"})
+    r = client.post("/live/record", headers=AUTH, json={"duration_s": 10, "view": "left"})
+    assert r.status_code == 200
+    assert r.json()["recording"]["state"] == "armed"
+    deadline = time.monotonic() + 40
+    recording: dict[str, Any] = {}
+    seen: set[str] = set()
+    while time.monotonic() < deadline:
+        recording = client.get("/live", headers=AUTH).json()["recording"]
+        seen.add(recording["state"])
+        if recording["state"] in ("submitted", "failed"):
+            break
+        time.sleep(0.2)
+    client.post("/live/stop", headers=AUTH)
+    assert recording["state"] == "submitted", recording
+    assert "recording" in seen  # it started by itself on the steady cadence
+    job_id = recording["job_id"]
+    while time.monotonic() < deadline + 60:
+        job = client.get(f"/jobs/{job_id}", headers=AUTH).json()
+        if job["status"] in ("done", "failed"):
+            break
+        time.sleep(0.2)
+    assert job["status"] == "done", job
+    detail = client.get(f"/sessions/{job['session_id']}", headers=AUTH).json()
+    (capture,) = detail["captures"]
+    assert capture["view"] == "left"
+    analysis = capture["analysis"]
+    assert analysis["duration_s"] == pytest.approx(10.0, abs=0.5)
+    assert analysis["cadence_rpm"] == pytest.approx(90.0, rel=0.05)
