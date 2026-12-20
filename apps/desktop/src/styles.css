@@ -712,3 +712,50 @@ a {
     animation: none;
   }
 }
+
+/* Complete review: questionnaire and advice (features/fit) */
+.checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-2);
+}
+
+.check {
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+
+.row.wrap {
+  flex-wrap: wrap;
+}
+
+input.narrow {
+  width: 5rem;
+}
+
+fieldset.card > legend {
+  font-weight: 600;
+  padding: 0 var(--space-2);
+}
+
+.plan {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-5, 1.5rem);
+}
+
+.plan li.now {
+  font-size: 1.05em;
+}
+
+.hypotheses {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+  padding-left: 0;
+  list-style: none;
+}
+
+.referral {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+}

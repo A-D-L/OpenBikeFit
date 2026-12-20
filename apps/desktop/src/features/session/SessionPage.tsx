@@ -8,6 +8,7 @@ import type { CaptureOut, ProvenanceOut, RevisionOut } from "../../shared/api/ty
 import { formatDate, formatSetting } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
 import { CalibrationPanel } from "../calibration/CalibrationPanel";
+import { FitReview } from "../fit/FitReview";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { DifferenceList } from "./DifferenceList";
 import { KneeChart } from "./KneeChart";
@@ -261,6 +262,7 @@ export function SessionPage() {
             {data.captures.map((capture) => (
               <CaptureSection key={capture.id} sessionId={sessionId} capture={capture} />
             ))}
+            <FitReview sessionId={sessionId} />
           </div>
         );
       }}

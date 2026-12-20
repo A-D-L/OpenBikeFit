@@ -4,7 +4,13 @@ import type { components } from "./schema.gen";
 
 type Schemas = components["schemas"];
 
+export type AdviceOut = Schemas["AdviceOut"];
 export type AnalysisOut = Schemas["AnalysisOut"];
+export type ApproachOut = Schemas["ApproachOut"];
+export type HypothesisOut = Schemas["HypothesisOut"];
+export type PlanStepOut = Schemas["PlanStepOut"];
+export type SymptomIO = Schemas["SymptomIO"];
+export type SymptomReportIO = Schemas["SymptomReportIO"];
 export type AnglesOut = Schemas["AnglesOut"];
 export type BikeOut = Schemas["BikeOut"];
 export type ProvenanceOut = Schemas["ProvenanceOut"];

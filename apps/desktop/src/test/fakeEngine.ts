@@ -3,6 +3,7 @@
 import { EngineClient } from "../shared/api/client";
 import { fromPort } from "../shared/api/engine";
 import type {
+  AdviceOut,
   AnglesOut,
   BikeOut,
   ModelOut,
@@ -51,6 +52,66 @@ export const MODEL: ModelOut = {
   install_error: null,
 };
 
+/** Answer of GET /sessions/{id}/advice: anterior knee pain with a low saddle. */
+export const ADVICE: AdviceOut = {
+  session_id: "",
+  profile_id: "road-endurance",
+  referral: false,
+  consult: false,
+  measured: true,
+  missing_views: ["front"],
+  report: {
+    symptoms: [{ zone: "knee_front", side: "left", kind: "pain", intensity: 4, triggers: [] }],
+    red_flags: [],
+    recent_changes: [],
+    no_improvement_after_changes: false,
+    note: "",
+  },
+  measurements: { left: { reliable: true, metrics: { knee_bdc_flexion: 47 }, saddle_change_mm: 6 } },
+  hypotheses: [
+    {
+      symptom: 0,
+      cause: "saddle_low",
+      support: "supported",
+      evidence: "CR",
+      adjusts: ["saddle_up"],
+      likely: false,
+      needs_view: null,
+    },
+    {
+      symptom: 0,
+      cause: "knee_tracking_in",
+      support: "untested",
+      evidence: "S",
+      adjusts: ["cleat_rotation"],
+      likely: false,
+      needs_view: "front",
+    },
+  ],
+  plan: [
+    {
+      adjust: "saddle_up",
+      area: "saddle",
+      step: 6,
+      unit: "mm",
+      because: ["saddle_low"],
+      symptoms: [0],
+      measured: true,
+      now: true,
+    },
+    {
+      adjust: "cleat_rotation",
+      area: "feet",
+      step: 2,
+      unit: "deg",
+      because: ["knee_tracking_in"],
+      symptoms: [0],
+      measured: false,
+      now: false,
+    },
+  ],
+};
+
 export interface Recorded {
   method: string;
   path: string;
@@ -68,6 +129,11 @@ export function fakeEngine(overrides: Record<string, Handler> = {}) {
     "GET /models": () => ({ status: 200, body: [MODEL] }),
     "GET /pairing": () => ({ status: 200, body: { state: "idle" } }),
     [`GET /sessions/${SESSION.session.id}`]: () => ({ status: 200, body: SESSION }),
+    [`GET /sessions/${SESSION.session.id}/symptoms`]: () => ({
+      status: 200,
+      body: ADVICE.report,
+    }),
+    [`GET /sessions/${SESSION.session.id}/advice`]: () => ({ status: 200, body: ADVICE }),
     "GET /profiles": () => ({ status: 200, body: PROFILES }),
     "GET /bikes": () => ({ status: 200, body: BIKES }),
     "GET /bike-settings": () => ({ status: 200, body: BIKE_SETTINGS }),
