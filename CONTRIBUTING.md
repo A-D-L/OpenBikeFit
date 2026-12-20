@@ -30,11 +30,11 @@ Ou lancez tout dans la coquille Tauri, qui démarre le moteur elle-même : `just
 
 ### Téléphone comme caméra
 
-Le jumelage passe par le relais (`services/relay`) et la page caméra (`apps/phone-camera`). Indiquez-les au moteur :
+Rien à configurer : la page caméra (`apps/phone-camera`) est publiée sur GitHub Pages par le workflow « Camera page », depuis `main`, et la mise en relation passe par des relais publics Nostr. Pour essayer une autre page ou d'autres relais :
 
 ```sh
-OBF_RELAY_URL=https://relais.exemple            # http://localhost:8787 avec `wrangler dev`
 OBF_CAMERA_PAGE_URL=https://camera.exemple/v1/camera/
+OBF_PAIRING_RELAYS=wss://relais-a.exemple,wss://relais-b.exemple
 ```
 
 La page doit être servie en HTTPS pour que le téléphone accepte d'ouvrir la caméra. En mode simulé, un faux téléphone se connecte sans relais.
