@@ -7,23 +7,48 @@
       "description": "Position confortable pour les longues sorties. Plages dynamiques (mesurées en pédalant), à intensité modérée.",
       "ranges": {
         "knee_bdc_flexion": {
-          "low": 33, "high": 43, "unit": "deg",
+          "low": 33,
+          "high": 43,
+          "unit": "deg",
           "sources": [
-            "Bini R., Hume P., Croft J. (2011). Effects of bicycle saddle height on knee injury risk and cycling performance. Sports Medicine 41(6): 463-476.",
-            "Holmes J. C., Pruitt A. L., Whalen N. J. (1994). Lower extremity overuse in bicycling. Clinics in Sports Medicine 13(1): 187-205 (25-35° en statique)."
+            "Swart J., Holliday W. (2019). Cycling biomechanics optimization: the (R)evolution of bicycle fitting. Curr Sports Med Rep 18(12): 490-496.",
+            "Millour G. et al. (2019). Comparison of static and dynamic methods based on knee kinematics to determine optimal saddle height in cycling. Acta Bioeng Biomech 21(4): 93-99.",
+            "Bini R., Priego-Quesada J. I. (2022). Methods to determine saddle height in cycling: a systematic review. J Sports Sci 40(4): 386-400."
           ],
           "note": "Plage dynamique à faible intensité. L'angle statique au goniomètre est différent."
         },
         "back_angle": {
-          "low": 40, "high": 55, "unit": "deg",
-          "sources": ["Pratique courante des fitters ; pas de consensus scientifique."],
+          "low": 40,
+          "high": 55,
+          "unit": "deg",
+          "sources": [
+            "Pratique courante des fitters ; pas de consensus scientifique."
+          ],
           "note": "Indicatif : dépend de la souplesse et du confort."
         },
         "elbow_flexion": {
-          "low": 15, "high": 30, "unit": "deg",
-          "sources": ["Pratique courante des fitters ; pas de consensus scientifique."],
+          "low": 15,
+          "high": 30,
+          "unit": "deg",
+          "sources": [
+            "Pratique courante des fitters ; pas de consensus scientifique."
+          ],
           "note": "Indicatif."
         }
+      },
+      "approach": {
+        "school": "dynamic",
+        "evidence": "S",
+        "basis": "dynamic",
+        "philosophy": "Mesures en pédalant comparées à des plages dynamiques issues de la recherche, à intensité modérée. La hauteur de selle d'abord, puis les pieds et le poste de pilotage.",
+        "order": [
+          "saddle",
+          "feet",
+          "cockpit",
+          "cranks",
+          "riding"
+        ],
+        "needs": []
       }
     },
     {
@@ -32,21 +57,245 @@
       "description": "Position plus basse pour l'effort. Plages dynamiques à haute intensité.",
       "ranges": {
         "knee_bdc_flexion": {
-          "low": 30, "high": 40, "unit": "deg",
+          "low": 30,
+          "high": 40,
+          "unit": "deg",
           "sources": [
-            "Bini R., Hume P., Croft J. (2011). Effects of bicycle saddle height on knee injury risk and cycling performance. Sports Medicine 41(6): 463-476."
+            "Swart J., Holliday W. (2019). Cycling biomechanics optimization: the (R)evolution of bicycle fitting. Curr Sports Med Rep 18(12): 490-496.",
+            "Holliday W. et al. (2023). Sports Biomech 22(5): 660-674."
           ],
           "note": "Plage dynamique à haute intensité."
         },
         "back_angle": {
-          "low": 30, "high": 45, "unit": "deg",
-          "sources": ["Pratique courante des fitters ; pas de consensus scientifique."],
+          "low": 30,
+          "high": 45,
+          "unit": "deg",
+          "sources": [
+            "Pratique courante des fitters ; pas de consensus scientifique."
+          ],
           "note": "Indicatif."
         },
         "elbow_flexion": {
-          "low": 15, "high": 35, "unit": "deg",
-          "sources": ["Pratique courante des fitters ; pas de consensus scientifique."],
+          "low": 15,
+          "high": 35,
+          "unit": "deg",
+          "sources": [
+            "Pratique courante des fitters ; pas de consensus scientifique."
+          ],
           "note": "Indicatif."
+        }
+      },
+      "approach": {
+        "school": "dynamic",
+        "evidence": "S",
+        "basis": "dynamic",
+        "philosophy": "Plages dynamiques à haute intensité : on tend davantage le genou quand l'effort monte. Filmer à l'intensité réelle de course.",
+        "order": [
+          "saddle",
+          "feet",
+          "cockpit",
+          "cranks",
+          "riding"
+        ],
+        "needs": []
+      }
+    },
+    {
+      "id": "holmes",
+      "name": "Holmes (statique converti)",
+      "description": "Méthode clinique au goniomètre : 25-35° de flexion du genou à l'arrêt, convertis en dynamique (+5°, approximatif).",
+      "approach": {
+        "school": "holmes",
+        "evidence": "S",
+        "basis": "static_converted",
+        "static_offset_deg": 5,
+        "philosophy": "Approche clinique de prévention des blessures (Holmes, Pruitt & Whalen 1994). Les valeurs d'origine sont statiques ; la vidéo lit environ 5 à 8° de plus en pédalant.",
+        "order": [
+          "saddle",
+          "feet",
+          "cockpit",
+          "cranks",
+          "riding"
+        ],
+        "needs": []
+      },
+      "ranges": {
+        "knee_bdc_flexion": {
+          "low": 30,
+          "high": 40,
+          "unit": "deg",
+          "sources": [
+            "Holmes J. C., Pruitt A. L., Whalen N. J. (1994). Lower extremity overuse in bicycling. Clin Sports Med 13(1): 187-205.",
+            "Millour G. et al. (2019). Comparison of static and dynamic methods based on knee kinematics to determine optimal saddle height in cycling. Acta Bioeng Biomech 21(4): 93-99."
+          ],
+          "note": "25-35° statique + 5°. Conversion approximative, dépend de la cheville."
+        },
+        "back_angle": {
+          "low": 35,
+          "high": 55,
+          "unit": "deg",
+          "sources": [
+            "Pratique courante des fitters ; pas de consensus scientifique."
+          ],
+          "note": "Indicatif."
+        },
+        "elbow_flexion": {
+          "low": 15,
+          "high": 30,
+          "unit": "deg",
+          "sources": [
+            "Pratique courante des fitters ; pas de consensus scientifique."
+          ],
+          "note": "Indicatif."
+        }
+      }
+    },
+    {
+      "id": "comfort",
+      "name": "Confort / physiothérapie",
+      "description": "Position redressée et genou un peu plus fléchi ; guidée par les symptômes et la souplesse.",
+      "approach": {
+        "school": "comfort",
+        "evidence": "CR",
+        "basis": "dynamic",
+        "philosophy": "Approche prudente menée par les symptômes : moitié « fléchie » de la plage sûre, buste plus redressé, poste de pilotage et selle d'abord. La souplesse (ischio-jambiers, lombaires) compte et la vidéo ne la voit pas.",
+        "order": [
+          "cockpit",
+          "saddle",
+          "feet",
+          "cranks",
+          "riding"
+        ],
+        "needs": []
+      },
+      "ranges": {
+        "knee_bdc_flexion": {
+          "low": 36,
+          "high": 43,
+          "unit": "deg",
+          "sources": [
+            "Swart J., Holliday W. (2019). Cycling biomechanics optimization: the (R)evolution of bicycle fitting. Curr Sports Med Rep 18(12): 490-496.",
+            "Holliday W., Swart J. (2021). Anthropometrics, flexibility and training history as determinants for bicycle configuration. Sports Med Health Sci 3(2): 93-100."
+          ],
+          "note": "Moitié fléchie de la plage dynamique à faible intensité."
+        },
+        "back_angle": {
+          "low": 45,
+          "high": 65,
+          "unit": "deg",
+          "sources": [
+            "Pratique courante des fitters ; pas de consensus scientifique.",
+            "Streisfeld G. M. et al. (2017). Sports Health 9(1): 75-79."
+          ],
+          "note": "Buste plus redressé."
+        },
+        "elbow_flexion": {
+          "low": 15,
+          "high": 35,
+          "unit": "deg",
+          "sources": [
+            "Pratique courante des fitters ; pas de consensus scientifique."
+          ],
+          "note": "Coudes souples."
+        }
+      }
+    },
+    {
+      "id": "pelvic-stability",
+      "name": "Stabilité du bassin (Hogg)",
+      "description": "Le pied d'abord, puis la selle la plus haute possible sans bascule du bassin.",
+      "approach": {
+        "school": "hogg",
+        "evidence": "PL",
+        "basis": "dynamic",
+        "philosophy": "Un bassin stable est la base (Steve Hogg). Rejette les formules et le KOPS. Ordre : taquets et pieds, hauteur de selle (la plus haute sans bascule ni cheville forcée), recul par le test d'équilibre. Une vue de dos montre la bascule.",
+        "order": [
+          "feet",
+          "saddle",
+          "cockpit",
+          "cranks",
+          "riding"
+        ],
+        "needs": [
+          "rear"
+        ]
+      },
+      "ranges": {
+        "knee_bdc_flexion": {
+          "low": 32,
+          "high": 40,
+          "unit": "deg",
+          "sources": [
+            "Swart J., Holliday W. (2019). Cycling biomechanics optimization: the (R)evolution of bicycle fitting. Curr Sports Med Rep 18(12): 490-496.",
+            "Hogg S. Pelvic stability as the basis for bicycle position (cycling-inform.com)."
+          ],
+          "note": "Pas de chiffre chez Hogg : plage dynamique, le haut de la selle limité par la bascule."
+        },
+        "back_angle": {
+          "low": 35,
+          "high": 55,
+          "unit": "deg",
+          "sources": [
+            "Pratique courante des fitters ; pas de consensus scientifique."
+          ],
+          "note": "Indicatif."
+        },
+        "elbow_flexion": {
+          "low": 15,
+          "high": 30,
+          "unit": "deg",
+          "sources": [
+            "Pratique courante des fitters ; pas de consensus scientifique."
+          ],
+          "note": "Indicatif."
+        }
+      }
+    },
+    {
+      "id": "aero-tt",
+      "name": "Aéro (CLM, triathlon)",
+      "description": "Buste bas selon la vitesse, selle avancée ; contraintes UCI à vérifier à part.",
+      "approach": {
+        "school": "aero",
+        "evidence": "S",
+        "basis": "dynamic",
+        "philosophy": "Réduire la traînée sans perdre trop de puissance. Un buste plus bas coûte de la puissance ; l'aéro ne l'emporte qu'au-dessus d'environ 46 km/h (Fintelman 2014). Buste et appuis d'abord.",
+        "order": [
+          "cockpit",
+          "saddle",
+          "feet",
+          "cranks",
+          "riding"
+        ],
+        "needs": []
+      },
+      "ranges": {
+        "knee_bdc_flexion": {
+          "low": 30,
+          "high": 40,
+          "unit": "deg",
+          "sources": [
+            "Swart J., Holliday W. (2019). Cycling biomechanics optimization: the (R)evolution of bicycle fitting. Curr Sports Med Rep 18(12): 490-496."
+          ],
+          "note": "Plage dynamique à haute intensité ; selle avancée."
+        },
+        "back_angle": {
+          "low": 10,
+          "high": 30,
+          "unit": "deg",
+          "sources": [
+            "Fintelman D. M. et al. (2014). Optimal cycling time trial position models. J Biomech 47(8): 1894-1898."
+          ],
+          "note": "Selon la vitesse : 0° n'est jamais optimal."
+        },
+        "elbow_flexion": {
+          "low": 60,
+          "high": 110,
+          "unit": "deg",
+          "sources": [
+            "Pratique courante des fitters ; pas de consensus scientifique."
+          ],
+          "note": "Avant-bras sur les appuis : indicatif."
         }
       }
     }

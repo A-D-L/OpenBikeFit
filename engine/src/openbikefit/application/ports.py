@@ -25,6 +25,7 @@ from openbikefit.domain.entities import (
 )
 from openbikefit.domain.kinematics import Track
 from openbikefit.domain.skeleton import Pose, SkeletonCapabilities
+from openbikefit.domain.symptoms import SymptomReport
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +158,10 @@ class SessionRepository(Protocol):
     def delete_session(self, session_id: str) -> None: ...
 
     def list_sessions_for_revision(self, revision_id: str) -> Sequence[Session]: ...
+
+    def set_symptoms(self, session_id: str, report: SymptomReport) -> None: ...
+
+    def get_symptoms(self, session_id: str) -> SymptomReport | None: ...
 
     def add_bike(self, bike: Bike) -> None: ...
 

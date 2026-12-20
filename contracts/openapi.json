@@ -1,6 +1,105 @@
 {
   "components": {
     "schemas": {
+      "Adjust": {
+        "enum": [
+          "saddle_up",
+          "saddle_down",
+          "saddle_back",
+          "saddle_forward",
+          "saddle_level",
+          "saddle_model",
+          "shorter_cranks",
+          "bars_up",
+          "shorter_stem",
+          "hoods_neutral_wrist",
+          "cleat_rotation",
+          "more_float",
+          "cleat_back",
+          "stance_width",
+          "shoes",
+          "shim_short_leg",
+          "easier_gears",
+          "load_management",
+          "change_hand_position",
+          "stand_up_often",
+          "core_endurance"
+        ],
+        "title": "Adjust",
+        "type": "string"
+      },
+      "AdviceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "consult": {
+            "description": "See a professional alongside the advice",
+            "title": "Consult",
+            "type": "boolean"
+          },
+          "hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/HypothesisOut"
+            },
+            "title": "Hypotheses",
+            "type": "array"
+          },
+          "measured": {
+            "title": "Measured",
+            "type": "boolean"
+          },
+          "measurements": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MeasurementOut"
+            },
+            "title": "Measurements",
+            "type": "object"
+          },
+          "missing_views": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Views",
+            "type": "array"
+          },
+          "plan": {
+            "items": {
+              "$ref": "#/components/schemas/PlanStepOut"
+            },
+            "title": "Plan",
+            "type": "array"
+          },
+          "profile_id": {
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "referral": {
+            "description": "Red flag: no position advice, see a health professional",
+            "title": "Referral",
+            "type": "boolean"
+          },
+          "report": {
+            "$ref": "#/components/schemas/SymptomReportIO"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "profile_id",
+          "referral",
+          "consult",
+          "measured",
+          "missing_views",
+          "report",
+          "measurements",
+          "hypotheses",
+          "plan"
+        ],
+        "title": "AdviceOut",
+        "type": "object"
+      },
       "AnalysisOut": {
         "additionalProperties": false,
         "properties": {
@@ -321,6 +420,78 @@
         "title": "AnglesOut",
         "type": "object"
       },
+      "ApproachOut": {
+        "additionalProperties": false,
+        "description": "The school of thought behind a profile (docs/BIKEFITTING.md §2).",
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/Basis"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/Evidence",
+            "description": "S study, CR clinical review, PL practitioner lore"
+          },
+          "needs": {
+            "description": "Views or data beyond the side video",
+            "items": {
+              "type": "string"
+            },
+            "title": "Needs",
+            "type": "array"
+          },
+          "order": {
+            "description": "Order in which this approach adjusts areas",
+            "items": {
+              "$ref": "#/components/schemas/Area"
+            },
+            "title": "Order",
+            "type": "array"
+          },
+          "philosophy": {
+            "title": "Philosophy",
+            "type": "string"
+          },
+          "school": {
+            "title": "School",
+            "type": "string"
+          },
+          "static_offset_deg": {
+            "title": "Static Offset Deg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "school",
+          "philosophy",
+          "evidence",
+          "basis",
+          "static_offset_deg",
+          "order",
+          "needs"
+        ],
+        "title": "ApproachOut",
+        "type": "object"
+      },
+      "Area": {
+        "description": "Where an adjustment is made; approaches differ in the order they work through them.",
+        "enum": [
+          "feet",
+          "saddle",
+          "cockpit",
+          "cranks",
+          "riding"
+        ],
+        "title": "Area",
+        "type": "string"
+      },
+      "Basis": {
+        "enum": [
+          "dynamic",
+          "static_converted"
+        ],
+        "title": "Basis",
+        "type": "string"
+      },
       "BikeIn": {
         "additionalProperties": false,
         "properties": {
@@ -369,6 +540,16 @@
         ],
         "title": "BikeOut",
         "type": "object"
+      },
+      "BodySide": {
+        "enum": [
+          "left",
+          "right",
+          "both",
+          "central"
+        ],
+        "title": "BodySide",
+        "type": "string"
       },
       "CameraOut": {
         "additionalProperties": false,
@@ -592,6 +773,16 @@
           }
         ]
       },
+      "Evidence": {
+        "description": "docs/BIKEFITTING.md: study (S), clinical review or consensus (CR), practitioner lore (PL).",
+        "enum": [
+          "S",
+          "CR",
+          "PL"
+        ],
+        "title": "Evidence",
+        "type": "string"
+      },
       "FindingOut": {
         "additionalProperties": false,
         "properties": {
@@ -733,6 +924,60 @@
           "changes"
         ],
         "title": "HistoryEntryOut",
+        "type": "object"
+      },
+      "HypothesisOut": {
+        "additionalProperties": false,
+        "properties": {
+          "adjusts": {
+            "items": {
+              "$ref": "#/components/schemas/Adjust"
+            },
+            "title": "Adjusts",
+            "type": "array"
+          },
+          "cause": {
+            "title": "Cause",
+            "type": "string"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/Evidence"
+          },
+          "likely": {
+            "description": "A trigger or a recent change points to this cause",
+            "title": "Likely",
+            "type": "boolean"
+          },
+          "needs_view": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs View"
+          },
+          "support": {
+            "$ref": "#/components/schemas/Support"
+          },
+          "symptom": {
+            "description": "Index in the report's symptoms",
+            "title": "Symptom",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symptom",
+          "cause",
+          "support",
+          "evidence",
+          "adjusts",
+          "likely",
+          "needs_view"
+        ],
+        "title": "HypothesisOut",
         "type": "object"
       },
       "JobDoneEvent": {
@@ -1424,6 +1669,40 @@
         "title": "MeasuredSessionOut",
         "type": "object"
       },
+      "MeasurementOut": {
+        "additionalProperties": false,
+        "properties": {
+          "metrics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "reliable": {
+            "title": "Reliable",
+            "type": "boolean"
+          },
+          "saddle_change_mm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saddle Change Mm"
+          }
+        },
+        "required": [
+          "reliable",
+          "metrics",
+          "saddle_change_mm"
+        ],
+        "title": "MeasurementOut",
+        "type": "object"
+      },
       "MetricOut": {
         "additionalProperties": false,
         "properties": {
@@ -1782,6 +2061,61 @@
         "title": "PairingOut",
         "type": "object"
       },
+      "PlanStepOut": {
+        "additionalProperties": false,
+        "properties": {
+          "adjust": {
+            "$ref": "#/components/schemas/Adjust"
+          },
+          "area": {
+            "$ref": "#/components/schemas/Area"
+          },
+          "because": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Because",
+            "type": "array"
+          },
+          "measured": {
+            "description": "Backed by the measurement, not only by the symptom",
+            "title": "Measured",
+            "type": "boolean"
+          },
+          "now": {
+            "description": "The one change to make first",
+            "title": "Now",
+            "type": "boolean"
+          },
+          "step": {
+            "title": "Step",
+            "type": "number"
+          },
+          "symptoms": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Symptoms",
+            "type": "array"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "adjust",
+          "area",
+          "step",
+          "unit",
+          "because",
+          "symptoms",
+          "measured",
+          "now"
+        ],
+        "title": "PlanStepOut",
+        "type": "object"
+      },
       "PositionHistoryOut": {
         "additionalProperties": false,
         "properties": {
@@ -2015,6 +2349,16 @@
       "ProfileOut": {
         "additionalProperties": false,
         "properties": {
+          "approach": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApproachOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "title": "Description",
             "type": "string"
@@ -2217,6 +2561,20 @@
         "title": "ReanalyzeRequest",
         "type": "object"
       },
+      "RecentChange": {
+        "enum": [
+          "bike",
+          "saddle",
+          "shoes",
+          "cleats",
+          "insoles",
+          "cranks",
+          "position",
+          "volume"
+        ],
+        "title": "RecentChange",
+        "type": "string"
+      },
       "RecommendationOut": {
         "additionalProperties": false,
         "properties": {
@@ -2354,6 +2712,26 @@
         ],
         "title": "RecordingOut",
         "type": "object"
+      },
+      "RedFlag": {
+        "description": "Any of these: no position advice for that rider, see a health professional (docs §4).",
+        "enum": [
+          "trauma",
+          "swelling_or_locking",
+          "rest_or_night_pain",
+          "infection_signs",
+          "persistent_numbness",
+          "weakness",
+          "genital_or_bladder",
+          "back_with_leg_symptoms",
+          "calf_swelling",
+          "chest_or_faintness",
+          "cold_or_discoloured",
+          "lump_behind_knee",
+          "young_rider_joint_pain"
+        ],
+        "title": "RedFlag",
+        "type": "string"
       },
       "RevisionIn": {
         "additionalProperties": false,
@@ -2792,6 +3170,142 @@
         "title": "StorageOut",
         "type": "object"
       },
+      "StrokePhase": {
+        "enum": [
+          "top",
+          "downstroke",
+          "bottom",
+          "upstroke",
+          "unknown"
+        ],
+        "title": "StrokePhase",
+        "type": "string"
+      },
+      "Support": {
+        "enum": [
+          "supported",
+          "not_supported",
+          "contradicted",
+          "untested"
+        ],
+        "title": "Support",
+        "type": "string"
+      },
+      "SymptomIO": {
+        "additionalProperties": false,
+        "properties": {
+          "intensity": {
+            "default": 3,
+            "description": "0-10 while riding",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Intensity",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SymptomKind",
+            "default": "pain"
+          },
+          "onset_minutes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onset Minutes"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/StrokePhase",
+            "default": "unknown"
+          },
+          "side": {
+            "$ref": "#/components/schemas/BodySide",
+            "default": "both"
+          },
+          "triggers": {
+            "items": {
+              "$ref": "#/components/schemas/Trigger"
+            },
+            "title": "Triggers",
+            "type": "array"
+          },
+          "weeks": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long it has lasted",
+            "title": "Weeks"
+          },
+          "zone": {
+            "$ref": "#/components/schemas/Zone"
+          }
+        },
+        "required": [
+          "zone"
+        ],
+        "title": "SymptomIO",
+        "type": "object"
+      },
+      "SymptomKind": {
+        "enum": [
+          "pain",
+          "numbness",
+          "discomfort",
+          "skin"
+        ],
+        "title": "SymptomKind",
+        "type": "string"
+      },
+      "SymptomReportIO": {
+        "additionalProperties": false,
+        "properties": {
+          "no_improvement_after_changes": {
+            "default": false,
+            "title": "No Improvement After Changes",
+            "type": "boolean"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "recent_changes": {
+            "items": {
+              "$ref": "#/components/schemas/RecentChange"
+            },
+            "title": "Recent Changes",
+            "type": "array"
+          },
+          "red_flags": {
+            "items": {
+              "$ref": "#/components/schemas/RedFlag"
+            },
+            "title": "Red Flags",
+            "type": "array"
+          },
+          "symptoms": {
+            "items": {
+              "$ref": "#/components/schemas/SymptomIO"
+            },
+            "maxItems": 20,
+            "title": "Symptoms",
+            "type": "array"
+          }
+        },
+        "title": "SymptomReportIO",
+        "type": "object"
+      },
       "TrackOut": {
         "additionalProperties": false,
         "description": "Keypoints per frame: ``points[frame][keypoint] = [x, y, confidence]``.",
@@ -2838,6 +3352,18 @@
         ],
         "title": "TrackOut",
         "type": "object"
+      },
+      "Trigger": {
+        "enum": [
+          "climbing",
+          "big_gear",
+          "sprinting",
+          "drops",
+          "long_rides",
+          "high_cadence"
+        ],
+        "title": "Trigger",
+        "type": "string"
       },
       "ValidationError": {
         "properties": {
@@ -2939,6 +3465,26 @@
         ],
         "title": "VideoTicket",
         "type": "object"
+      },
+      "Zone": {
+        "enum": [
+          "knee_front",
+          "knee_back",
+          "knee_inner",
+          "knee_outer",
+          "achilles_calf",
+          "forefoot",
+          "hip_front",
+          "hip_side",
+          "low_back",
+          "neck_shoulders",
+          "hands",
+          "saddle",
+          "reaching",
+          "sliding"
+        ],
+        "title": "Zone",
+        "type": "string"
       }
     }
   },
@@ -5369,6 +5915,91 @@
         "summary": "Get Session"
       }
     },
+    "/sessions/{session_id}/advice": {
+      "get": {
+        "operationId": "get_advice_sessions__session_id__advice_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "profile_id",
+            "required": false,
+            "schema": {
+              "default": "road-endurance",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdviceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Advice"
+      }
+    },
     "/sessions/{session_id}/export": {
       "get": {
         "operationId": "export_session_sessions__session_id__export_get",
@@ -5442,6 +6073,157 @@
           }
         },
         "summary": "Export Session"
+      }
+    },
+    "/sessions/{session_id}/symptoms": {
+      "get": {
+        "operationId": "get_symptoms_sessions__session_id__symptoms_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymptomReportIO"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Symptoms"
+      },
+      "put": {
+        "operationId": "put_symptoms_sessions__session_id__symptoms_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SymptomReportIO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Symptoms"
       }
     },
     "/storage": {

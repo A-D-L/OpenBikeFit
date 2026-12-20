@@ -43,6 +43,7 @@ from openbikefit.application.serialization import (
 )
 from openbikefit.application.use_cases.analyze_video import AnalyzeVideoRequest
 from openbikefit.application.use_cases.bikes import BikeCatalog, BikeDetail, PositionHistory
+from openbikefit.application.use_cases.fit_advice import FitAdvisor, SessionAdvice
 from openbikefit.application.use_cases.live_preview import LivePreview, LiveStatus
 from openbikefit.application.use_cases.live_recording import RecordingRequest
 from openbikefit.application.use_cases.reanalyze import Reanalyze, ReanalyzeRequest
@@ -74,7 +75,9 @@ from openbikefit.domain.errors import (
     NotFoundError,
     UnavailableError,
 )
+from openbikefit.domain.fit import Profile
 from openbikefit.domain.skeleton import Kp
+from openbikefit.domain.symptoms import Symptom, SymptomReport
 
 log = logging.getLogger(__name__)
 
@@ -104,6 +107,7 @@ class Services:
     jobs: JobManager
     live: LivePreview
     profiles: ProfileCatalog
+    advisor: FitAdvisor
     models: Callable[[], list[s.ModelOut]]
     video_path: Callable[[str], Path | None]  # capture id → stored video, if kept
     events: Hub[s.EventMessage]
@@ -266,6 +270,126 @@ def _bike_out(b: BikeDetail) -> s.BikeOut:
         name=b.bike.name,
         created_at=b.bike.created_at,
         positions=[_position_out(p) for p in b.positions],
+    )
+
+
+def _profile_out(p: Profile) -> s.ProfileOut:
+    a = p.approach
+    return s.ProfileOut(
+        id=p.id,
+        name=p.name,
+        description=p.description,
+        ranges={
+            k: s.RangeOut(
+                low=r.range.low,
+                high=r.range.high,
+                unit=r.unit,
+                sources=list(r.sources),
+                note=r.note,
+            )
+            for k, r in p.ranges.items()
+        },
+        approach=None
+        if a is None
+        else s.ApproachOut(
+            school=a.school,
+            philosophy=a.philosophy,
+            evidence=a.evidence,
+            basis=a.basis,
+            static_offset_deg=a.static_offset_deg,
+            order=list(a.order),
+            needs=list(a.needs),
+        ),
+    )
+
+
+def _report_in(r: s.SymptomReportIO) -> SymptomReport:
+    return SymptomReport(
+        symptoms=tuple(
+            Symptom(
+                zone=x.zone,
+                side=x.side,
+                kind=x.kind,
+                intensity=x.intensity,
+                onset_minutes=x.onset_minutes,
+                triggers=frozenset(x.triggers),
+                phase=x.phase,
+                weeks=x.weeks,
+            )
+            for x in r.symptoms
+        ),
+        red_flags=frozenset(r.red_flags),
+        recent_changes=frozenset(r.recent_changes),
+        no_improvement_after_changes=r.no_improvement_after_changes,
+        note=r.note,
+    )
+
+
+def _report_out(r: SymptomReport) -> s.SymptomReportIO:
+    return s.SymptomReportIO(
+        symptoms=[
+            s.SymptomIO(
+                zone=x.zone,
+                side=x.side,
+                kind=x.kind,
+                intensity=x.intensity,
+                onset_minutes=x.onset_minutes,
+                triggers=sorted(x.triggers),
+                phase=x.phase,
+                weeks=x.weeks,
+            )
+            for x in r.symptoms
+        ],
+        red_flags=sorted(r.red_flags),
+        recent_changes=sorted(r.recent_changes),
+        no_improvement_after_changes=r.no_improvement_after_changes,
+        note=r.note,
+    )
+
+
+def _advice_out(session_id: str, a: SessionAdvice) -> s.AdviceOut:
+    adv = a.advice
+    return s.AdviceOut(
+        session_id=session_id,
+        profile_id=a.profile.id,
+        referral=adv.referral,
+        consult=adv.consult,
+        measured=adv.measured,
+        missing_views=list(adv.missing_views),
+        report=_report_out(a.report),
+        measurements={
+            side: s.MeasurementOut(
+                reliable=m.reliable,
+                metrics={k: v for k, v in m.metrics.items() if num(v) is not None},
+                saddle_change_mm=num(m.saddle_change_mm),
+            )
+            for side, m in a.measurements.items()
+        },
+        hypotheses=[
+            s.HypothesisOut(
+                symptom=h.symptom,
+                cause=h.cause,
+                support=h.support,
+                evidence=h.evidence,
+                adjusts=list(h.adjusts),
+                likely=h.likely,
+                needs_view=h.needs_view,
+            )
+            for h in adv.hypotheses
+        ],
+        plan=[
+            s.PlanStepOut(
+                adjust=p.adjust,
+                area=p.area,
+                step=p.step,
+                unit=p.unit,
+                because=list(p.because),
+                symptoms=list(p.symptoms),
+                measured=p.measured,
+                now=p.now,
+            )
+            for p in adv.plan
+        ],
     )
 
 
@@ -435,24 +559,7 @@ def create_app(svc: Services) -> FastAPI:
 
     @app.get("/profiles", response_model=list[s.ProfileOut], dependencies=protected)
     def profiles() -> list[s.ProfileOut]:  # pyright: ignore[reportUnusedFunction]
-        return [
-            s.ProfileOut(
-                id=p.id,
-                name=p.name,
-                description=p.description,
-                ranges={
-                    k: s.RangeOut(
-                        low=r.range.low,
-                        high=r.range.high,
-                        unit=r.unit,
-                        sources=list(r.sources),
-                        note=r.note,
-                    )
-                    for k, r in p.ranges.items()
-                },
-            )
-            for p in svc.profiles.all()
-        ]
+        return [_profile_out(p) for p in svc.profiles.all()]
 
     # analyses --------------------------------------------------------------------------------
 
@@ -607,6 +714,21 @@ def create_app(svc: Services) -> FastAPI:
             engine=svc.version,
             detail=_detail_out(svc.sessions.detail(session_id)),
         )
+
+    @app.get(
+        "/sessions/{session_id}/symptoms", response_model=s.SymptomReportIO, dependencies=protected
+    )
+    def get_symptoms(session_id: str) -> s.SymptomReportIO:  # pyright: ignore[reportUnusedFunction]
+        return _report_out(svc.advisor.report(session_id))
+
+    @app.put("/sessions/{session_id}/symptoms", status_code=204, dependencies=protected)
+    def put_symptoms(session_id: str, body: s.SymptomReportIO) -> Response:  # pyright: ignore[reportUnusedFunction]
+        svc.advisor.save(session_id, _report_in(body))
+        return Response(status_code=204)
+
+    @app.get("/sessions/{session_id}/advice", response_model=s.AdviceOut, dependencies=protected)
+    def get_advice(session_id: str, profile_id: str = "road-endurance") -> s.AdviceOut:  # pyright: ignore[reportUnusedFunction]
+        return _advice_out(session_id, svc.advisor.advise(session_id, profile_id))
 
     @app.delete("/sessions/{session_id}", status_code=204, dependencies=protected)
     def delete_session(session_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]

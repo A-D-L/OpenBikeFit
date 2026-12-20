@@ -52,6 +52,7 @@ from openbikefit.adapters.storage.sqlite import SqliteRepository
 from openbikefit.application.ports import FrameSource, PairingService, PoseFrameProcessor
 from openbikefit.application.use_cases.analyze_video import AnalyzeVideo
 from openbikefit.application.use_cases.bikes import BikeCatalog
+from openbikefit.application.use_cases.fit_advice import FitAdvisor
 from openbikefit.application.use_cases.live_preview import LivePreview, RecordingPorts
 from openbikefit.application.use_cases.reanalyze import Reanalyze
 from openbikefit.application.use_cases.sessions import SessionCleanup, SessionQueries
@@ -251,6 +252,7 @@ def build_services(config: Config, secret: str) -> Services:
             recordings,
         ),
         profiles=profiles,
+        advisor=FitAdvisor(repo, sessions, profiles.get),
         models=model_list,
         video_path=video_path,
         events=events,

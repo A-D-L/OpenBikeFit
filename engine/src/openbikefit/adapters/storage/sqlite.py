@@ -14,7 +14,7 @@ import threading
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -34,6 +34,17 @@ from openbikefit.domain.entities import (
     View,
 )
 from openbikefit.domain.errors import NotFoundError
+from openbikefit.domain.symptoms import (
+    BodySide,
+    RecentChange,
+    RedFlag,
+    StrokePhase,
+    Symptom,
+    SymptomKind,
+    SymptomReport,
+    Trigger,
+    Zone,
+)
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +58,53 @@ def _migrations() -> list[tuple[int, str]]:
         if f.name.endswith(".sql"):
             out.append((int(f.name.split("_", 1)[0]), f.read_text(encoding="utf-8")))
     return sorted(out)
+
+
+def symptoms_to_json(r: SymptomReport) -> str:
+    return json.dumps(
+        {
+            "symptoms": [
+                {
+                    "zone": x.zone.value,
+                    "side": x.side.value,
+                    "kind": x.kind.value,
+                    "intensity": x.intensity,
+                    "onset_minutes": x.onset_minutes,
+                    "triggers": sorted(t.value for t in x.triggers),
+                    "phase": x.phase.value,
+                    "weeks": x.weeks,
+                }
+                for x in r.symptoms
+            ],
+            "red_flags": sorted(f.value for f in r.red_flags),
+            "recent_changes": sorted(c.value for c in r.recent_changes),
+            "no_improvement_after_changes": r.no_improvement_after_changes,
+            "note": r.note,
+        }
+    )
+
+
+def symptoms_from_json(text: str) -> SymptomReport:
+    d: dict[str, Any] = json.loads(text)
+    return SymptomReport(
+        symptoms=tuple(
+            Symptom(
+                zone=Zone(x["zone"]),
+                side=BodySide(x["side"]),
+                kind=SymptomKind(x["kind"]),
+                intensity=int(x["intensity"]),
+                onset_minutes=x.get("onset_minutes"),
+                triggers=frozenset(Trigger(t) for t in x.get("triggers", [])),
+                phase=StrokePhase(x.get("phase", StrokePhase.UNKNOWN.value)),
+                weeks=x.get("weeks"),
+            )
+            for x in d.get("symptoms", [])
+        ),
+        red_flags=frozenset(RedFlag(f) for f in d.get("red_flags", [])),
+        recent_changes=frozenset(RecentChange(c) for c in d.get("recent_changes", [])),
+        no_improvement_after_changes=bool(d.get("no_improvement_after_changes", False)),
+        note=str(d.get("note", "")),
+    )
 
 
 def camera_to_json(c: CameraSetup) -> str:
@@ -164,6 +222,23 @@ class SqliteRepository:
             "SELECT * FROM sessions WHERE revision_id = ? ORDER BY created_at", revision_id
         )
         return [self._session(r) for r in rows]
+
+    # symptoms --------------------------------------------------------------------------------
+
+    def set_symptoms(self, session_id: str, report: SymptomReport) -> None:
+        self.get_session(session_id)  # NotFoundError for an unknown session
+        self._exec(
+            "INSERT INTO symptom_reports (session_id, updated_at, report) VALUES (?, ?, ?)"
+            " ON CONFLICT(session_id) DO UPDATE SET"
+            " updated_at = excluded.updated_at, report = excluded.report",
+            session_id,
+            datetime.now(UTC).isoformat(),
+            symptoms_to_json(report),
+        )
+
+    def get_symptoms(self, session_id: str) -> SymptomReport | None:
+        rows = self._all("SELECT report FROM symptom_reports WHERE session_id = ?", session_id)
+        return symptoms_from_json(rows[0]["report"]) if rows else None
 
     # bikes, positions, revisions --------------------------------------------------------------
 

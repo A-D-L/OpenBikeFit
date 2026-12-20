@@ -49,12 +49,52 @@ class MetricRange:
     note: str = ""
 
 
+class Evidence(StrEnum):
+    """docs/BIKEFITTING.md: study (S), clinical review or consensus (CR), practitioner lore (PL)."""
+
+    STUDY = "S"
+    CLINICAL = "CR"
+    PRACTICE = "PL"
+
+
+class Basis(StrEnum):
+    DYNAMIC = "dynamic"  # ranges measured while pedalling, as the app does
+    STATIC_CONVERTED = "static_converted"  # static ranges shifted to dynamic (approximate)
+
+
+class Area(StrEnum):
+    """Where an adjustment is made; approaches differ in the order they work through them."""
+
+    FEET = "feet"  # cleats, float, stance, shims
+    SADDLE = "saddle"  # height, setback, tilt, model
+    COCKPIT = "cockpit"  # bar height, stem, hoods
+    CRANKS = "cranks"
+    RIDING = "riding"  # gearing, cadence, volume: not the bike
+
+
+DEFAULT_ORDER = (Area.SADDLE, Area.FEET, Area.COCKPIT, Area.CRANKS, Area.RIDING)
+
+
+@dataclass(frozen=True, slots=True)
+class Approach:
+    """A school of thought in bike fitting (docs/BIKEFITTING.md §2)."""
+
+    school: str  # stable code, e.g. "dynamic", "holmes", "hogg"
+    philosophy: str
+    evidence: Evidence
+    basis: Basis = Basis.DYNAMIC
+    static_offset_deg: float = 0.0  # added to static knee targets (Basis.STATIC_CONVERTED)
+    order: tuple[Area, ...] = DEFAULT_ORDER
+    needs: tuple[str, ...] = ()  # views or data beyond the side video: "rear", "front"…
+
+
 @dataclass(frozen=True, slots=True)
 class Profile:
     id: str
     name: str
     description: str
     ranges: dict[str, MetricRange] = field(default_factory=lambda: {})
+    approach: Approach | None = None
 
 
 class Verdict(StrEnum):

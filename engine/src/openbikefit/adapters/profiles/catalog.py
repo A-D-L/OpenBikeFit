@@ -9,11 +9,35 @@ from pathlib import Path
 from typing import Any
 
 from openbikefit.domain.errors import NotFoundError
-from openbikefit.domain.fit import MetricRange, Profile, Range
+from openbikefit.domain.fit import (
+    DEFAULT_ORDER,
+    Approach,
+    Area,
+    Basis,
+    Evidence,
+    MetricRange,
+    Profile,
+    Range,
+)
 
 log = logging.getLogger(__name__)
 
 DEFAULT_FILE = "default_profiles.json"
+
+
+def parse_approach(a: dict[str, Any] | None) -> Approach | None:
+    if a is None:
+        return None
+    order = tuple(Area(x) for x in a.get("order", []))
+    return Approach(
+        school=str(a["school"]),
+        philosophy=str(a.get("philosophy", "")),
+        evidence=Evidence(a.get("evidence", Evidence.PRACTICE.value)),
+        basis=Basis(a.get("basis", Basis.DYNAMIC.value)),
+        static_offset_deg=float(a.get("static_offset_deg", 0.0)),
+        order=order or DEFAULT_ORDER,
+        needs=tuple(str(n) for n in a.get("needs", [])),
+    )
 
 
 def parse_profiles(data: dict[str, Any]) -> list[Profile]:
@@ -30,7 +54,13 @@ def parse_profiles(data: dict[str, Any]) -> list[Profile]:
             for metric, r in p["ranges"].items()
         }
         out.append(
-            Profile(id=p["id"], name=p["name"], description=p.get("description", ""), ranges=ranges)
+            Profile(
+                id=p["id"],
+                name=p["name"],
+                description=p.get("description", ""),
+                ranges=ranges,
+                approach=parse_approach(p.get("approach")),
+            )
         )
     return out
 

@@ -11,6 +11,18 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from openbikefit.domain.advice import Adjust, Support
+from openbikefit.domain.fit import Area, Basis, Evidence
+from openbikefit.domain.symptoms import (
+    BodySide,
+    RecentChange,
+    RedFlag,
+    StrokePhase,
+    SymptomKind,
+    Trigger,
+    Zone,
+)
+
 ENVELOPE_VERSION = 1
 
 
@@ -75,11 +87,86 @@ class RangeOut(Model):
     note: str
 
 
+class ApproachOut(Model):
+    """The school of thought behind a profile (docs/BIKEFITTING.md §2)."""
+
+    school: str
+    philosophy: str
+    evidence: Evidence = Field(description="S study, CR clinical review, PL practitioner lore")
+    basis: Basis
+    static_offset_deg: float
+    order: list[Area] = Field(description="Order in which this approach adjusts areas")
+    needs: list[str] = Field(description="Views or data beyond the side video")
+
+
 class ProfileOut(Model):
     id: str
     name: str
     description: str
     ranges: dict[str, RangeOut]
+    approach: ApproachOut | None = None
+
+
+# --- symptoms and complete advice ------------------------------------------------------------
+
+
+class SymptomIO(Model):
+    zone: Zone
+    side: BodySide = BodySide.BOTH
+    kind: SymptomKind = SymptomKind.PAIN
+    intensity: int = Field(default=3, ge=0, le=10, description="0-10 while riding")
+    onset_minutes: int | None = Field(default=None, ge=0)
+    triggers: list[Trigger] = Field(default_factory=list[Trigger])
+    phase: StrokePhase = StrokePhase.UNKNOWN
+    weeks: float | None = Field(default=None, ge=0, description="How long it has lasted")
+
+
+class SymptomReportIO(Model):
+    symptoms: list[SymptomIO] = Field(default_factory=list[SymptomIO], max_length=20)
+    red_flags: list[RedFlag] = Field(default_factory=list[RedFlag])
+    recent_changes: list[RecentChange] = Field(default_factory=list[RecentChange])
+    no_improvement_after_changes: bool = False
+    note: str = Field(default="", max_length=2000)
+
+
+class HypothesisOut(Model):
+    symptom: int = Field(description="Index in the report's symptoms")
+    cause: str
+    support: Support
+    evidence: Evidence
+    adjusts: list[Adjust]
+    likely: bool = Field(description="A trigger or a recent change points to this cause")
+    needs_view: str | None
+
+
+class PlanStepOut(Model):
+    adjust: Adjust
+    area: Area
+    step: float
+    unit: str
+    because: list[str]
+    symptoms: list[int]
+    measured: bool = Field(description="Backed by the measurement, not only by the symptom")
+    now: bool = Field(description="The one change to make first")
+
+
+class MeasurementOut(Model):
+    reliable: bool
+    metrics: dict[str, float]
+    saddle_change_mm: float | None
+
+
+class AdviceOut(Model):
+    session_id: str
+    profile_id: str
+    referral: bool = Field(description="Red flag: no position advice, see a health professional")
+    consult: bool = Field(description="See a professional alongside the advice")
+    measured: bool
+    missing_views: list[str]
+    report: SymptomReportIO
+    measurements: dict[str, MeasurementOut]
+    hypotheses: list[HypothesisOut]
+    plan: list[PlanStepOut]
 
 
 # --- analysis --------------------------------------------------------------------------------
