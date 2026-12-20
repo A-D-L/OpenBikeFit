@@ -26,12 +26,14 @@ DATA = ROOT / "bench" / "data"
 LEDGER = ROOT / "bench" / "datasets" / "downloads.json"
 MANIFEST = ROOT / "models" / "manifest.json"
 
-ALLOWED_HOSTS = frozenset({
-    "download.openmmlab.com",
-    "huggingface.co",
-    "storage.googleapis.com",
-    "zenodo.org",
-})
+ALLOWED_HOSTS = frozenset(
+    {
+        "download.openmmlab.com",
+        "huggingface.co",
+        "storage.googleapis.com",
+        "zenodo.org",
+    }
+)
 # Official CDNs that the allowed hosts redirect to (Hugging Face serves files from *.hf.co).
 ALLOWED_REDIRECT_SUFFIXES = (".hf.co",)
 MAGIC = {b"PK\x03\x04": "zip"}
@@ -61,7 +63,7 @@ def download(url: str, dest: Path) -> tuple[str, int]:
     h = hashlib.sha256()
     size = 0
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=60) as resp:  # noqa: S310 (host allow-listed)
+    with urllib.request.urlopen(request, timeout=60) as resp:
         final = resp.geturl()
         check_url(final)
         with tmp.open("wb") as f:
@@ -128,15 +130,17 @@ def fetch_one(url: str, dest: Path, extract_to: Path | None) -> None:
         if kind != "zip":
             raise ValueError(f"{dest.name} is not a zip archive")
         members = safe_extract(dest, extract_to)
-    record({
-        "url": url,
-        "file": str(dest.relative_to(DATA)),
-        "sha256": digest,
-        "bytes": size,
-        "type": kind,
-        "extracted": members,
-        "downloaded": datetime.now(UTC).isoformat(timespec="seconds"),
-    })
+    record(
+        {
+            "url": url,
+            "file": str(dest.relative_to(DATA)),
+            "sha256": digest,
+            "bytes": size,
+            "type": kind,
+            "extracted": members,
+            "downloaded": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+    )
 
 
 def fetch_models() -> None:

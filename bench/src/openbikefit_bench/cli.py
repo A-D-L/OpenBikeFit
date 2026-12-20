@@ -50,7 +50,12 @@ def build_model(model_id: str, device: Device, video: bool = True) -> PoseModel:
             detector = YoloxDetector(str(WEIGHTS / det_spec["file"]), device)
             size = tuple(spec.get("input_size", [192, 256]))
             return RTMPose(
-                model_id, spec["schema"], path, detector, device, (size[0], size[1]),
+                model_id,
+                spec["schema"],
+                path,
+                detector,
+                device,
+                (size[0], size[1]),
                 detect_every=15 if video else 1,
             )
         case "rtmo":
@@ -71,7 +76,9 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def run(video: Path, model_id: str, device: Device, perturbation: str, max_seconds: float | None) -> Path:
+def run(
+    video: Path, model_id: str, device: Device, perturbation: str, max_seconds: float | None
+) -> Path:
     lower_priority()
     model = build_model(model_id, device)
     perturb = PERTURBATIONS[perturbation]
@@ -90,7 +97,9 @@ def run(video: Path, model_id: str, device: Device, perturbation: str, max_secon
     if len(ts) <= WARMUP_FRAMES:
         raise ValueError("video too short")
 
-    track = Track(ts=np.array(ts), xy=np.array(xy).reshape(-1, NUM_KEYPOINTS, 2), conf=np.array(conf))
+    track = Track(
+        ts=np.array(ts), xy=np.array(xy).reshape(-1, NUM_KEYPOINTS, 2), conf=np.array(conf)
+    )
     report = stability_report(track)
     lat = np.array(latencies[WARMUP_FRAMES:]) * 1000.0
     stem = f"{video.stem}__{model_id}__{device}__{perturbation}"

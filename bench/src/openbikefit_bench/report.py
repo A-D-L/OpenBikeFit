@@ -13,7 +13,13 @@ from openbikefit_bench.zenodo import FRAMES_PER_REV, PCK_THRESHOLD, load_ground_
 
 PARTS = ("shoulder", "elbow", "wrist", "hip", "knee", "ankle", "toe")
 ANGLE_NAMES = ("knee", "hip", "back", "elbow", "ankle")
-MODEL_ORDER = ("rtmpose-m-halpe26", "rtmpose-x-halpe26", "rtmo-m", "mediapipe-full", "mediapipe-heavy")
+MODEL_ORDER = (
+    "rtmpose-m-halpe26",
+    "rtmpose-x-halpe26",
+    "rtmo-m",
+    "mediapipe-full",
+    "mediapipe-heavy",
+)
 
 
 def values(rows: list[dict[str, Any]], key: str) -> np.ndarray:
@@ -30,7 +36,9 @@ def stats(x: np.ndarray) -> dict[str, float]:
         "median": float(np.median(a)),
         "p90": float(np.percentile(a, 90)),
         "bias": float(x.mean()),
-        "mae_debiased": float(np.abs(x - x.mean()).mean()),  # error once the constant offset is removed
+        "mae_debiased": float(
+            np.abs(x - x.mean()).mean()
+        ),  # error once the constant offset is removed
     }
 
 
@@ -51,8 +59,12 @@ def phase_excess(rows: list[dict[str, Any]], name: str) -> dict[str, float]:
             gt_d.append(abs(ga - gb))
     if not pred_d:
         return {"n": 0}
-    return {"n": len(pred_d), "pred_mean": float(np.mean(pred_d)), "gt_mean": float(np.mean(gt_d)),
-            "excess": float(np.mean(pred_d) - np.mean(gt_d))}
+    return {
+        "n": len(pred_d),
+        "pred_mean": float(np.mean(pred_d)),
+        "gt_mean": float(np.mean(gt_d)),
+        "excess": float(np.mean(pred_d) - np.mean(gt_d)),
+    }
 
 
 def bdc_error(rows: list[dict[str, Any]]) -> dict[str, float]:
@@ -73,7 +85,9 @@ def bdc_error(rows: list[dict[str, Any]]) -> dict[str, float]:
     return stats(np.array(errs))
 
 
-def keyframe_split(rows: list[dict[str, Any]], kf: dict[tuple[str, int], np.ndarray]) -> dict[str, float]:
+def keyframe_split(
+    rows: list[dict[str, Any]], kf: dict[tuple[str, int], np.ndarray]
+) -> dict[str, float]:
     """Knee point error on hand-placed vs interpolated ground truth (bias check)."""
     from openbikefit_bench.zenodo import SIDE_KPS
 
@@ -84,9 +98,12 @@ def keyframe_split(rows: list[dict[str, Any]], kf: dict[tuple[str, int], np.ndar
             continue
         is_kf = bool(kf[(r["video"], r["frame"])][SIDE_KPS[r["side"]]["knee"]])
         (hand if is_kf else interp).append(r["err_knee"])
-    return {"hand_median": float(np.median(hand)) if hand else float("nan"),
-            "interp_median": float(np.median(interp)) if interp else float("nan"),
-            "hand_n": len(hand), "interp_n": len(interp)}
+    return {
+        "hand_median": float(np.median(hand)) if hand else float("nan"),
+        "interp_median": float(np.median(interp)) if interp else float("nan"),
+        "hand_n": len(hand),
+        "interp_n": len(interp),
+    }
 
 
 def summarise(path: Path, kf: dict[tuple[str, int], np.ndarray]) -> dict[str, Any]:
@@ -99,7 +116,9 @@ def summarise(path: Path, kf: dict[tuple[str, int], np.ndarray]) -> dict[str, An
         attempted = sum(1 for r in rows if f"err_{part}" in r)
         pck[part] = float(np.sum(errs <= PCK_THRESHOLD) / max(attempted, 1)) if errs.size else None
         med_err[part] = float(np.median(errs)) if errs.size else None
-    all_errs = np.concatenate([values(rows, f"err_{p}") for p in PARTS if values(rows, f"err_{p}").size])
+    all_errs = np.concatenate(
+        [values(rows, f"err_{p}") for p in PARTS if values(rows, f"err_{p}").size]
+    )
     missing_knee = float(np.mean([r["pred_knee"] is None for r in rows]))
     sd = values(rows, "knee_perturb_sd")
     per_video = {}
@@ -115,8 +134,13 @@ def summarise(path: Path, kf: dict[tuple[str, int], np.ndarray]) -> dict[str, An
         "angles": {n: stats(values(rows, f"aerr_{n}")) for n in ANGLE_NAMES},
         "knee_bdc": bdc_error(rows),
         "phase": {n: phase_excess(rows, n) for n in ("knee", "hip", "back")},
-        "perturb_knee_sd": {"median": float(np.median(sd)), "p90": float(np.percentile(sd, 90)),
-                            "n": int(sd.size)} if sd.size else None,
+        "perturb_knee_sd": {
+            "median": float(np.median(sd)),
+            "p90": float(np.percentile(sd, 90)),
+            "n": int(sd.size),
+        }
+        if sd.size
+        else None,
         "missing_knee_rate": missing_knee,
         "keyframe_split": keyframe_split(rows, kf),
         "per_video_knee_mae": per_video,
@@ -129,9 +153,12 @@ def fmt(v: float | None, nd: int = 1) -> str:
 
 
 def markdown(summaries: list[dict[str, Any]], speed: dict[str, dict[str, Any]]) -> str:
-    lines = ["### Justesse (480 images, côté filmé, points visibles)", "",
-             "| Modèle | PCK@0,1 cuisse | Genou | Genou, biais retiré | Genou au PMB | Hanche | Dos | Coude | Cheville |",
-             "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    lines = [
+        "### Justesse (480 images, côté filmé, points visibles)",
+        "",
+        "| Modèle | PCK@0,1 cuisse | Genou | Genou, biais retiré | Genou au PMB | Hanche | Dos | Coude | Cheville |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ]
     for s in summaries:
         a = s["angles"]
         lines.append(
@@ -141,10 +168,15 @@ def markdown(summaries: list[dict[str, Any]], speed: dict[str, dict[str, Any]]) 
             f"{fmt(a['hip'].get('mae'))}° | {fmt(a['back'].get('mae'))}° | {fmt(a['elbow'].get('mae'))}° | "
             f"{fmt(a['ankle'].get('mae'))}° |"
         )
-    lines += ["", "Erreur absolue moyenne d'angle. PMB = point mort bas (image la plus proche).", "",
-              "### Stabilité", "",
-              "| Modèle | Écart-type du genou sous perturbation (médiane / 90ᵉ c.) | Variation en trop d'un tour à l'autre : genou / hanche / dos | Genou non trouvé |",
-              "| --- | --- | --- | --- |"]
+    lines += [
+        "",
+        "Erreur absolue moyenne d'angle. PMB = point mort bas (image la plus proche).",
+        "",
+        "### Stabilité",
+        "",
+        "| Modèle | Écart-type du genou sous perturbation (médiane / 90ᵉ c.) | Variation en trop d'un tour à l'autre : genou / hanche / dos | Genou non trouvé |",
+        "| --- | --- | --- | --- |",
+    ]
     for s in summaries:
         p = s["perturb_knee_sd"] or {}
         ph = s["phase"]
@@ -154,13 +186,20 @@ def markdown(summaries: list[dict[str, Any]], speed: dict[str, dict[str, Any]]) 
             f"{100 * s['missing_knee_rate']:.1f} % |"
         )
     if speed:
-        lines += ["", "### Vitesse", "", "| Modèle | CPU 2 threads, pose seule | CPU, avec détecteur | GPU DirectML, pose seule |",
-                  "| --- | --- | --- | --- |"]
+        lines += [
+            "",
+            "### Vitesse",
+            "",
+            "| Modèle | CPU 2 threads, pose seule | CPU, avec détecteur | GPU DirectML, pose seule |",
+            "| --- | --- | --- | --- |",
+        ]
         for model in MODEL_ORDER:
             sp = speed.get(model, {})
-            def f(key: str) -> str:
+
+            def f(key: str, sp: dict[str, Any] = sp) -> str:
                 v = sp.get(key)
                 return f"{v['median']:.0f} ms ({v['fps']:.0f} img/s)" if v else "–"
+
             lines.append(f"| {model} | {f('cpu_pose')} | {f('cpu_full')} | {f('dml_pose')} |")
     return "\n".join(lines)
 
@@ -182,8 +221,9 @@ def main() -> None:
     files = {p.name.split("__")[1]: p for p in RESULTS.glob("zenodo__*__cpu__perturb.json")}
     summaries = [summarise(files[m], kf) for m in MODEL_ORDER if m in files]
     speed = load_speed()
-    (RESULTS / "summary.json").write_text(json.dumps({"zenodo": summaries, "speed": speed}, indent=2),
-                                          encoding="utf-8")
+    (RESULTS / "summary.json").write_text(
+        json.dumps({"zenodo": summaries, "speed": speed}, indent=2), encoding="utf-8"
+    )
     text = markdown(summaries, speed)
     (RESULTS / "summary.md").write_text(text, encoding="utf-8")
     print(text)

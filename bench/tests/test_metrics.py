@@ -47,8 +47,11 @@ def synthetic_track(seconds: float = 10.0, noise_px: float = 0.0, seed: int = 0)
     xy = np.full((ts.size, NUM_KEYPOINTS, 2), np.nan)
     conf = np.zeros((ts.size, NUM_KEYPOINTS))
     for kp, pts in {
-        Kp.R_HIP: hip, Kp.R_KNEE: knee, Kp.R_ANKLE: ankle,
-        Kp.R_SHOULDER: shoulder, Kp.R_TOE: ankle + np.array([120.0, 20.0]),
+        Kp.R_HIP: hip,
+        Kp.R_KNEE: knee,
+        Kp.R_ANKLE: ankle,
+        Kp.R_SHOULDER: shoulder,
+        Kp.R_TOE: ankle + np.array([120.0, 20.0]),
     }.items():
         xy[:, kp] = pts + rng.normal(0, noise_px, pts.shape)
         conf[:, kp] = 0.9

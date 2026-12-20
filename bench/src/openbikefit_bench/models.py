@@ -100,7 +100,9 @@ def affine_crop(
         scale[1] = scale[0] / aspect
     else:
         scale[0] = scale[1] * aspect
-    src = np.float32([center - scale / 2, center + [scale[0] / 2, -scale[1] / 2], center + scale / 2])
+    src = np.float32(
+        [center - scale / 2, center + [scale[0] / 2, -scale[1] / 2], center + scale / 2]
+    )
     dst = np.float32([[0, 0], [w, 0], [w, h]])
     matrix = cv2.getAffineTransform(src, dst)
     crop = cv2.warpAffine(image, matrix, (w, h), flags=cv2.INTER_LINEAR)
@@ -211,7 +213,9 @@ class MediaPipePose:
     def __call__(self, image: Image) -> Pose:
         import mediapipe as mp
 
-        rgb = mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(image[:, :, ::-1]))
+        rgb = mp.Image(
+            image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(image[:, :, ::-1])
+        )
         if self.video:
             self._ts_ms += 33  # must increase strictly; real timestamps live in the Track
             result = self.landmarker.detect_for_video(rgb, self._ts_ms)
