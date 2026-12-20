@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "pnpm gen:api && tsc --noEmit && vite build",
     "preview": "vite preview",
-    "gen:api": "openapi-typescript ../../contracts/openapi.json -o src/shared/api/schema.gen.ts",
+    "gen:api": "openapi-typescript ../../contracts/openapi.json --default-non-nullable false -o src/shared/api/schema.gen.ts",
     "typecheck": "pnpm gen:api && tsc --noEmit",
     "lint": "pnpm gen:api && eslint . --max-warnings 0",
     "format": "prettier --write src",

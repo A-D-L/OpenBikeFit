@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { createMemoryRouter, NavLink, Outlet, RouterProvider, type RouteObject } from "react-router";
 
 import { AnalyzePage } from "./features/analyze/AnalyzePage";
+import { BikesPage } from "./features/bikes/BikesPage";
+import { PositionHistoryPage } from "./features/bikes/PositionHistoryPage";
 import { LivePage } from "./features/live/LivePage";
 import { SessionPage } from "./features/session/SessionPage";
 import { SessionsPage } from "./features/sessions/SessionsPage";
@@ -22,6 +24,7 @@ function Shell() {
           {t("nav.sessions")}
         </NavLink>
         <NavLink to="/analyze">{t("nav.analyze")}</NavLink>
+        <NavLink to="/bikes">{t("nav.bikes")}</NavLink>
         <NavLink to="/live">{t("nav.live")}</NavLink>
         <NavLink to="/settings">{t("nav.settings")}</NavLink>
         <p className="disclaimer">{t("app.disclaimer")}</p>
@@ -49,6 +52,8 @@ export const routes: RouteObject[] = [
       { index: true, element: <SessionsPage /> },
       { path: "analyze", element: <AnalyzePage /> },
       { path: "sessions/:sessionId", element: <SessionPage /> },
+      { path: "bikes", element: <BikesPage /> },
+      { path: "positions/:positionId", element: <PositionHistoryPage /> },
       { path: "live", element: <LivePage /> },
       { path: "settings", element: <SettingsPage /> },
     ],

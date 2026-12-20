@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 import { useEngine } from "../../shared/api/context";
 import { isTauri } from "../../shared/api/engine";
 import type { AnalyzeRequest } from "../../shared/api/types";
+import { formatNumber } from "../../shared/format";
+import { CalibrationPanel } from "../calibration/CalibrationPanel";
 
 const JOB_POLL_MS = 400;
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "avi", "mkv", "webm"];
@@ -32,9 +34,16 @@ export function AnalyzePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: engine.profiles });
+  const bikes = useQuery({ queryKey: ["bikes"], queryFn: engine.bikes });
+  const [params] = useSearchParams();
+  const sessionId = params.get("session");
 
   const [videoPath, setVideoPath] = useState("");
-  const [view, setView] = useState<"left" | "right">("left");
+  const [view, setView] = useState<"left" | "right">(
+    params.get("view") === "right" ? "right" : "left",
+  );
+  const [positionId, setPositionId] = useState(params.get("position") ?? "");
+  const [calibrating, setCalibrating] = useState(false);
   const [profileId, setProfileId] = useState("road-endurance");
   const [scale, setScale] = useState("");
   const [keepVideo, setKeepVideo] = useState(true);
@@ -73,6 +82,8 @@ export function AnalyzePage() {
       profile_id: profileId,
       mm_per_px: parseScale(scale),
       keep_video: keepVideo,
+      session_id: sessionId,
+      position_id: sessionId === null && positionId !== "" ? positionId : null,
     });
   };
 
@@ -84,6 +95,7 @@ export function AnalyzePage() {
     <form className="stack" onSubmit={submit} style={{ maxWidth: 640 }}>
       <h1>{t("analyze.title")}</h1>
       <p className="muted">{t("analyze.intro")}</p>
+      {sessionId && <p className="card">{t("analyze.addingTo")}</p>}
 
       <label>
         {t("analyze.file")}
@@ -145,6 +157,28 @@ export function AnalyzePage() {
         </select>
       </label>
 
+      {sessionId === null && (
+        <label>
+          {t("analyze.position")}
+          <select
+            value={positionId}
+            onChange={(e) => {
+              setPositionId(e.target.value);
+            }}
+          >
+            <option value="">{t("analyze.noPosition")}</option>
+            {(bikes.data ?? []).flatMap((b) =>
+              b.positions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {b.name} · {p.name}
+                </option>
+              )),
+            )}
+          </select>
+          <span className="muted">{t("analyze.positionHelp")}</span>
+        </label>
+      )}
+
       <label>
         {t("analyze.scale")}
         <input
@@ -156,6 +190,29 @@ export function AnalyzePage() {
         />
         <span className="muted">{t("analyze.scaleHelp")}</span>
       </label>
+      <div>
+        <button
+          type="button"
+          disabled={videoPath === ""}
+          onClick={() => {
+            setCalibrating((v) => !v);
+          }}
+        >
+          {t("analyze.calibrate")}
+        </button>
+      </div>
+      {calibrating && (
+        <CalibrationPanel
+          source={{ kind: "file", path: videoPath }}
+          onApply={(mmPerPx) => {
+            setScale(formatNumber(mmPerPx, 4));
+            setCalibrating(false);
+          }}
+          onClose={() => {
+            setCalibrating(false);
+          }}
+        />
+      )}
 
       <label className="inline">
         <input

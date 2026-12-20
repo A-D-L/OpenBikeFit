@@ -90,6 +90,10 @@ class AnalyzeRequest(Model):
     revision_id: str | None = Field(
         default=None, description="Bike settings the new session was measured with"
     )
+    position_id: str | None = Field(
+        default=None,
+        description="Measure this position with its latest settings (created empty if none)",
+    )
 
 
 class ReanalyzeRequest(Model):

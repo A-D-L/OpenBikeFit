@@ -1,15 +1,15 @@
 {
   "session": {
-    "id": "562e76c76fdb446c809fa47f668b3add",
-    "created_at": "2026-12-20T14:42:10.324518Z",
+    "id": "f3f3256893e34500aca1fa63f81c026b",
+    "created_at": "2026-12-20T14:46:34.219230Z",
     "note": "",
-    "revision_id": null
+    "revision_id": "5c9d7ad2f23c4b688c3f1439c25db337"
   },
   "captures": [
     {
-      "id": "fca1ab209f7d42718d60389579bc8ecb",
+      "id": "08f44aaa46634cbab78be49a2b3c1d2e",
       "view": "left",
-      "created_at": "2026-12-20T14:42:10.340398Z",
+      "created_at": "2026-12-20T14:46:34.219230Z",
       "camera": {
         "device": "file:avi",
         "width": 1600,
@@ -18,7 +18,7 @@
         "mm_per_px": 0.5
       },
       "has_video": true,
-      "track_id": "c121c69bfe034cff9a131fcaec81fc8d",
+      "track_id": "f3a742ae791a46fbb4bb648734000117",
       "analysis": {
         "algorithm_version": "1.0.0",
         "side": "left",
@@ -188,6 +188,15 @@
       }
     }
   ],
-  "revision": null,
+  "revision": {
+    "id": "5c9d7ad2f23c4b688c3f1439c25db337",
+    "position_id": "af60ea1acd0448e995845a6f7024caa5",
+    "created_at": "2026-12-20T14:46:32.288861Z",
+    "settings": {
+      "crank_length": 172.5,
+      "saddle_height": 726.0
+    },
+    "note": ""
+  },
   "asymmetry": []
 }

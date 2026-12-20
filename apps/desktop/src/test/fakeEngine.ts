@@ -2,12 +2,24 @@
 // (simulated mode): regenerate them with `just ui-fixtures`.
 import { EngineClient } from "../shared/api/client";
 import { fromPort } from "../shared/api/engine";
-import type { ProfileOut, SessionDetailOut } from "../shared/api/types";
+import type {
+  BikeOut,
+  PositionHistoryOut,
+  ProfileOut,
+  SessionDetailOut,
+  SettingOut,
+} from "../shared/api/types";
+import bikeSettings from "./fixtures/bike-settings.json";
+import bikes from "./fixtures/bikes.json";
+import history from "./fixtures/history.json";
 import profiles from "./fixtures/profiles.json";
 import session from "./fixtures/session.json";
 
 export const SESSION = session as unknown as SessionDetailOut;
 export const PROFILES = profiles as unknown as ProfileOut[];
+export const BIKES = bikes as unknown as BikeOut[];
+export const HISTORY = history as unknown as PositionHistoryOut;
+export const BIKE_SETTINGS = bikeSettings as unknown as SettingOut[];
 
 export interface Recorded {
   method: string;
@@ -24,6 +36,9 @@ export function fakeEngine(overrides: Record<string, Handler> = {}) {
     "GET /sessions": () => ({ status: 200, body: [SESSION.session] }),
     [`GET /sessions/${SESSION.session.id}`]: () => ({ status: 200, body: SESSION }),
     "GET /profiles": () => ({ status: 200, body: PROFILES }),
+    "GET /bikes": () => ({ status: 200, body: BIKES }),
+    "GET /bike-settings": () => ({ status: 200, body: BIKE_SETTINGS }),
+    [`GET /positions/${HISTORY.position.id}/history`]: () => ({ status: 200, body: HISTORY }),
     ...overrides,
   };
   const fetchImpl = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {

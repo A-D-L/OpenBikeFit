@@ -1,0 +1,464 @@
+{
+  "bike": {
+    "id": "1094380097954431856d67bf9daa62e3",
+    "name": "Route",
+    "created_at": "2026-12-20T14:46:30.293957Z",
+    "positions": [
+      {
+        "id": "af60ea1acd0448e995845a6f7024caa5",
+        "bike_id": "1094380097954431856d67bf9daa62e3",
+        "name": "Cocottes",
+        "kind": "hoods"
+      }
+    ]
+  },
+  "position": {
+    "id": "af60ea1acd0448e995845a6f7024caa5",
+    "bike_id": "1094380097954431856d67bf9daa62e3",
+    "name": "Cocottes",
+    "kind": "hoods"
+  },
+  "entries": [
+    {
+      "revision": {
+        "id": "16a30e7919424a2e839d069137a1e65f",
+        "position_id": "af60ea1acd0448e995845a6f7024caa5",
+        "created_at": "2026-12-20T14:46:30.293957Z",
+        "settings": {
+          "crank_length": 172.5,
+          "saddle_height": 720.0
+        },
+        "note": ""
+      },
+      "adjustment": {},
+      "sessions": [
+        {
+          "session": {
+            "id": "9cd69bece4ff4bd190d6362995ffdafd",
+            "created_at": "2026-12-20T14:46:32.185564Z",
+            "note": "",
+            "revision_id": "16a30e7919424a2e839d069137a1e65f"
+          },
+          "analysis": {
+            "algorithm_version": "1.0.0",
+            "side": "left",
+            "frames": 300,
+            "duration_s": 9.966666666666667,
+            "fps": 30.000000000000107,
+            "strokes": 15,
+            "cadence_rpm": 89.99999999999999,
+            "bdc_indices": [
+              4,
+              24,
+              44,
+              64,
+              84
+            ],
+            "metrics": {
+              "knee_bdc_flexion": {
+                "name": "knee_bdc_flexion",
+                "unit": "deg",
+                "median": 36.42246711882774,
+                "sd": 3.311028947966392e-14,
+                "n": 15,
+                "values": [
+                  36.42246711882774,
+                  36.42246711882774,
+                  36.42246711882771,
+                  36.42246711882771,
+                  36.42246711882771
+                ]
+              },
+              "knee_tdc_flexion": {
+                "name": "knee_tdc_flexion",
+                "unit": "deg",
+                "median": 114.51006371118127,
+                "sd": 2.3648291697152323e-14,
+                "n": 14,
+                "values": [
+                  114.51006371118127,
+                  114.51006371118127,
+                  114.51006371118129,
+                  114.51006371118129,
+                  114.51006371118129
+                ]
+              },
+              "hip_closed_angle": {
+                "name": "hip_closed_angle",
+                "unit": "deg",
+                "median": 51.73294049577071,
+                "sd": 2.1224991366059295e-14,
+                "n": 14,
+                "values": [
+                  51.7329404957707,
+                  51.732940495770706,
+                  51.732940495770706,
+                  51.732940495770706,
+                  51.73294049577071
+                ]
+              },
+              "back_angle": {
+                "name": "back_angle",
+                "unit": "deg",
+                "median": 40.0,
+                "sd": 0.0,
+                "n": 300,
+                "values": [
+                  40.0,
+                  40.0,
+                  40.0,
+                  40.0,
+                  40.0
+                ]
+              },
+              "elbow_flexion": {
+                "name": "elbow_flexion",
+                "unit": "deg",
+                "median": 20.00000000000003,
+                "sd": 3.558649712478494e-15,
+                "n": 300,
+                "values": [
+                  20.00000000000003,
+                  20.00000000000003,
+                  20.00000000000003,
+                  20.00000000000003,
+                  20.00000000000003
+                ]
+              },
+              "ankle_bdc_angle": {
+                "name": "ankle_bdc_angle",
+                "unit": "deg",
+                "median": 104.51030136704827,
+                "sd": 4.80414573035271e-14,
+                "n": 15,
+                "values": [
+                  104.51030136704826,
+                  104.51030136704826,
+                  104.51030136704829,
+                  104.51030136704827,
+                  104.51030136704827
+                ]
+              },
+              "ankle_range_of_motion": {
+                "name": "ankle_range_of_motion",
+                "unit": "deg",
+                "median": 50.648020260487115,
+                "sd": 2.281239730965363e-14,
+                "n": 14,
+                "values": [
+                  50.6480202604871,
+                  50.648020260487115,
+                  50.648020260487115,
+                  50.648020260487115,
+                  50.648020260487115
+                ]
+              }
+            },
+            "quality": {
+              "score": 0.9411764705882353,
+              "level": "high",
+              "components": {
+                "keypoints": 1.0,
+                "repeatability": 1.0,
+                "strokes": 0.7058823529411765,
+                "framing": 1.0
+              },
+              "issues": [],
+              "can_recommend": true
+            },
+            "findings": [
+              {
+                "metric": "knee_bdc_flexion",
+                "value": 36.42246711882774,
+                "low": 33.0,
+                "high": 43.0,
+                "verdict": "in_range",
+                "distance_to_edge": 3.42246711882774
+              },
+              {
+                "metric": "back_angle",
+                "value": 40.0,
+                "low": 40.0,
+                "high": 55.0,
+                "verdict": "in_range",
+                "distance_to_edge": 0.0
+              },
+              {
+                "metric": "elbow_flexion",
+                "value": 20.00000000000003,
+                "low": 15.0,
+                "high": 30.0,
+                "verdict": "in_range",
+                "distance_to_edge": 5.000000000000028
+              }
+            ],
+            "recommendations": [
+              {
+                "kind": "saddle_height",
+                "change_mm": 0.0,
+                "direction": 0,
+                "current_value": 36.42246711882774,
+                "target_value": 36.42246711882774,
+                "rationale": "knee_in_range"
+              }
+            ],
+            "thigh_px": 420.0,
+            "shin_px": 410.0,
+            "knee_jitter_deg": 0.054130890222347766
+          }
+        }
+      ],
+      "changes": []
+    },
+    {
+      "revision": {
+        "id": "5c9d7ad2f23c4b688c3f1439c25db337",
+        "position_id": "af60ea1acd0448e995845a6f7024caa5",
+        "created_at": "2026-12-20T14:46:32.288861Z",
+        "settings": {
+          "crank_length": 172.5,
+          "saddle_height": 726.0
+        },
+        "note": ""
+      },
+      "adjustment": {
+        "saddle_height": 6.0
+      },
+      "sessions": [
+        {
+          "session": {
+            "id": "f3f3256893e34500aca1fa63f81c026b",
+            "created_at": "2026-12-20T14:46:34.219230Z",
+            "note": "",
+            "revision_id": "5c9d7ad2f23c4b688c3f1439c25db337"
+          },
+          "analysis": {
+            "algorithm_version": "1.0.0",
+            "side": "left",
+            "frames": 300,
+            "duration_s": 9.966666666666667,
+            "fps": 30.000000000000107,
+            "strokes": 15,
+            "cadence_rpm": 89.99999999999999,
+            "bdc_indices": [
+              4,
+              24,
+              44,
+              64,
+              84
+            ],
+            "metrics": {
+              "knee_bdc_flexion": {
+                "name": "knee_bdc_flexion",
+                "unit": "deg",
+                "median": 36.42246711882774,
+                "sd": 3.311028947966392e-14,
+                "n": 15,
+                "values": [
+                  36.42246711882774,
+                  36.42246711882774,
+                  36.42246711882771,
+                  36.42246711882771,
+                  36.42246711882771
+                ]
+              },
+              "knee_tdc_flexion": {
+                "name": "knee_tdc_flexion",
+                "unit": "deg",
+                "median": 114.51006371118127,
+                "sd": 2.3648291697152323e-14,
+                "n": 14,
+                "values": [
+                  114.51006371118127,
+                  114.51006371118127,
+                  114.51006371118129,
+                  114.51006371118129,
+                  114.51006371118129
+                ]
+              },
+              "hip_closed_angle": {
+                "name": "hip_closed_angle",
+                "unit": "deg",
+                "median": 51.73294049577071,
+                "sd": 2.1224991366059295e-14,
+                "n": 14,
+                "values": [
+                  51.7329404957707,
+                  51.732940495770706,
+                  51.732940495770706,
+                  51.732940495770706,
+                  51.73294049577071
+                ]
+              },
+              "back_angle": {
+                "name": "back_angle",
+                "unit": "deg",
+                "median": 40.0,
+                "sd": 0.0,
+                "n": 300,
+                "values": [
+                  40.0,
+                  40.0,
+                  40.0,
+                  40.0,
+                  40.0
+                ]
+              },
+              "elbow_flexion": {
+                "name": "elbow_flexion",
+                "unit": "deg",
+                "median": 20.00000000000003,
+                "sd": 3.558649712478494e-15,
+                "n": 300,
+                "values": [
+                  20.00000000000003,
+                  20.00000000000003,
+                  20.00000000000003,
+                  20.00000000000003,
+                  20.00000000000003
+                ]
+              },
+              "ankle_bdc_angle": {
+                "name": "ankle_bdc_angle",
+                "unit": "deg",
+                "median": 104.51030136704827,
+                "sd": 4.80414573035271e-14,
+                "n": 15,
+                "values": [
+                  104.51030136704826,
+                  104.51030136704826,
+                  104.51030136704829,
+                  104.51030136704827,
+                  104.51030136704827
+                ]
+              },
+              "ankle_range_of_motion": {
+                "name": "ankle_range_of_motion",
+                "unit": "deg",
+                "median": 50.648020260487115,
+                "sd": 2.281239730965363e-14,
+                "n": 14,
+                "values": [
+                  50.6480202604871,
+                  50.648020260487115,
+                  50.648020260487115,
+                  50.648020260487115,
+                  50.648020260487115
+                ]
+              }
+            },
+            "quality": {
+              "score": 0.9411764705882353,
+              "level": "high",
+              "components": {
+                "keypoints": 1.0,
+                "repeatability": 1.0,
+                "strokes": 0.7058823529411765,
+                "framing": 1.0
+              },
+              "issues": [],
+              "can_recommend": true
+            },
+            "findings": [
+              {
+                "metric": "knee_bdc_flexion",
+                "value": 36.42246711882774,
+                "low": 33.0,
+                "high": 43.0,
+                "verdict": "in_range",
+                "distance_to_edge": 3.42246711882774
+              },
+              {
+                "metric": "back_angle",
+                "value": 40.0,
+                "low": 40.0,
+                "high": 55.0,
+                "verdict": "in_range",
+                "distance_to_edge": 0.0
+              },
+              {
+                "metric": "elbow_flexion",
+                "value": 20.00000000000003,
+                "low": 15.0,
+                "high": 30.0,
+                "verdict": "in_range",
+                "distance_to_edge": 5.000000000000028
+              }
+            ],
+            "recommendations": [
+              {
+                "kind": "saddle_height",
+                "change_mm": 0.0,
+                "direction": 0,
+                "current_value": 36.42246711882774,
+                "target_value": 36.42246711882774,
+                "rationale": "knee_in_range"
+              }
+            ],
+            "thigh_px": 420.0,
+            "shin_px": 410.0,
+            "knee_jitter_deg": 0.054130890222347766
+          }
+        }
+      ],
+      "changes": [
+        {
+          "metric": "ankle_bdc_angle",
+          "before": 104.51030136704827,
+          "after": 104.51030136704827,
+          "change": 0.0,
+          "threshold": 3.0,
+          "notable": false
+        },
+        {
+          "metric": "ankle_range_of_motion",
+          "before": 50.648020260487115,
+          "after": 50.648020260487115,
+          "change": 0.0,
+          "threshold": 3.0,
+          "notable": false
+        },
+        {
+          "metric": "back_angle",
+          "before": 40.0,
+          "after": 40.0,
+          "change": 0.0,
+          "threshold": 3.0,
+          "notable": false
+        },
+        {
+          "metric": "elbow_flexion",
+          "before": 20.00000000000003,
+          "after": 20.00000000000003,
+          "change": 0.0,
+          "threshold": 3.0,
+          "notable": false
+        },
+        {
+          "metric": "hip_closed_angle",
+          "before": 51.73294049577071,
+          "after": 51.73294049577071,
+          "change": 0.0,
+          "threshold": 3.0,
+          "notable": false
+        },
+        {
+          "metric": "knee_bdc_flexion",
+          "before": 36.42246711882774,
+          "after": 36.42246711882774,
+          "change": 0.0,
+          "threshold": 3.0,
+          "notable": false
+        },
+        {
+          "metric": "knee_tdc_flexion",
+          "before": 114.51006371118127,
+          "after": 114.51006371118127,
+          "change": 0.0,
+          "threshold": 3.0,
+          "notable": false
+        }
+      ]
+    }
+  ]
+}

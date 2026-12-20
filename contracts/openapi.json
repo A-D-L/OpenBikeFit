@@ -162,6 +162,18 @@
             ],
             "title": "Mm Per Px"
           },
+          "position_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Measure this position with its latest settings (created empty if none)",
+            "title": "Position Id"
+          },
           "profile_id": {
             "default": "road-endurance",
             "title": "Profile Id",
@@ -2646,6 +2658,87 @@
           }
         },
         "summary": "Calibration Scale"
+      }
+    },
+    "/captures/{capture_id}/frame": {
+      "get": {
+        "operationId": "capture_frame_captures__capture_id__frame_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "capture_id",
+            "required": true,
+            "schema": {
+              "title": "Capture Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "t_s",
+            "required": false,
+            "schema": {
+              "default": 0.0,
+              "title": "T S",
+              "type": "number"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/jpeg": {}
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Capture Frame"
       }
     },
     "/captures/{capture_id}/reanalyze": {

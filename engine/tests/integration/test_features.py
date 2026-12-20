@@ -72,6 +72,10 @@ def test_reanalyze_with_a_scale_then_another_profile(
     detail = client.get(f"/sessions/{job['session_id']}", headers=AUTH).json()
     assert detail["captures"][0]["camera"]["mm_per_px"] == 0.5  # scale kept
 
+    frame = client.get(f"/captures/{capture_id}/frame?t_s=1", headers=AUTH)
+    assert frame.status_code == 200
+    assert frame.headers["x-frame-height"] == "1200"
+
     removed = client.post(
         f"/captures/{capture_id}/reanalyze", headers=AUTH, json={"mm_per_px": None}
     ).json()
@@ -104,12 +108,13 @@ def test_bikes_positions_and_history(
         json={"settings": {"saddle_height": 720, "crank_length": 172.5}, "note": "départ"},
     ).json()
     analyse(client, wait_job, full_video, revision_id=before["id"], mm_per_px=0.5)
-    after = client.post(
+    client.post(
         f"/positions/{position}/revisions",
         headers=AUTH,
         json={"settings": {"saddle_height": 726, "crank_length": 172.5}},
     ).json()
-    job = analyse(client, wait_job, full_video, revision_id=after["id"], mm_per_px=0.5)
+    # Measuring "the position" uses its latest settings.
+    job = analyse(client, wait_job, full_video, position_id=position, mm_per_px=0.5)
 
     detail = client.get(f"/sessions/{job['session_id']}", headers=AUTH).json()
     assert detail["revision"]["settings"]["saddle_height"] == 726
@@ -131,6 +136,12 @@ def test_bikes_positions_and_history(
     )
     assert bad.status_code == 422
     assert bad.json()["code"] == "invalid_settings"
+
+    # A position without settings yet gets an empty revision when measured.
+    analyse(client, wait_job, full_video, position_id=drops["id"])
+    (entry,) = client.get(f"/positions/{drops['id']}/history", headers=AUTH).json()["entries"]
+    assert entry["revision"]["settings"] == {}
+    assert len(entry["sessions"]) == 1
     unknown = client.post(
         "/analyses",
         headers=AUTH,

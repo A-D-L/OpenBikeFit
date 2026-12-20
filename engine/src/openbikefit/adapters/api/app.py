@@ -239,6 +239,18 @@ def _existing_video(video_path: str) -> Path:
     return path
 
 
+def _frame_response(frame: StillFrame) -> Response:
+    headers = {
+        "X-Frame-Width": str(frame.width),
+        "X-Frame-Height": str(frame.height),
+        "X-Frame-Time": f"{frame.ts_s:.3f}",
+        "Cache-Control": "no-store",
+    }
+    if frame.duration_s is not None:
+        headers["X-Video-Duration"] = f"{frame.duration_s:.3f}"
+    return Response(frame.jpeg, media_type="image/jpeg", headers=headers)
+
+
 def _live_out(st: LiveStatus) -> s.LiveStatusOut:
     return s.LiveStatusOut(
         running=st.running,
@@ -271,6 +283,7 @@ def create_app(svc: Services) -> FastAPI:
         allow_origins=sorted(ALLOWED_ORIGINS | svc.extra_origins),
         allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["X-Frame-Width", "X-Frame-Height", "X-Frame-Time", "X-Video-Duration"],
     )
     app.add_middleware(HostGuard)
 
@@ -335,6 +348,10 @@ def create_app(svc: Services) -> FastAPI:
     def start_analysis(body: s.AnalyzeRequest) -> s.JobOut:  # pyright: ignore[reportUnusedFunction]
         path = _existing_video(body.video_path)
         svc.profiles.get(body.profile_id)
+        revision_id = body.revision_id
+        if revision_id is None and body.position_id is not None:
+            latest = svc.bikes.latest_revision(body.position_id)
+            revision_id = (latest or svc.bikes.add_revision(body.position_id, {})).id
         job = svc.jobs.submit(
             AnalyzeVideoRequest(
                 video_path=path,
@@ -344,7 +361,7 @@ def create_app(svc: Services) -> FastAPI:
                 mm_per_px=body.mm_per_px,
                 keep_video=body.keep_video,
                 session_id=body.session_id,
-                revision_id=body.revision_id,
+                revision_id=revision_id,
             )
         )
         return _job_out(job)
@@ -374,16 +391,19 @@ def create_app(svc: Services) -> FastAPI:
         responses={200: {"content": {"image/jpeg": {}}}},
     )
     def video_frame(body: s.FrameRequest) -> Response:  # pyright: ignore[reportUnusedFunction]
-        frame = svc.read_frame(_existing_video(body.video_path), body.t_s)
-        headers = {
-            "X-Frame-Width": str(frame.width),
-            "X-Frame-Height": str(frame.height),
-            "X-Frame-Time": f"{frame.ts_s:.3f}",
-            "Cache-Control": "no-store",
-        }
-        if frame.duration_s is not None:
-            headers["X-Video-Duration"] = f"{frame.duration_s:.3f}"
-        return Response(frame.jpeg, media_type="image/jpeg", headers=headers)
+        return _frame_response(svc.read_frame(_existing_video(body.video_path), body.t_s))
+
+    @app.get(
+        "/captures/{capture_id}/frame",
+        dependencies=protected,
+        response_class=Response,
+        responses={200: {"content": {"image/jpeg": {}}}},
+    )
+    def capture_frame(capture_id: str, t_s: float = 0.0) -> Response:  # pyright: ignore[reportUnusedFunction]
+        path = svc.video_path(capture_id)
+        if path is None:
+            raise NotFoundError(f"capture {capture_id} has no stored video")
+        return _frame_response(svc.read_frame(path, max(0.0, t_s)))
 
     @app.post("/calibration/scale", response_model=s.ScaleOut, dependencies=protected)
     def calibration_scale(body: s.ScaleRequest) -> s.ScaleOut:  # pyright: ignore[reportUnusedFunction]

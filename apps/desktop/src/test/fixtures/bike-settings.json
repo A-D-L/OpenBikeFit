@@ -1,0 +1,38 @@
+[
+  {
+    "key": "saddle_height",
+    "unit": "mm"
+  },
+  {
+    "key": "saddle_setback",
+    "unit": "mm"
+  },
+  {
+    "key": "saddle_tilt",
+    "unit": "deg"
+  },
+  {
+    "key": "crank_length",
+    "unit": "mm"
+  },
+  {
+    "key": "stem_length",
+    "unit": "mm"
+  },
+  {
+    "key": "stem_angle",
+    "unit": "deg"
+  },
+  {
+    "key": "spacers",
+    "unit": "mm"
+  },
+  {
+    "key": "handlebar_reach",
+    "unit": "mm"
+  },
+  {
+    "key": "handlebar_drop",
+    "unit": "mm"
+  }
+]

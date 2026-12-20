@@ -1,0 +1,15 @@
+[
+  {
+    "id": "1094380097954431856d67bf9daa62e3",
+    "name": "Route",
+    "created_at": "2026-12-20T14:46:30.293957Z",
+    "positions": [
+      {
+        "id": "af60ea1acd0448e995845a6f7024caa5",
+        "bike_id": "1094380097954431856d67bf9daa62e3",
+        "name": "Cocottes",
+        "kind": "hoods"
+      }
+    ]
+  }
+]

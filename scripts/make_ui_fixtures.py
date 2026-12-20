@@ -42,25 +42,49 @@ def main() -> None:
     auth = {"Authorization": "Bearer fixtures"}
     app = create_app(build_services(config, "fixtures"))
     with TestClient(app, base_url="http://127.0.0.1") as client:
-        body = {"video_path": str(video), "mm_per_px": 0.5}
-        job = client.post("/analyses", headers=auth, json=body).json()
-        while True:
-            job = client.get(f"/jobs/{job['id']}", headers=auth).json()
-            if job["status"] in ("done", "failed"):
-                break
-            time.sleep(0.1)
-        if job["status"] != "done":
-            raise SystemExit(f"analysis failed: {job['error']}")
+
+        def analyse(**extra: object) -> dict[str, object]:
+            body = {"video_path": str(video), "mm_per_px": 0.5, **extra}
+            job = client.post("/analyses", headers=auth, json=body).json()
+            while True:
+                job = client.get(f"/jobs/{job['id']}", headers=auth).json()
+                if job["status"] in ("done", "failed"):
+                    break
+                time.sleep(0.1)
+            if job["status"] != "done":
+                raise SystemExit(f"analysis failed: {job['error']}")
+            return job
+
+        bike = client.post("/bikes", headers=auth, json={"name": "Route"}).json()
+        position = bike["positions"][0]["id"]
+        for height in (720, 726):
+            client.post(
+                f"/positions/{position}/revisions",
+                headers=auth,
+                json={"settings": {"saddle_height": height, "crank_length": 172.5}},
+            )
+            job = analyse(position_id=position)
         detail = client.get(f"/sessions/{job['session_id']}", headers=auth).json()
         profiles = client.get("/profiles", headers=auth).json()
+        bikes = client.get("/bikes", headers=auth).json()
+        history = client.get(f"/positions/{position}/history", headers=auth).json()
+        settings = client.get("/bike-settings", headers=auth).json()
 
-    for capture in detail["captures"]:
-        analysis = capture["analysis"]
+    analyses = [c["analysis"] for c in detail["captures"]]
+    analyses += [s["analysis"] for e in history["entries"] for s in e["sessions"]]
+    for analysis in analyses:
         analysis["bdc_indices"] = analysis["bdc_indices"][:KEEP_VALUES]
         for metric in analysis["metrics"].values():
             metric["values"] = metric["values"][:KEEP_VALUES]
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, data in (("session.json", detail), ("profiles.json", profiles)):
+    files = {
+        "session.json": detail,
+        "profiles.json": profiles,
+        "bikes.json": bikes,
+        "history.json": history,
+        "bike-settings.json": settings,
+    }
+    for name, data in files.items():
         (OUT / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(OUT / name)
 

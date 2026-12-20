@@ -10,7 +10,8 @@
     "sessions": "Séances",
     "analyze": "Analyser une vidéo",
     "live": "Direct",
-    "settings": "Réglages"
+    "settings": "Réglages",
+    "bikes": "Vélos"
   },
   "sessions": {
     "title": "Séances",
@@ -33,7 +34,12 @@
     "keepVideo": "Garder la vidéo sur cet ordinateur",
     "start": "Lancer l'analyse",
     "running": "Analyse en cours… {{percent}} %",
-    "failed": "L'analyse a échoué : {{error}}"
+    "failed": "L'analyse a échoué : {{error}}",
+    "position": "Vélo et position (facultatif)",
+    "noPosition": "Aucune",
+    "positionHelp": "La séance est rattachée aux derniers réglages enregistrés pour cette position.",
+    "calibrate": "Calibrer à partir de la vidéo",
+    "addingTo": "Ajout d'une vue à la séance existante."
   },
   "session": {
     "title": "Séance du {{date}}",
@@ -44,7 +50,15 @@
     "confirmDelete": "Supprimer définitivement cette séance et ses mesures ?",
     "strokes": "{{count}} coups de pédale",
     "cadence": "{{rpm}} tr/min",
-    "side": "Côté {{side}}"
+    "side": "Côté {{side}}",
+    "addSide": "Ajouter l'autre côté",
+    "export": "Exporter (JSON)",
+    "settingsTitle": "Réglages du vélo pendant cette séance",
+    "noSettings": "Aucun réglage enregistré.",
+    "recalibrate": "Calibrer l'échelle",
+    "changeProfile": "Profil de fit",
+    "reanalyzing": "Nouvelle analyse…",
+    "viewTitle": "Vue {{view}}"
   },
   "metric": {
     "knee_bdc_flexion": "Flexion du genou au point mort bas",
@@ -118,6 +132,75 @@
   "common": {
     "deg": "°",
     "error": "Erreur : {{message}}",
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "cancel": "Annuler"
+  },
+  "asymmetry": {
+    "title": "Asymétrie gauche / droite",
+    "help": "Droite moins gauche. Un écart n'est signalé que s'il dépasse l'incertitude de la mesure.",
+    "notable": "Écart réel",
+    "noise": "Dans l'incertitude",
+    "row": "Gauche {{before}}° · droite {{after}}° · écart {{change}}° (seuil {{threshold}}°)"
+  },
+  "bikes": {
+    "title": "Vélos",
+    "intro": "Enregistrez vos réglages à chaque changement : l'historique montre l'effet de chaque ajustement sur vos mesures.",
+    "empty": "Aucun vélo pour l'instant.",
+    "name": "Nom du vélo",
+    "add": "Ajouter le vélo",
+    "addPosition": "Ajouter une position",
+    "positionName": "Nom de la position",
+    "kind": "Type",
+    "kinds": {
+      "hoods": "Cocottes",
+      "drops": "Bas du cintre",
+      "aero": "Prolongateurs",
+      "tops": "Haut du cintre"
+    },
+    "history": "Historique",
+    "delete": "Supprimer le vélo",
+    "confirmDelete": "Supprimer ce vélo, ses positions et l'historique de ses réglages ? Les séances sont conservées."
+  },
+  "history": {
+    "title": "{{bike}} · {{position}}",
+    "empty": "Aucun réglage enregistré pour cette position.",
+    "newRevision": "Enregistrer de nouveaux réglages",
+    "note": "Note (facultatif)",
+    "save": "Enregistrer",
+    "measure": "Mesurer avec ces réglages",
+    "revision": "Réglages du {{date}}",
+    "changed": "Modifié depuis la fois précédente",
+    "unchanged": "Aucun réglage modifié.",
+    "sessions": "Séances",
+    "noSession": "Pas encore de mesure avec ces réglages.",
+    "effects": "Effet sur les mesures",
+    "effectsHelp": "Comparé à la dernière mesure des réglages précédents, même côté filmé.",
+    "change": "{{before}}° → {{after}}° ({{change}}°)"
+  },
+  "settingKeys": {
+    "saddle_height": "Hauteur de selle",
+    "saddle_setback": "Recul de selle",
+    "saddle_tilt": "Inclinaison de selle",
+    "crank_length": "Longueur de manivelle",
+    "stem_length": "Longueur de potence",
+    "stem_angle": "Angle de potence",
+    "spacers": "Entretoises",
+    "handlebar_reach": "Portée du cintre",
+    "handlebar_drop": "Drop selle-cintre"
+  },
+  "units": {
+    "mm": "mm",
+    "deg": "°"
+  },
+  "calibration": {
+    "title": "Calibrer l'échelle",
+    "help": "Cliquez sur les deux extrémités d'un objet de longueur connue, dans le plan du vélo. La manivelle convient bien : du centre du boîtier de pédalier au centre de l'axe de pédale.",
+    "time": "Image à {{time}} s",
+    "length": "Longueur connue (mm)",
+    "points": "Points : {{count}} / 2",
+    "reset": "Recommencer",
+    "apply": "Utiliser cette échelle",
+    "result": "{{mmPerPx}} mm par pixel ({{px}} px mesurés)",
+    "cancel": "Fermer"
   }
 }
