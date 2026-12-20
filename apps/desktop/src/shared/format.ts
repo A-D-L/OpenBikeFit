@@ -1,0 +1,33 @@
+// Formatting helpers: numbers with their unit, French locale.
+
+const LOCALE = "fr-CA";
+
+export function formatNumber(value: number | null | undefined, digits = 0): string {
+  if (value == null || !Number.isFinite(value)) return "–";
+  return value.toLocaleString(LOCALE, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleString(LOCALE, { dateStyle: "long", timeStyle: "short" });
+}
+
+const UNITS = ["o", "ko", "Mo", "Go", "To"];
+
+export function formatBytes(bytes: number): string {
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < UNITS.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${formatNumber(value, unit === 0 ? 0 : 1)} ${UNITS[unit] ?? "o"}`;
+}
+
+/** Where a value sits on a bar spanning `[min, max]`, as a percentage clamped to 0-100. */
+export function percentOn(value: number, min: number, max: number): number {
+  if (max <= min) return 0;
+  return Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
+}

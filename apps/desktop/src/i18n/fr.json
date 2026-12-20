@@ -1,0 +1,123 @@
+{
+  "app": {
+    "name": "OpenBikeFit",
+    "connecting": "Démarrage du moteur…",
+    "engineError": "Le moteur d'analyse ne répond pas.",
+    "engineErrorHelp": "Redémarrez l'application. En développement, lancez « just engine » et renseignez VITE_ENGINE_PORT et VITE_ENGINE_SECRET.",
+    "disclaimer": "OpenBikeFit aide à régler un vélo ; il ne remplace pas un avis médical."
+  },
+  "nav": {
+    "sessions": "Séances",
+    "analyze": "Analyser une vidéo",
+    "live": "Direct",
+    "settings": "Réglages"
+  },
+  "sessions": {
+    "title": "Séances",
+    "empty": "Aucune séance pour l'instant. Analysez une vidéo de profil pour commencer.",
+    "new": "Analyser une vidéo",
+    "open": "Ouvrir"
+  },
+  "analyze": {
+    "title": "Analyser une vidéo",
+    "intro": "Filmez de profil, caméra perpendiculaire au vélo, à hauteur du boîtier de pédalier, pendant au moins 30 secondes de pédalage régulier.",
+    "file": "Vidéo",
+    "choose": "Choisir un fichier",
+    "pathPlaceholder": "Chemin complet de la vidéo",
+    "view": "Côté filmé",
+    "left": "Gauche",
+    "right": "Droite",
+    "profile": "Profil",
+    "scale": "Échelle (mm par pixel, facultatif)",
+    "scaleHelp": "Sans échelle, la recommandation donne le sens du réglage mais pas les millimètres.",
+    "keepVideo": "Garder la vidéo sur cet ordinateur",
+    "start": "Lancer l'analyse",
+    "running": "Analyse en cours… {{percent}} %",
+    "failed": "L'analyse a échoué : {{error}}"
+  },
+  "session": {
+    "title": "Séance du {{date}}",
+    "noAnalysis": "Cette capture n'a pas encore d'analyse.",
+    "noVideo": "Vidéo supprimée : les mesures restent disponibles.",
+    "deleteVideo": "Supprimer la vidéo",
+    "deleteSession": "Supprimer la séance",
+    "confirmDelete": "Supprimer définitivement cette séance et ses mesures ?",
+    "strokes": "{{count}} coups de pédale",
+    "cadence": "{{rpm}} tr/min",
+    "side": "Côté {{side}}"
+  },
+  "metric": {
+    "knee_bdc_flexion": "Flexion du genou au point mort bas",
+    "knee_tdc_flexion": "Flexion du genou au point mort haut",
+    "hip_closed_angle": "Angle de hanche fermé",
+    "back_angle": "Angle du dos",
+    "elbow_flexion": "Flexion du coude",
+    "ankle_bdc_angle": "Angle de cheville au point mort bas",
+    "ankle_range_of_motion": "Amplitude de la cheville",
+    "target": "Plage visée : {{low}}–{{high}}°",
+    "spread": "± {{sd}}° d'un coup à l'autre"
+  },
+  "verdict": {
+    "in_range": "Dans la plage",
+    "below": "Sous la plage",
+    "above": "Au-dessus de la plage",
+    "unknown": "Non mesuré"
+  },
+  "quality": {
+    "title": "Fiabilité de la mesure",
+    "high": "Élevée",
+    "medium": "Moyenne",
+    "low": "Insuffisante",
+    "noAdvice": "Fiabilité insuffisante : pas de recommandation. Corrigez les points ci-dessous et refaites l'enregistrement.",
+    "issue": {
+      "low_keypoint_confidence": "Les articulations sont mal vues (lumière, vêtements amples, angle de caméra).",
+      "unstable_between_strokes": "La mesure varie trop d'un coup de pédale à l'autre.",
+      "too_few_strokes": "Pas assez de coups de pédale : filmez au moins 30 secondes.",
+      "rider_often_lost": "Le cycliste sort souvent du cadre ou est caché.",
+      "left_right_swaps": "Le modèle confond parfois la jambe gauche et la droite.",
+      "rider_too_small": "Le cycliste est trop petit dans l'image : rapprochez la caméra."
+    }
+  },
+  "advice": {
+    "title": "Recommandation",
+    "saddle_height": "Hauteur de selle",
+    "raise": "Montez la selle de {{mm}} mm",
+    "lower": "Descendez la selle de {{mm}} mm",
+    "raiseNoScale": "Montez la selle (calibrez l'échelle pour obtenir les millimètres)",
+    "lowerNoScale": "Descendez la selle (calibrez l'échelle pour obtenir les millimètres)",
+    "keep": "Gardez la hauteur de selle actuelle",
+    "why": {
+      "knee_in_range": "Le genou est dans la plage visée.",
+      "knee_too_bent": "Le genou reste trop fléchi en bas du coup de pédale.",
+      "knee_too_straight": "La jambe est trop tendue en bas du coup de pédale.",
+      "change_below_noise": "L'écart est plus petit que l'incertitude de la mesure."
+    },
+    "check": "Faites le réglage, puis refaites un enregistrement pour vérifier."
+  },
+  "live": {
+    "title": "Direct",
+    "indicative": "Valeurs indicatives : les recommandations viennent d'un enregistrement.",
+    "source": "Source",
+    "webcam": "Webcam",
+    "synthetic": "Cycliste de démonstration",
+    "start": "Démarrer",
+    "stop": "Arrêter",
+    "latency": "Latence {{ms}} ms"
+  },
+  "settings": {
+    "title": "Réglages",
+    "models": "Modèles de pose",
+    "installed": "Installé",
+    "notInstalled": "Non installé",
+    "license": "Licence des poids : {{license}}",
+    "profiles": "Profils de fit",
+    "sources": "Sources",
+    "storage": "Espace disque des vidéos : {{size}}",
+    "version": "Moteur {{engine}} · protocole {{protocol}} · algorithme {{algorithm}}"
+  },
+  "common": {
+    "deg": "°",
+    "error": "Erreur : {{message}}",
+    "loading": "Chargement…"
+  }
+}

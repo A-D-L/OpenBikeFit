@@ -1,0 +1,48 @@
+// A fake engine answering over a fake fetch, with fixtures produced by the real engine
+// (simulated mode): regenerate them with `just ui-fixtures`.
+import { EngineClient } from "../shared/api/client";
+import { fromPort } from "../shared/api/engine";
+import type { ProfileOut, SessionDetailOut } from "../shared/api/types";
+import profiles from "./fixtures/profiles.json";
+import session from "./fixtures/session.json";
+
+export const SESSION = session as unknown as SessionDetailOut;
+export const PROFILES = profiles as unknown as ProfileOut[];
+
+export interface Recorded {
+  method: string;
+  path: string;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+type Handler = (body: unknown) => { status: number; body?: unknown };
+
+export function fakeEngine(overrides: Record<string, Handler> = {}) {
+  const calls: Recorded[] = [];
+  const routes: Record<string, Handler> = {
+    "GET /sessions": () => ({ status: 200, body: [SESSION.session] }),
+    [`GET /sessions/${SESSION.session.id}`]: () => ({ status: 200, body: SESSION }),
+    "GET /profiles": () => ({ status: 200, body: PROFILES }),
+    ...overrides,
+  };
+  const fetchImpl = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = new URL(String(input));
+    const method = init?.method ?? "GET";
+    const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({
+      method,
+      path: url.pathname,
+      headers: (init?.headers ?? {}) as Record<string, string>,
+      body,
+    });
+    const handler = routes[`${method} ${url.pathname}`];
+    const answer = handler
+      ? handler(body)
+      : { status: 404, body: { title: "Not found", status: 404, code: "not_found" } };
+    const payload = answer.status === 204 ? null : JSON.stringify(answer.body ?? null);
+    return Promise.resolve(new Response(payload, { status: answer.status }));
+  };
+  const client = new EngineClient(fromPort(4242, "secret"), fetchImpl);
+  return { client, calls };
+}

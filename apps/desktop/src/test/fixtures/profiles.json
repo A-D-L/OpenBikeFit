@@ -1,0 +1,71 @@
+[
+  {
+    "id": "road-endurance",
+    "name": "Route, endurance",
+    "description": "Position confortable pour les longues sorties. Plages dynamiques (mesur\u00e9es en p\u00e9dalant), \u00e0 intensit\u00e9 mod\u00e9r\u00e9e.",
+    "ranges": {
+      "knee_bdc_flexion": {
+        "low": 33.0,
+        "high": 43.0,
+        "unit": "deg",
+        "sources": [
+          "Bini R., Hume P., Croft J. (2011). Effects of bicycle saddle height on knee injury risk and cycling performance. Sports Medicine 41(6): 463-476.",
+          "Holmes J. C., Pruitt A. L., Whalen N. J. (1994). Lower extremity overuse in bicycling. Clinics in Sports Medicine 13(1): 187-205 (25-35\u00b0 en statique)."
+        ],
+        "note": "Plage dynamique \u00e0 faible intensit\u00e9. L'angle statique au goniom\u00e8tre est diff\u00e9rent."
+      },
+      "back_angle": {
+        "low": 40.0,
+        "high": 55.0,
+        "unit": "deg",
+        "sources": [
+          "Pratique courante des fitters ; pas de consensus scientifique."
+        ],
+        "note": "Indicatif : d\u00e9pend de la souplesse et du confort."
+      },
+      "elbow_flexion": {
+        "low": 15.0,
+        "high": 30.0,
+        "unit": "deg",
+        "sources": [
+          "Pratique courante des fitters ; pas de consensus scientifique."
+        ],
+        "note": "Indicatif."
+      }
+    }
+  },
+  {
+    "id": "road-performance",
+    "name": "Route, performance",
+    "description": "Position plus basse pour l'effort. Plages dynamiques \u00e0 haute intensit\u00e9.",
+    "ranges": {
+      "knee_bdc_flexion": {
+        "low": 30.0,
+        "high": 40.0,
+        "unit": "deg",
+        "sources": [
+          "Bini R., Hume P., Croft J. (2011). Effects of bicycle saddle height on knee injury risk and cycling performance. Sports Medicine 41(6): 463-476."
+        ],
+        "note": "Plage dynamique \u00e0 haute intensit\u00e9."
+      },
+      "back_angle": {
+        "low": 30.0,
+        "high": 45.0,
+        "unit": "deg",
+        "sources": [
+          "Pratique courante des fitters ; pas de consensus scientifique."
+        ],
+        "note": "Indicatif."
+      },
+      "elbow_flexion": {
+        "low": 15.0,
+        "high": 35.0,
+        "unit": "deg",
+        "sources": [
+          "Pratique courante des fitters ; pas de consensus scientifique."
+        ],
+        "note": "Indicatif."
+      }
+    }
+  }
+]
