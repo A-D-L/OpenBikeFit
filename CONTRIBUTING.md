@@ -43,15 +43,9 @@ La page doit être servie en HTTPS pour que le téléphone accepte d'ouvrir la c
 
 Sans Node ni Rust sur sa machine : la CI construit l'installateur. Lancez le workflow « Windows installer (test build) » (onglet *Actions*), ou ajoutez l'étiquette `installer` à une pull request. Le fichier `openbikefit-windows-installer` se télécharge depuis la page du run. Rien n'est publié.
 
-L'installateur n'embarque pas encore le moteur Python (#29). L'application doit donc savoir où le trouver :
+L'installateur embarque le moteur Python et `onnxruntime-directml` : rien d'autre à installer. Le direct tourne sur le GPU s'il y en a un (DirectX 12), sinon sur le CPU ; l'écran d'accueil indique l'accélérateur utilisé.
 
-```powershell
-[Environment]::SetEnvironmentVariable("OBF_ENGINE", "F:\BikeFitting\.venv\Scripts\openbikefit-engine.exe", "User")
-```
-
-Puis lancez OpenBikeFit depuis le menu Démarrer (une variable d'environnement n'est vue que par les programmes démarrés après elle).
-
-Le moteur garde ses données dans `%LOCALAPPDATA%\OpenBikeFit` ; au premier lancement, l'application propose de télécharger le modèle de pose. Pour réutiliser des poids déjà téléchargés, définissez aussi `OBF_MODELS_DIR` de la même façon.
+L'application installée garde ses données dans `%LOCALAPPDATA%\org.openbikefit.desktop`, à part du dossier d'installation ; au premier lancement, elle propose de télécharger le modèle de pose. Pour réutiliser des poids déjà téléchargés, définissez `OBF_MODELS_DIR` (variable d'utilisateur Windows, vue par les programmes démarrés après elle). `OBF_ENGINE` remplace le moteur embarqué par un autre exécutable ; `OBF_ACCELERATOR=cpu` force le CPU.
 
 ## Vérifier
 

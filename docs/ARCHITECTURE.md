@@ -314,7 +314,7 @@ sequenceDiagram
 
 ## 13. Matériel, accélération et distribution
 
-**Un installateur par OS et architecture**, contenant : Python autonome (python-build-standalone), le moteur et ses dépendances installés depuis un **lockfile uv**, onnxruntime CPU (qui inclut CoreML sur macOS) et un modèle par défaut. Au premier lancement, le moteur détecte le matériel et **propose de télécharger le pack d'accélération** adapté. Le pack est un ensemble de wheels vérifiés par sha256 et installés dans un environnement superposé ; le moteur redémarre ensuite dessus.
+**Un installateur par OS et architecture**, contenant : Python autonome (python-build-standalone), le moteur et ses dépendances installés depuis un **lockfile uv** (`apps/desktop/scripts/bundle_engine.py`), onnxruntime et un modèle par défaut. **Sous Windows, l'installateur embarque `onnxruntime-directml`** : il tourne sur tout GPU DirectX 12 (NVIDIA, AMD, Intel) et sur le CPU sans GPU, donc le GPU est utilisé sans rien installer ni configurer. Sur macOS, onnxruntime CPU inclut CoreML. Au premier lancement, le moteur détecte le matériel et **propose de télécharger le pack d'accélération** adapté. Le pack est un ensemble de wheels vérifiés par sha256 et installés dans un environnement superposé ; le moteur redémarre ensuite dessus.
 
 | Matériel détecté | Pack proposé | Ordre des accélérateurs |
 |---|---|---|
@@ -324,6 +324,7 @@ sequenceDiagram
 | macOS | aucun (inclus) | CoreML → CPU |
 | Linux ARM64, autres | aucun | CPU |
 
+- **Choix automatique** (`auto_providers`) : le direct prend CUDA si son pack est installé, sinon DirectML s'il y a un vrai GPU (les cartes d'affichage logicielles, « Microsoft Basic Display », Bureau à distance, sont écartées), sinon CoreML, sinon le CPU. Si l'accélérateur échoue à l'ouverture du modèle (pilote absent ou trop ancien), le moteur repasse sur le CPU et le note dans le journal. `OBF_ACCELERATOR=cpu` force le CPU.
 - La **politique est une donnée** (table versionnée), testable sans GPU. Si plusieurs lignes correspondent (CPU Intel + GPU NVIDIA), la première dans l'ordre de la table l'emporte. Un réglage manuel est possible.
 - **Précision** : le direct utilise l'accélérateur le plus rapide (FP16 permis) ; l'analyse qui produit les recommandations repasse en **FP32 de référence**. Le banc d'essai mesure l'écart entre accélérateurs.
 - **Build** : CI GitHub Actions avec une matrice Windows x64, Linux x64/ARM64 et macOS ARM64/x64 ; installateurs `.msi`, `.AppImage`, `.deb` et `.dmg`. Sur macOS, l'app déclare `NSCameraUsageDescription` et le droit d'accès à la caméra. **v1 non signée** (D14).
@@ -372,8 +373,8 @@ Chaque algorithme est versionné ; la version est enregistrée dans `ANALYSIS`.
 | D3 | Le moteur possède toutes les sources vidéo | Prise |
 | D4 | Aperçu par WebSocket binaire + canvas ; événements sur un canal séparé | Prise, à valider par S6 |
 | D5 | Téléphone : WebRTC sur le réseau local ; page caméra sur GitHub Pages ; signalisation par relais publics Nostr, sans compte (remplace le relais Cloudflare) ; clé dans le fragment du QR ; repli import de fichier | Prise (révisée 2026-12), à valider par S3 |
-| D6 | Un installateur par OS + pack d'accélération téléchargé | Prise, à valider par S1-S2 |
-| D7 | Python autonome + lockfile uv (pas PyInstaller) | Proposée, à valider par S1 |
+| D6 | Un installateur par OS ; DirectML inclus dans celui de Windows (GPU sans configuration) ; packs téléchargés pour CUDA et OpenVINO | Prise (révisée 2026-12), à valider par S1-S2 |
+| D7 | Python autonome + lockfile uv (pas PyInstaller) | Prise : installateur Windows de test construit par la CI |
 | D8 | Architecture hexagonale légère ; ports seulement où il y a ≥ 2 implémentations | Prise |
 | D9 | Contrats générés depuis pydantic (REST, WebSocket, data channel) | Prise |
 | D10 | Vidéos gardées par défaut, supprimables | Prise |
