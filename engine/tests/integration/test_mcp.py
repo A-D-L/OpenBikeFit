@@ -30,7 +30,7 @@ TOOLS = {
     "get_symptoms",
     "save_symptoms",
     "get_advice",
-    "get_position_history",
+    "get_bike_history",
     "read_knowledge",
 }
 VIDEO_HINTS = (".mp4", ".mov", ".avi", ".mkv", ".webm", "videos", "recordings", "tracks")
@@ -111,6 +111,41 @@ async def test_consultation_on_a_recorded_session(
         payloads = [sessions, detail, advice, saved]
     for payload in payloads:
         _no_video(payload, full_video)
+
+
+async def test_bike_history_gives_the_before_after(
+    tmp_path: Path, client: TestClient, wait_job: WaitJob, full_video: Path
+) -> None:
+    bike = client.post("/bikes", headers=AUTH, json={"name": "Route"}).json()
+    ids: list[str] = []
+    for saddle in (720, 726):
+        body = {"video_path": str(full_video), "bike_id": bike["id"]}
+        job = wait_job(client.post("/analyses", headers=AUTH, json=body).json()["id"])
+        ids.append(job["session_id"])
+        settings = {"settings": {"saddle_height": saddle}}
+        assert client.put(f"/sessions/{ids[-1]}/settings", headers=AUTH, json=settings).is_success
+
+    server = create_server(build_consultation(_data_dir(tmp_path)))
+    async with Client(server) as mcp:
+        history = await _call(mcp, "get_bike_history")  # the bike of the newest analysis
+        detail = await _call(mcp, "get_session")
+    older, newer = history["analyses"]
+    assert older["comparison"] is None
+    assert newer["comparison"]["previous"]["id"] == ids[0]
+    assert newer["comparison"]["adjustment"] == {"saddle_height": 6.0}
+    assert detail["comparison"]["adjustment"] == {"saddle_height": 6.0}
+    assert detail["bike"]["name"] == "Route"
+    assert "bdc_indices" not in json.dumps(history)
+    for payload in (history, detail):
+        _no_video(payload, full_video)
+
+
+async def test_bike_history_needs_a_bike(tmp_path: Path, session_id: str) -> None:
+    server = create_server(build_consultation(_data_dir(tmp_path)))
+    async with Client(server) as mcp:
+        none = await mcp.call_tool("get_bike_history", {})
+    assert none.is_error
+    assert "bike" in str(none.content[0])
 
 
 async def test_red_flag_gives_no_position_advice(tmp_path: Path, session_id: str) -> None:

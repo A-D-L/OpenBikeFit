@@ -52,7 +52,7 @@ Parcours principal : premier lancement → cadrage → calibration → direct (o
 
 ## À faire
 
-- Écran « Vélos et positions » (description du vélo, étape 1 de la session) : liens morts dans la barre latérale et l'accueil.
+- Écran « Vélos » (description du vélo, étape 1 de la session) : liens morts dans la barre latérale et l'accueil.
 - Page caméra du téléphone (`apps/phone-camera`).
 - Thème clair : jetons définis, écrans non maquettés.
 - Toutes les valeurs affichées (angles, plages cibles, seuils) sont des exemples ; les vraies plages viennent des profils de fit.

@@ -21,7 +21,7 @@ Les projets open source qui existent sont surtout des scripts ou des projets ét
 1. **Fiabilité d'abord** : indice de confiance affiché, assistant de cadrage, aucune recommandation si la mesure n'est pas stable, données de validation publiées.
 2. **Des millimètres, pas seulement des degrés** : calibration avec un objet connu, puis conversion en réglage de selle.
 3. **Plusieurs vues** : gauche, droite et face (suivi du genou), puis les cales.
-4. **Mode en direct et suivi avant/après** : on ajuste, on voit l'effet tout de suite et on garde l'historique par vélo et par position.
+4. **Mode en direct et suivi avant/après** : on ajuste, on voit l'effet tout de suite et on garde l'historique de chaque vélo, analyse après analyse.
 5. **Gratuit, sans compte, rien ne quitte l'appareil** : l'analyse tourne dans le navigateur, avec export JSON/PDF pour partager avec un fitter ou un physio.
 6. **Fourchettes ouvertes** : profils route, CLM/triathlon, VTT et gravel, modifiables et sourcés par la communauté.
 

@@ -34,9 +34,6 @@ DEFAULT_PROFILE = "road-endurance"
 DETAIL_EXCLUDE: dict[str, Any] = {
     "captures": {"__all__": {"track_id": True, "analysis": {"bdc_indices": True}}},
 }
-HISTORY_EXCLUDE: dict[str, Any] = {
-    "entries": {"__all__": {"sessions": {"__all__": {"analysis": {"bdc_indices": True}}}}},
-}
 
 INSTRUCTIONS = """\
 OpenBikeFit measures a cyclist's position from video, on the rider's own computer. These tools \
@@ -44,9 +41,10 @@ give you the measurements (joint angles with their reliability), the rider's sym
 questionnaire, the fitting approaches and the engine's advice. You never get the video.
 
 Hold the consultation like a careful human bike fitter, in the rider's language:
-1. Find the session (list_sessions; the newest by default) and read it (get_session). Say \
-how reliable the measurement is. If can_recommend is false, say the video must be redone \
-(framing, light, a full minute of steady pedalling) before any saddle advice.
+1. Find the session (list_sessions; the newest by default) and read it (get_session). The \
+interface calls a session an "analysis"; one without a title is shown as "Analyse <local date \
+and time>". Say how reliable the measurement is. If can_recommend is false, say the video \
+must be redone (framing, light, a full minute of steady pedalling) before any saddle advice.
 2. Ask about the goal and map it to an approach (list_approaches): comfort -> "comfort", \
 sporty / racing -> "road-performance", long rides / endurance -> "road-endurance", \
 time trial / triathlon -> "aero-tt". Explain the approach in one or two sentences.
@@ -58,8 +56,11 @@ training volume). Save the answers with save_symptoms.
 (S study, CR clinical review, PL practitioner lore) and whether the measurement supports it, \
 finds it normal, contradicts it, or cannot check it (and which view would).
 5. Propose ONE change first (the plan step with now=true), with its size in mm or degrees, \
-then the next ones in order. Ask the rider to ride 1-2 weeks and film again; \
-get_position_history compares before and after.
+then the next ones in order. Ask the rider to ride 1-2 weeks and film again with the same \
+bike, then note the changed setting on the new analysis in OpenBikeFit. get_bike_history \
+compares each analysis with the bike's previous one of the same side and fit profile: the \
+settings changed and the effect on the angles. Settings are carried over from one analysis to \
+the next, so an empty adjustment means no change was noted, not that none was made: ask.
 
 Rules you must keep:
 - This is help to fine-tune a bike position, not medical advice. Never diagnose.
@@ -103,13 +104,23 @@ def _session_id(c: Consultation, session_id: str | None) -> str:
     return sessions[0].id
 
 
+def _bike_id(c: Consultation, bike_id: str | None) -> str:
+    if bike_id:
+        return bike_id
+    for session in c.sessions.list():
+        if session.bike_id is not None:
+            return session.bike_id
+    raise ToolError("no analysis is linked to a bike yet: choose the bike in OpenBikeFit")
+
+
 def create_server(c: Consultation) -> MCPServer:
     server = MCPServer(SERVER_NAME, instructions=INSTRUCTIONS, version=__version__)
     read_only = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
     @server.tool(annotations=read_only)
     def list_sessions() -> list[dict[str, Any]]:
-        """Measured sessions, newest first: date, bike and position, views filmed, quality,
+        """Measured sessions (analyses), newest first: date, title (null: shown as "Analyse
+        <date>"), bike, bike settings (mm, deg), views filmed, quality,
         whether the measurement allows advice, knee angle at the bottom of the stroke, and
         whether the rider has answered the symptom questionnaire."""
         with _as_tool_errors():
@@ -125,10 +136,12 @@ def create_server(c: Consultation) -> MCPServer:
         """One session in full (the newest when session_id is omitted): for each filmed view
         and side, every joint angle (median and spread, degrees), the quality and its
         reasons, findings and the analysis's own recommendations (saddle change in mm when
-        calibrated), the bike settings recorded, and the left-right asymmetry."""
+        calibrated), the title, bike and bike settings recorded, the comparison with the bike's
+        previous analysis, and the left-right asymmetry."""
         with _as_tool_errors():
-            detail = c.sessions.detail(_session_id(c, session_id))
-            return cv.detail_out(detail).model_dump(mode="json", exclude=DETAIL_EXCLUDE)
+            sid = _session_id(c, session_id)
+            detail = cv.detail_out(c.sessions.detail(sid), c.bikes.comparison(sid))
+            return detail.model_dump(mode="json", exclude=DETAIL_EXCLUDE)
 
     @server.tool(annotations=read_only)
     def list_approaches() -> list[dict[str, Any]]:
@@ -176,12 +189,15 @@ def create_server(c: Consultation) -> MCPServer:
             return cv.advice_out(sid, c.advisor.advise(sid, profile_id)).model_dump(mode="json")
 
     @server.tool(annotations=read_only)
-    def get_position_history(position_id: str) -> dict[str, Any]:
-        """Before / after: every settings revision of one bike position (position_id from a
-        session's context), the sessions measured with it and how the angles changed."""
+    def get_bike_history(bike_id: str | None = None) -> dict[str, Any]:
+        """Before / after: every analysis of one bike, oldest first (the bike of the newest
+        analysis that has one when bike_id is omitted). Each is compared with the bike's
+        previous analysis of the same side and fit profile: the settings changed (after -
+        before, mm or degrees) and how the angles moved. An empty adjustment means no change
+        was noted, not that none was made."""
         with _as_tool_errors():
-            history = cv.history_out(c.bikes.history(position_id))
-            return history.model_dump(mode="json", exclude=HISTORY_EXCLUDE)
+            history = cv.bike_history_out(c.bikes.history(_bike_id(c, bike_id)))
+            return history.model_dump(mode="json")  # numbers only: no indices, no paths
 
     @server.tool(annotations=read_only)
     def read_knowledge(topic: Literal["literature", "rules"]) -> str | dict[str, Any]:

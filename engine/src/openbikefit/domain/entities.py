@@ -5,6 +5,7 @@ The rider is implicit: one local profile in v1. Identifiers are opaque strings.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -20,13 +21,6 @@ class View(StrEnum):
     REAR = "rear"
 
 
-class PositionKind(StrEnum):
-    HOODS = "hoods"
-    DROPS = "drops"
-    AERO = "aero"
-    TOPS = "tops"
-
-
 @dataclass(frozen=True, slots=True)
 class Bike:
     id: str
@@ -34,15 +28,28 @@ class Bike:
     created_at: datetime
 
 
-@dataclass(frozen=True, slots=True)
-class Position:
-    id: str
-    bike_id: str
-    name: str
-    kind: PositionKind
+MAX_NAME_LENGTH = 80  # bike names and analysis titles
 
 
-# Bike settings a revision may record, with their unit. Lengths in mm, angles in degrees.
+def clean_name(name: str) -> str:
+    """A bike name: whitespace collapsed, 1 to ``MAX_NAME_LENGTH`` characters."""
+    cleaned = " ".join(name.split())
+    if not cleaned or len(cleaned) > MAX_NAME_LENGTH:
+        raise InvalidSettingsError(f"a name needs 1 to {MAX_NAME_LENGTH} characters")
+    return cleaned
+
+
+def clean_title(title: str | None) -> str | None:
+    """An analysis title: whitespace collapsed; blank means the default title (None)."""
+    cleaned = " ".join((title or "").split())
+    if not cleaned:
+        return None
+    if len(cleaned) > MAX_NAME_LENGTH:
+        raise InvalidSettingsError(f"a title needs at most {MAX_NAME_LENGTH} characters")
+    return cleaned
+
+
+# Bike settings an analysis may record, with their unit. Lengths in mm, angles in degrees.
 SETTING_UNITS: dict[str, str] = {
     "saddle_height": "mm",  # centre of the bottom bracket to the top of the saddle
     "saddle_setback": "mm",  # saddle nose behind the bottom bracket
@@ -67,24 +74,15 @@ def validate_settings(settings: dict[str, float]) -> dict[str, float]:
     return dict(settings)
 
 
-@dataclass(frozen=True, slots=True)
-class PositionRevision:
-    """Snapshot of the bike settings (mm or degrees) at a point in time."""
+def adjustment(before: Mapping[str, float], after: Mapping[str, float]) -> dict[str, float]:
+    """Settings that changed between two analyses, as ``after - before``.
 
-    id: str
-    position_id: str
-    created_at: datetime
-    settings: dict[str, float] = field(default_factory=lambda: {})
-    note: str = ""
-
-
-def adjustment(before: PositionRevision, after: PositionRevision) -> dict[str, float]:
-    """Settings that changed between two revisions, as ``after - before``."""
-    keys = before.settings.keys() | after.settings.keys()
+    A setting recorded on one side only is left out: nothing says what it was on the other.
+    """
     out: dict[str, float] = {}
-    for key in sorted(keys):
-        a = before.settings.get(key)
-        b = after.settings.get(key)
+    for key in sorted(before.keys() | after.keys()):
+        a = before.get(key)
+        b = after.get(key)
         if a is None or b is None:
             continue
         if b != a:
@@ -102,9 +100,18 @@ class Video:
 
 @dataclass(frozen=True, slots=True)
 class Session:
+    """One analysis (the interface's word): the views filmed together, on one bike or none.
+
+    ``title`` None means the interface shows its default title (the local date and time).
+    ``settings`` are the bike's settings (mm or degrees) during this analysis: copied from the
+    bike's previous analysis when it is created, then corrected by the rider.
+    """
+
     id: str
     created_at: datetime
-    revision_id: str | None = None
+    bike_id: str | None = None
+    title: str | None = None
+    settings: dict[str, float] = field(default_factory=lambda: {})
     note: str = ""
 
 

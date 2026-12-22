@@ -19,10 +19,11 @@ from openbikefit.domain.comparison import (
 from openbikefit.domain.entities import (
     AnalysisRecord,
     Capture,
-    PositionRevision,
     Session,
     View,
     adjustment,
+    clean_name,
+    clean_title,
     validate_settings,
 )
 from openbikefit.domain.errors import InvalidSettingsError
@@ -102,6 +103,19 @@ def test_settings_validation_and_adjustment() -> None:
     for bad in ({"colour": 1.0}, {"saddle_height": math.nan}, {"stem_length": 1e6}):
         with pytest.raises(InvalidSettingsError):
             validate_settings(bad)
-    before = PositionRevision("r1", "p", T0, {"saddle_height": 720, "stem_length": 100})
-    after = PositionRevision("r2", "p", T0, {"saddle_height": 726, "stem_length": 100})
+    before = {"saddle_height": 720.0, "stem_length": 100.0}
+    after = {"saddle_height": 726.0, "stem_length": 100.0}
     assert adjustment(before, after) == {"saddle_height": 6}
+
+
+def test_clean_title_and_name() -> None:
+    assert clean_title(None) is None
+    assert clean_title("   ") is None  # blank: back to the default title
+    assert clean_title("  Prolongateurs  aéro ") == "Prolongateurs aéro"
+    assert clean_title("x" * 80) == "x" * 80
+    with pytest.raises(InvalidSettingsError):
+        clean_title("x" * 81)
+    assert clean_name("  Route   carbone ") == "Route carbone"
+    for bad in ("  ", "x" * 81):
+        with pytest.raises(InvalidSettingsError):
+            clean_name(bad)

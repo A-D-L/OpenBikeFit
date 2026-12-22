@@ -7,23 +7,27 @@ from __future__ import annotations
 
 from openbikefit.adapters.api import schemas as s
 from openbikefit.application.serialization import difference_to_dict, num
-from openbikefit.application.use_cases.bikes import BikeDetail, PositionHistory
+from openbikefit.application.use_cases.bikes import BikeAnalysis, BikeHistory, Comparison
 from openbikefit.application.use_cases.fit_advice import SessionAdvice
 from openbikefit.application.use_cases.sessions import (
     CaptureAngles,
     CaptureDetail,
-    SessionContext,
     SessionDetail,
 )
 from openbikefit.domain.comparison import Difference
-from openbikefit.domain.entities import Position, PositionRevision, Session
+from openbikefit.domain.entities import Bike, Session
 from openbikefit.domain.fit import Profile
 from openbikefit.domain.symptoms import Symptom, SymptomReport
 
 
 def session_out(x: Session) -> s.SessionSummary:
     return s.SessionSummary(
-        id=x.id, created_at=x.created_at, note=x.note, revision_id=x.revision_id
+        id=x.id,
+        created_at=x.created_at,
+        title=x.title,
+        note=x.note,
+        bike_id=x.bike_id,
+        settings=x.settings,
     )
 
 
@@ -64,26 +68,17 @@ def provenance_out(c: CaptureDetail) -> s.ProvenanceOut | None:
     )
 
 
-def context_out(c: SessionContext | None) -> s.SessionContextOut | None:
-    if c is None:
-        return None
-    return s.SessionContextOut(
-        bike_id=c.bike.id,
-        bike_name=c.bike.name,
-        position_id=c.position.id,
-        position_name=c.position.name,
-        position_kind=c.position.kind.value,
-    )
+def bike_ref(b: Bike | None) -> s.BikeRefOut | None:
+    return s.BikeRefOut(id=b.id, name=b.name) if b else None
 
 
 def list_item(d: SessionDetail) -> s.SessionListItem:
-    sides = d.latest_by_side()
-    headline = sides.get("left") or sides.get("right")
+    headline = d.headline()
     quality = s.QualityOut.model_validate(headline["quality"]) if headline else None
     knee = headline["metrics"].get("knee_bdc_flexion") if headline else None
     return s.SessionListItem(
         session=session_out(d.session),
-        context=context_out(d.context),
+        bike=bike_ref(d.bike),
         views=sorted({c.capture.view.value for c in d.captures}),
         side=headline["side"] if headline else None,
         quality_score=quality.score if quality else None,
@@ -109,26 +104,17 @@ def difference_out(d: Difference) -> s.DifferenceOut:
     return s.DifferenceOut.model_validate(difference_to_dict(d))
 
 
-def revision_out(r: PositionRevision) -> s.RevisionOut:
-    return s.RevisionOut(
-        id=r.id,
-        position_id=r.position_id,
-        created_at=r.created_at,
-        settings=r.settings,
-        note=r.note,
-    )
+def bike_out(b: Bike) -> s.BikeOut:
+    return s.BikeOut(id=b.id, name=b.name, created_at=b.created_at)
 
 
-def position_out(p: Position) -> s.PositionOut:
-    return s.PositionOut(id=p.id, bike_id=p.bike_id, name=p.name, kind=p.kind.value)
-
-
-def bike_out(b: BikeDetail) -> s.BikeOut:
-    return s.BikeOut(
-        id=b.bike.id,
-        name=b.bike.name,
-        created_at=b.bike.created_at,
-        positions=[position_out(p) for p in b.positions],
+def comparison_out(c: Comparison | None) -> s.ComparisonOut | None:
+    if c is None:
+        return None
+    return s.ComparisonOut(
+        previous=session_out(c.previous),
+        adjustment=c.adjustment,
+        changes=[difference_out(x) for x in c.changes],
     )
 
 
@@ -253,33 +239,22 @@ def advice_out(session_id: str, a: SessionAdvice) -> s.AdviceOut:
     )
 
 
-def detail_out(d: SessionDetail) -> s.SessionDetailOut:
+def detail_out(d: SessionDetail, comparison: Comparison | None = None) -> s.SessionDetailOut:
     return s.SessionDetailOut(
         session=session_out(d.session),
         captures=[capture_out(c) for c in d.captures],
-        revision=revision_out(d.revision) if d.revision else None,
-        context=context_out(d.context),
+        bike=bike_ref(d.bike),
+        comparison=comparison_out(comparison),
         asymmetry=[difference_out(x) for x in d.asymmetry],
     )
 
 
-def history_out(h: PositionHistory) -> s.PositionHistoryOut:
-    return s.PositionHistoryOut(
-        bike=bike_out(BikeDetail(h.bike, (h.position,))),
-        position=position_out(h.position),
-        entries=[
-            s.HistoryEntryOut(
-                revision=revision_out(e.revision),
-                adjustment=e.adjustment,
-                sessions=[
-                    s.MeasuredSessionOut(
-                        session=session_out(m.session),
-                        analysis=s.AnalysisOut.model_validate(m.result) if m.result else None,
-                    )
-                    for m in e.sessions
-                ],
-                changes=[difference_out(x) for x in e.changes],
-            )
-            for e in h.entries
-        ],
+def bike_analysis_out(a: BikeAnalysis) -> s.BikeAnalysisOut:
+    item = list_item(a.detail)
+    return s.BikeAnalysisOut(**dict(item), comparison=comparison_out(a.comparison))
+
+
+def bike_history_out(h: BikeHistory) -> s.BikeHistoryOut:
+    return s.BikeHistoryOut(
+        bike=bike_out(h.bike), analyses=[bike_analysis_out(a) for a in h.analyses]
     )

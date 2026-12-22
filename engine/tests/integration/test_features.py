@@ -1,4 +1,4 @@
-"""Calibration, re-analysis, bikes and their history, asymmetry and export (API level)."""
+"""Calibration, re-analysis, bikes and their analyses, asymmetry and export (API level)."""
 
 from __future__ import annotations
 
@@ -83,7 +83,11 @@ def test_reanalyze_with_a_scale_then_another_profile(
     assert client.post("/captures/missing/reanalyze", headers=AUTH, json={}).status_code == 404
 
 
-def test_bikes_positions_and_history(
+def put(client: TestClient, url: str, body: dict[str, Any]) -> int:
+    return client.put(url, headers=AUTH, json=body).status_code
+
+
+def test_bike_analyses_and_before_after(
     client: TestClient, wait_job: WaitJob, full_video: Path
 ) -> None:
     settings = {k["key"] for k in client.get("/bike-settings", headers=AUTH).json()}
@@ -91,77 +95,83 @@ def test_bikes_positions_and_history(
 
     bike = client.post("/bikes", headers=AUTH, json={"name": "  Route   carbone "}).json()
     assert bike["name"] == "Route carbone"
-    (hoods,) = bike["positions"]
-    assert hoods["kind"] == "hoods"
-    drops = client.post(
-        f"/bikes/{bike['id']}/positions", headers=AUTH, json={"name": "Bas", "kind": "drops"}
-    ).json()
-    assert [p["id"] for p in client.get("/bikes", headers=AUTH).json()[0]["positions"]] == [
-        hoods["id"],
-        drops["id"],
-    ]
+    assert "positions" not in bike
+    bike_id = bike["id"]
 
-    position = hoods["id"]
-    before = client.post(
-        f"/positions/{position}/revisions",
-        headers=AUTH,
-        json={"settings": {"saddle_height": 720, "crank_length": 172.5}, "note": "départ"},
-    ).json()
-    analyse(client, wait_job, full_video, revision_id=before["id"], mm_per_px=0.5)
-    client.post(
-        f"/positions/{position}/revisions",
-        headers=AUTH,
-        json={"settings": {"saddle_height": 726, "crank_length": 172.5}},
-    ).json()
-    # Measuring "the position" uses its latest settings.
-    job = analyse(client, wait_job, full_video, position_id=position, mm_per_px=0.5)
+    first = analyse(client, wait_job, full_video, bike_id=bike_id, mm_per_px=0.5)["session_id"]
+    start = {"saddle_height": 720, "crank_length": 172.5}
+    assert put(client, f"/sessions/{first}/settings", {"settings": start}) == 204
+    second = analyse(client, wait_job, full_video, bike_id=bike_id, mm_per_px=0.5)["session_id"]
+    detail = client.get(f"/sessions/{second}", headers=AUTH).json()
+    assert detail["session"]["settings"] == start  # carried over from the previous analysis
+    assert detail["session"]["title"] is None  # the interface shows "Analyse <date>"
+    raised = {"saddle_height": 726, "crank_length": 172.5}
+    assert put(client, f"/sessions/{second}/settings", {"settings": raised}) == 204
 
-    detail = client.get(f"/sessions/{job['session_id']}", headers=AUTH).json()
-    assert detail["revision"]["settings"]["saddle_height"] == 726
-    assert detail["context"]["bike_name"] == "Route carbone"
-    assert detail["context"]["position_kind"] == "hoods"
-    listed = next(
-        i
-        for i in client.get("/sessions", headers=AUTH).json()
-        if i["session"]["id"] == job["session_id"]
-    )
-    assert listed["context"]["position_id"] == position
-
-    history = client.get(f"/positions/{position}/history", headers=AUTH).json()
+    history = client.get(f"/bikes/{bike_id}/analyses", headers=AUTH).json()
     assert history["bike"]["name"] == "Route carbone"
-    first, second = history["entries"]
-    assert first["adjustment"] == {}
-    assert second["adjustment"] == {"saddle_height": 6.0}
-    assert len(second["sessions"]) == 1
-    knee = next(c for c in second["changes"] if c["metric"] == "knee_bdc_flexion")
+    older, newer = history["analyses"]
+    assert older["session"]["id"] == first
+    assert older["comparison"] is None
+    assert newer["comparison"]["previous"]["id"] == first
+    assert newer["comparison"]["adjustment"] == {"saddle_height": 6.0}
+    knee = next(c for c in newer["comparison"]["changes"] if c["metric"] == "knee_bdc_flexion")
     # Same video twice: nothing really changed, so nothing is notable.
     assert knee["change"] == pytest.approx(0.0, abs=1e-6)
     assert not knee["notable"]
     assert knee["threshold"] >= 3.0
 
-    bad = client.post(
-        f"/positions/{position}/revisions", headers=AUTH, json={"settings": {"colour": 1}}
+    detail = client.get(f"/sessions/{second}", headers=AUTH).json()
+    assert detail["bike"] == {"id": bike_id, "name": "Route carbone"}
+    assert detail["comparison"]["adjustment"] == {"saddle_height": 6.0}
+    listed = next(
+        i for i in client.get("/sessions", headers=AUTH).json() if i["session"]["id"] == second
     )
+    assert listed["bike"]["id"] == bike_id
+
+    # Titles: free text, blank brings the default back.
+    assert put(client, f"/sessions/{second}/title", {"title": "  Selle   +6 "}) == 204
+    title = client.get(f"/sessions/{second}", headers=AUTH).json()["session"]["title"]
+    assert title == "Selle +6"
+    assert put(client, f"/sessions/{second}/title", {"title": "   "}) == 204
+    assert client.get(f"/sessions/{second}", headers=AUTH).json()["session"]["title"] is None
+    assert put(client, f"/sessions/{second}/title", {"title": "x" * 81}) == 422
+    assert put(client, "/sessions/missing/title", {"title": "x"}) == 404
+
+    bad = client.put(f"/sessions/{second}/settings", headers=AUTH, json={"settings": {"colour": 1}})
     assert bad.status_code == 422
     assert bad.json()["code"] == "invalid_settings"
 
-    # A position without settings yet gets an empty revision when measured.
-    analyse(client, wait_job, full_video, position_id=drops["id"])
-    (entry,) = client.get(f"/positions/{drops['id']}/history", headers=AUTH).json()["entries"]
-    assert entry["revision"]["settings"] == {}
-    assert len(entry["sessions"]) == 1
-    unknown = client.post(
-        "/analyses",
-        headers=AUTH,
-        json={"video_path": str(full_video), "revision_id": "missing"},
-    )
-    assert wait_job(unknown.json()["id"])["status"] == "failed"
+    # Another fit profile is another posture: never compared with the road analyses.
+    aero = analyse(client, wait_job, full_video, bike_id=bike_id, profile_id="aero-tt")
+    aero_detail = client.get(f"/sessions/{aero['session_id']}", headers=AUTH).json()
+    assert aero_detail["comparison"] is None
+    assert aero_detail["session"]["settings"] == raised
 
-    assert client.delete(f"/bikes/{bike['id']}", headers=AUTH).status_code == 204
-    assert client.get(f"/positions/{position}/history", headers=AUTH).status_code == 404
-    # Sessions outlive the bike, unlinked.
-    detail = client.get(f"/sessions/{job['session_id']}", headers=AUTH).json()
-    assert detail["revision"] is None
+    # Attach, move and detach after the fact; an analysis without settings takes the bike's.
+    loose = analyse(client, wait_job, full_video)["session_id"]
+    assert client.get(f"/sessions/{loose}", headers=AUTH).json()["bike"] is None
+    assert put(client, f"/sessions/{loose}/bike", {"bike_id": bike_id}) == 204
+    attached = client.get(f"/sessions/{loose}", headers=AUTH).json()
+    assert attached["bike"]["id"] == bike_id
+    assert attached["session"]["settings"] == raised
+    assert attached["comparison"]["previous"]["id"] == second
+    assert put(client, f"/sessions/{loose}/bike", {"bike_id": None}) == 204
+    assert client.get(f"/sessions/{loose}", headers=AUTH).json()["comparison"] is None
+    assert put(client, f"/sessions/{loose}/bike", {"bike_id": "missing"}) == 404
+
+    both = {"video_path": str(full_video), "session_id": first, "bike_id": bike_id}
+    assert client.post("/analyses", headers=AUTH, json=both).status_code == 422
+    unknown = {"video_path": str(full_video), "bike_id": "missing"}
+    assert client.post("/analyses", headers=AUTH, json=unknown).status_code == 404
+
+    assert client.delete(f"/bikes/{bike_id}", headers=AUTH).status_code == 204
+    assert client.get(f"/bikes/{bike_id}/analyses", headers=AUTH).status_code == 404
+    assert client.get("/positions/x/history", headers=AUTH).status_code == 404
+    # Analyses outlive the bike, unlinked, with their settings.
+    detail = client.get(f"/sessions/{second}", headers=AUTH).json()
+    assert detail["bike"] is None
+    assert detail["session"]["settings"] == raised
 
 
 def test_asymmetry_and_export(client: TestClient, wait_job: WaitJob, full_video: Path) -> None:
@@ -179,7 +189,7 @@ def test_asymmetry_and_export(client: TestClient, wait_job: WaitJob, full_video:
 
     export = client.get(f"/sessions/{session_id}/export", headers=AUTH).json()
     assert export["format"] == "openbikefit.session"
-    assert export["format_version"] == 1
+    assert export["format_version"] == 2
     assert export["detail"]["session"]["id"] == session_id
     assert export["engine"]["protocol"] == 1
 

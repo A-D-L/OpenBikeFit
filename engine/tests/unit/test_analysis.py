@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
 import numpy as np
 import pytest
 from openbikefit import simulation as sim
 from openbikefit.domain.analysis import ALGORITHM_VERSION, BACK, KNEE_BDC, analyze
 from openbikefit.domain.camera import Scale
-from openbikefit.domain.entities import PositionRevision, adjustment
+from openbikefit.domain.entities import adjustment
 from openbikefit.domain.errors import InsufficientDataError
 from openbikefit.domain.fit import MetricRange, Profile, Range, Verdict
 from openbikefit.domain.kinematics import Track
@@ -77,8 +75,7 @@ def test_metrics_values_per_stroke_are_finite() -> None:
     assert np.isfinite(r.metrics[KNEE_BDC].values).all()
 
 
-def test_adjustment_between_revisions() -> None:
-    now = datetime.now(UTC)
-    a = PositionRevision("a", "p", now, {"saddle_height": 720.0, "stem": 100.0})
-    b = PositionRevision("b", "p", now, {"saddle_height": 725.0, "stem": 100.0, "spacers": 10.0})
+def test_adjustment_between_analyses() -> None:
+    a = {"saddle_height": 720.0, "stem": 100.0}
+    b = {"saddle_height": 725.0, "stem": 100.0, "spacers": 10.0}
     assert adjustment(a, b) == {"saddle_height": 5.0}

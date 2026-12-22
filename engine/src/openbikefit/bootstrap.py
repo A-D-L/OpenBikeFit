@@ -72,7 +72,7 @@ from openbikefit.application.use_cases.fit_advice import FitAdvisor
 from openbikefit.application.use_cases.live_preview import LivePreview, RecordingPorts
 from openbikefit.application.use_cases.playback import PlaybackMaker, PreparePlayback
 from openbikefit.application.use_cases.reanalyze import Reanalyze
-from openbikefit.application.use_cases.sessions import SessionCleanup, SessionQueries
+from openbikefit.application.use_cases.sessions import SessionCleanup, SessionEditor, SessionQueries
 from openbikefit.domain.analysis import ALGORITHM_VERSION
 from openbikefit.domain.errors import NotFoundError
 
@@ -302,6 +302,7 @@ def build_services(config: Config, secret: str) -> Services:
             providers=[str(p) for p in ort.get_available_providers()],  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
         ),
         sessions=sessions,
+        editor=SessionEditor(repo),
         cleanup=SessionCleanup(repo, videos, tracks),
         bikes=BikeCatalog(repo, sessions, new_id, now),
         reanalyze=Reanalyze(repo, tracks, profiles.get, new_id, now),

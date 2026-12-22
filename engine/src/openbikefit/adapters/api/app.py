@@ -49,14 +49,11 @@ from openbikefit.application.use_cases.live_recording import RecordingRequest
 from openbikefit.application.use_cases.reanalyze import Reanalyze, ReanalyzeRequest
 from openbikefit.application.use_cases.sessions import (
     SessionCleanup,
+    SessionEditor,
     SessionQueries,
 )
 from openbikefit.domain.camera import scale_from_reference
-from openbikefit.domain.entities import (
-    SETTING_UNITS,
-    PositionKind,
-    View,
-)
+from openbikefit.domain.entities import SETTING_UNITS, View
 from openbikefit.domain.errors import (
     CalibrationError,
     ConflictError,
@@ -93,6 +90,7 @@ class Services:
     secret: str
     version: s.VersionInfo
     sessions: SessionQueries
+    editor: SessionEditor
     cleanup: SessionCleanup
     bikes: BikeCatalog
     reanalyze: Reanalyze
@@ -308,7 +306,8 @@ def create_app(svc: Services) -> FastAPI:
     def start_analysis(body: s.AnalyzeRequest) -> s.JobOut:  # pyright: ignore[reportUnusedFunction]
         path = _existing_video(body.video_path)
         svc.profiles.get(body.profile_id)
-        revision_id = _revision_for(body.revision_id, body.position_id)
+        if body.bike_id is not None:
+            svc.bikes.get(body.bike_id)
         job = svc.jobs.submit(
             AnalyzeVideoRequest(
                 video_path=path,
@@ -318,7 +317,8 @@ def create_app(svc: Services) -> FastAPI:
                 mm_per_px=body.mm_per_px,
                 keep_video=body.keep_video,
                 session_id=body.session_id,
-                revision_id=revision_id,
+                bike_id=body.bike_id,
+                settings=body.settings,
             )
         )
         return _job_out(job)
@@ -397,36 +397,10 @@ def create_app(svc: Services) -> FastAPI:
         svc.bikes.delete_bike(bike_id)
         return Response(status_code=204)
 
-    @app.post(
-        "/bikes/{bike_id}/positions",
-        response_model=s.PositionOut,
-        status_code=201,
-        dependencies=protected,
-    )
-    def add_position(bike_id: str, body: s.PositionIn) -> s.PositionOut:  # pyright: ignore[reportUnusedFunction]
-        return cv.position_out(svc.bikes.add_position(bike_id, body.name, PositionKind(body.kind)))
-
-    @app.delete("/positions/{position_id}", status_code=204, dependencies=protected)
-    def delete_position(position_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]
-        svc.bikes.delete_position(position_id)
-        return Response(status_code=204)
-
-    @app.post(
-        "/positions/{position_id}/revisions",
-        response_model=s.RevisionOut,
-        status_code=201,
-        dependencies=protected,
-    )
-    def add_revision(position_id: str, body: s.RevisionIn) -> s.RevisionOut:  # pyright: ignore[reportUnusedFunction]
-        return cv.revision_out(svc.bikes.add_revision(position_id, body.settings, body.note))
-
-    @app.get(
-        "/positions/{position_id}/history",
-        response_model=s.PositionHistoryOut,
-        dependencies=protected,
-    )
-    def position_history(position_id: str) -> s.PositionHistoryOut:  # pyright: ignore[reportUnusedFunction]
-        return cv.history_out(svc.bikes.history(position_id))
+    @app.get("/bikes/{bike_id}/analyses", response_model=s.BikeHistoryOut, dependencies=protected)
+    def bike_analyses(bike_id: str) -> s.BikeHistoryOut:  # pyright: ignore[reportUnusedFunction]
+        """The bike's analyses, oldest first, each compared with the previous one."""
+        return cv.bike_history_out(svc.bikes.history(bike_id))
 
     @app.get("/jobs/{job_id}", response_model=s.JobOut, dependencies=protected)
     def get_job(job_id: str) -> s.JobOut:  # pyright: ignore[reportUnusedFunction]
@@ -444,7 +418,28 @@ def create_app(svc: Services) -> FastAPI:
 
     @app.get("/sessions/{session_id}", response_model=s.SessionDetailOut, dependencies=protected)
     def get_session(session_id: str) -> s.SessionDetailOut:  # pyright: ignore[reportUnusedFunction]
-        return cv.detail_out(svc.sessions.detail(session_id))
+        return session_out(session_id)
+
+    def session_out(session_id: str) -> s.SessionDetailOut:
+        detail = svc.sessions.detail(session_id)
+        return cv.detail_out(detail, svc.bikes.comparison(session_id))
+
+    # Small idempotent PUTs rather than PATCH: CORS lets the interface use GET, POST, PUT and
+    # DELETE only.
+    @app.put("/sessions/{session_id}/title", status_code=204, dependencies=protected)
+    def put_title(session_id: str, body: s.SessionTitleIn) -> Response:  # pyright: ignore[reportUnusedFunction]
+        svc.editor.rename(session_id, body.title)
+        return Response(status_code=204)
+
+    @app.put("/sessions/{session_id}/bike", status_code=204, dependencies=protected)
+    def put_bike(session_id: str, body: s.SessionBikeIn) -> Response:  # pyright: ignore[reportUnusedFunction]
+        svc.editor.assign_bike(session_id, body.bike_id)
+        return Response(status_code=204)
+
+    @app.put("/sessions/{session_id}/settings", status_code=204, dependencies=protected)
+    def put_settings(session_id: str, body: s.SessionSettingsIn) -> Response:  # pyright: ignore[reportUnusedFunction]
+        svc.editor.set_settings(session_id, body.settings)
+        return Response(status_code=204)
 
     @app.get(
         "/sessions/{session_id}/export", response_model=s.SessionExport, dependencies=protected
@@ -453,7 +448,7 @@ def create_app(svc: Services) -> FastAPI:
         return s.SessionExport(
             exported_at=datetime.now(UTC),
             engine=svc.version,
-            detail=cv.detail_out(svc.sessions.detail(session_id)),
+            detail=session_out(session_id),
         )
 
     @app.get(
@@ -546,19 +541,14 @@ def create_app(svc: Services) -> FastAPI:
     def live_start(body: s.LiveStartRequest) -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]
         return _live_out(svc.live.start(body.source, body.side, body.profile_id))
 
-    def _revision_for(revision_id: str | None, position_id: str | None) -> str | None:
-        """Measure ``position_id`` with its latest settings (created empty if none)."""
-        if revision_id is None and position_id is not None:
-            latest = svc.bikes.latest_revision(position_id)
-            revision_id = (latest or svc.bikes.add_revision(position_id, {})).id
-        return revision_id
-
     @app.post("/live/record", response_model=s.LiveStatusOut, dependencies=protected)
     def live_record(body: s.LiveRecordRequest) -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]
         """Arms a reference recording: after ``delay_s`` (time to get on the bike, state
         ``countdown``) it starts on a steady cadence (or at once), lasts ``duration_s``, then goes
         to the reference analysis (``recording.job_id``)."""
         svc.profiles.get(body.profile_id)
+        if body.bike_id is not None:
+            svc.bikes.get(body.bike_id)
         analysis = AnalyzeVideoRequest(
             video_path=Path(),
             view=View(body.view),
@@ -567,7 +557,8 @@ def create_app(svc: Services) -> FastAPI:
             mm_per_px=body.mm_per_px,
             keep_video=body.keep_video,
             session_id=body.session_id,
-            revision_id=_revision_for(body.revision_id, body.position_id),
+            bike_id=body.bike_id,
+            settings=body.settings,
         )
         request = RecordingRequest(
             auto_start=body.auto_start,

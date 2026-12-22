@@ -1,68 +1,47 @@
-"""Bikes, positions and the history of their settings (issues #26 and #27).
+"""Bikes and the before / after of their analyses (issues #27 and #41).
 
-A revision is a snapshot of the settings; sessions measured on that revision hang from it. The
-history of a position lists its revisions in order, what changed between consecutive ones,
-and how the measurements moved, so the rider sees whether an adjustment did what it should.
+Every analysis made with a bike is added to it, with the bike's settings of the day. Each
+analysis is compared with the bike's previous analysis that filmed the same side under the same
+fit profile: which settings changed, and how the measurements moved. So the rider sees whether
+an adjustment did what it should, without managing positions or revisions.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
 
 from openbikefit.application.ports import SessionRepository
 from openbikefit.application.serialization import metric_stats
-from openbikefit.application.use_cases.sessions import SessionQueries
+from openbikefit.application.use_cases.sessions import SessionDetail, SessionQueries
 from openbikefit.domain.comparison import Difference, compare
-from openbikefit.domain.entities import (
-    Bike,
-    Position,
-    PositionKind,
-    PositionRevision,
-    Session,
-    adjustment,
-    validate_settings,
-)
-from openbikefit.domain.errors import InvalidSettingsError
-
-DEFAULT_POSITION = ("Cocottes", PositionKind.HOODS)
-MAX_NAME_LENGTH = 80
-
-
-def _clean_name(name: str) -> str:
-    cleaned = " ".join(name.split())
-    if not cleaned or len(cleaned) > MAX_NAME_LENGTH:
-        raise InvalidSettingsError(f"a name needs 1 to {MAX_NAME_LENGTH} characters")
-    return cleaned
+from openbikefit.domain.entities import Bike, Session, adjustment, clean_name
 
 
 @dataclass(frozen=True, slots=True)
-class BikeDetail:
+class Comparison:
+    """An analysis against the previous one of its bike (same side, same fit profile).
+
+    ``adjustment`` lists the settings changed as recorded: settings are carried over from one
+    analysis to the next, so an empty adjustment means none was noted, not that none was made.
+    """
+
+    previous: Session
+    adjustment: dict[str, float]
+    changes: tuple[Difference, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class BikeAnalysis:
+    detail: SessionDetail
+    comparison: Comparison | None
+
+
+@dataclass(frozen=True, slots=True)
+class BikeHistory:
     bike: Bike
-    positions: tuple[Position, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class MeasuredSession:
-    session: Session
-    result: dict[str, Any] | None  # latest analysis of the session (any side)
-
-
-@dataclass(frozen=True, slots=True)
-class HistoryEntry:
-    revision: PositionRevision
-    adjustment: dict[str, float]  # settings changed since the previous revision
-    sessions: tuple[MeasuredSession, ...]
-    changes: tuple[Difference, ...]  # metrics against the previous measured revision
-
-
-@dataclass(frozen=True, slots=True)
-class PositionHistory:
-    bike: Bike
-    position: Position
-    entries: tuple[HistoryEntry, ...]
+    analyses: tuple[BikeAnalysis, ...]  # oldest first
 
 
 class BikeCatalog:
@@ -78,85 +57,61 @@ class BikeCatalog:
         self._new_id = new_id
         self._now = now
 
-    # bikes -----------------------------------------------------------------------------------
-
-    def create_bike(self, name: str) -> BikeDetail:
-        bike = Bike(self._new_id(), _clean_name(name), self._now())
+    def create_bike(self, name: str) -> Bike:
+        bike = Bike(self._new_id(), clean_name(name), self._now())
         self._repo.add_bike(bike)
-        position = Position(self._new_id(), bike.id, *DEFAULT_POSITION)
-        self._repo.add_position(position)
-        return BikeDetail(bike, (position,))
+        return bike
 
-    def list(self) -> list[BikeDetail]:
-        return [
-            BikeDetail(b, tuple(self._repo.list_positions(b.id))) for b in self._repo.list_bikes()
-        ]
+    def get(self, bike_id: str) -> Bike:
+        return self._repo.get_bike(bike_id)
+
+    def list(self) -> list[Bike]:
+        return list(self._repo.list_bikes())
 
     def rename_bike(self, bike_id: str, name: str) -> None:
-        self._repo.rename_bike(bike_id, _clean_name(name))
+        self._repo.rename_bike(bike_id, clean_name(name))
 
     def delete_bike(self, bike_id: str) -> None:
-        """Positions and revisions go with the bike; sessions stay, unlinked."""
+        """The bike's analyses stay, without a bike."""
         self._repo.delete_bike(bike_id)
 
-    # positions -------------------------------------------------------------------------------
+    def history(self, bike_id: str) -> BikeHistory:
+        bike = self._repo.get_bike(bike_id)
+        details = [self._sessions.detail(s.id) for s in self._repo.list_sessions_for_bike(bike_id)]
+        analyses = tuple(BikeAnalysis(d, _compare(details[:i], d)) for i, d in enumerate(details))
+        return BikeHistory(bike, analyses)
 
-    def add_position(self, bike_id: str, name: str, kind: PositionKind) -> Position:
-        self._repo.get_bike(bike_id)
-        position = Position(self._new_id(), bike_id, _clean_name(name), kind)
-        self._repo.add_position(position)
-        return position
+    def comparison(self, session_id: str) -> Comparison | None:
+        """The before / after of one analysis; None without a bike or an earlier match."""
+        session = self._repo.get_session(session_id)
+        if session.bike_id is None:
+            return None
+        details: list[SessionDetail] = []
+        for s in self._repo.list_sessions_for_bike(session.bike_id):
+            if s.id == session_id:
+                return _compare(details, self._sessions.detail(s.id))
+            details.append(self._sessions.detail(s.id))
+        return None
 
-    def delete_position(self, position_id: str) -> None:
-        self._repo.delete_position(position_id)
 
-    # revisions -------------------------------------------------------------------------------
+def _compare(earlier: Sequence[SessionDetail], current: SessionDetail) -> Comparison | None:
+    """Against the latest earlier analysis of the same side under the same fit profile.
 
-    def add_revision(
-        self, position_id: str, settings: dict[str, float], note: str = ""
-    ) -> PositionRevision:
-        self._repo.get_position(position_id)
-        revision = PositionRevision(
-            self._new_id(), position_id, self._now(), validate_settings(settings), note.strip()
+    Another profile means another posture (an aero set-up against the hoods): its angles would
+    pass for the effect of a settings change.
+    """
+    side = current.headline_side
+    result = current.headline()
+    if side is None or result is None:
+        return None
+    profile = current.profile_of(side)
+    for previous in reversed(earlier):
+        before = previous.latest_by_side().get(side)
+        if before is None or previous.profile_of(side) != profile:
+            continue
+        return Comparison(
+            previous.session,
+            adjustment(previous.session.settings, current.session.settings),
+            tuple(compare(metric_stats(before), metric_stats(result))),
         )
-        self._repo.add_revision(revision)
-        return revision
-
-    def latest_revision(self, position_id: str) -> PositionRevision | None:
-        revisions = self._repo.list_revisions(position_id)
-        return revisions[-1] if revisions else None
-
-    def history(self, position_id: str) -> PositionHistory:
-        position = self._repo.get_position(position_id)
-        bike = self._repo.get_bike(position.bike_id)
-        entries: list[HistoryEntry] = []
-        previous: PositionRevision | None = None
-        previous_result: dict[str, Any] | None = None
-        for revision in self._repo.list_revisions(position_id):
-            measured = tuple(
-                MeasuredSession(s, self._latest_result(s.id))
-                for s in self._repo.list_sessions_for_revision(revision.id)
-            )
-            latest = next((m.result for m in reversed(measured) if m.result), None)
-            changes: tuple[Difference, ...] = ()
-            if latest and previous_result and latest.get("side") == previous_result.get("side"):
-                changes = tuple(compare(metric_stats(previous_result), metric_stats(latest)))
-            entries.append(
-                HistoryEntry(
-                    revision,
-                    adjustment(previous, revision) if previous else {},
-                    measured,
-                    changes,
-                )
-            )
-            previous = revision
-            if latest:
-                previous_result = latest
-        return PositionHistory(bike, position, tuple(entries))
-
-    def _latest_result(self, session_id: str) -> dict[str, Any] | None:
-        detail = self._sessions.detail(session_id)
-        results = [
-            (c.capture.created_at, c.latest_result) for c in detail.captures if c.latest_result
-        ]
-        return max(results, key=lambda r: r[0])[1] if results else None
+    return None

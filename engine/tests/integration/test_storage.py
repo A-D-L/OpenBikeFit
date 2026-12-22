@@ -13,6 +13,7 @@ from openbikefit.adapters.storage.sqlite import SqliteRepository, camera_from_js
 from openbikefit.domain.camera import CameraSetup, Distortion, Intrinsics, Scale
 from openbikefit.domain.entities import (
     AnalysisRecord,
+    Bike,
     Capture,
     KeypointTrackRef,
     Playback,
@@ -22,6 +23,7 @@ from openbikefit.domain.entities import (
     View,
 )
 from openbikefit.domain.errors import ConflictError, NotFoundError
+from openbikefit.domain.symptoms import SymptomReport
 
 pytestmark = pytest.mark.integration
 NOW = datetime(2026, 12, 20, 10, 0, tzinfo=UTC)
@@ -93,6 +95,146 @@ def test_repository_crud_and_cascade(tmp_path: Path) -> None:
         repo.get_session("s1")
     with pytest.raises(NotFoundError):
         repo.delete_session("s1")
+    repo.close()
+
+
+def test_sessions_hang_from_bikes(tmp_path: Path) -> None:
+    repo = SqliteRepository(tmp_path / "db.sqlite3")
+    repo.add_bike(Bike("b1", "Route", NOW))
+    later = NOW.replace(hour=11)
+    repo.add_session(Session("s2", later, bike_id="b1", settings={"saddle_height": 726.0}))
+    repo.add_session(Session("s1", NOW, bike_id="b1", title="Cocottes"))
+    repo.add_session(Session("s3", NOW))
+    assert [s.id for s in repo.list_sessions_for_bike("b1")] == ["s1", "s2"]
+    assert repo.get_session("s2").settings == {"saddle_height": 726.0}
+    assert repo.get_session("s1").title == "Cocottes"
+
+    renamed = Session("s3", NOW, bike_id="b1", title="Aéro", settings={"spacers": 10}, note="n")
+    repo.update_session(renamed)
+    assert repo.get_session("s3") == renamed
+    with pytest.raises(NotFoundError):
+        repo.update_session(Session("nope", NOW))
+
+    repo.delete_bike("b1")  # the analyses stay, without a bike
+    assert repo.get_session("s2").bike_id is None
+    assert repo.get_session("s2").settings == {"saddle_height": 726.0}
+    assert repo.list_sessions_for_bike("b1") == []
+    repo.close()
+
+
+V4_FIXTURE = """
+INSERT INTO bikes VALUES ('b1', 'Route', '2026-12-01T10:00:00+00:00');
+INSERT INTO positions VALUES ('p1', 'b1', 'Cocottes', 'hoods');
+INSERT INTO positions VALUES ('p2', 'b1', 'Bas', 'drops');
+INSERT INTO position_revisions VALUES ('r0', 'p1', '2026-12-01T10:00:00+00:00', '{}', '');
+INSERT INTO position_revisions
+    VALUES ('r1', 'p2', '2026-12-02T10:00:00+00:00', '{"saddle_height": 726}', 'selle +6');
+INSERT INTO sessions VALUES ('s0', '2026-12-01T11:00:00+00:00', 'r0', '');
+INSERT INTO sessions VALUES ('s1', '2026-12-02T11:00:00+00:00', 'r1', '');
+INSERT INTO sessions VALUES ('s2', '2026-12-03T11:00:00+00:00', NULL, 'sans vélo');
+INSERT INTO captures VALUES ('c0', 's0', 'left', '$CAM', '2026-12-01T11:00:00+00:00', NULL);
+INSERT INTO captures VALUES ('c1', 's1', 'left', '$CAM', '2026-12-02T11:00:00+00:00', NULL);
+INSERT INTO captures VALUES ('c2', 's2', 'left', '$CAM', '2026-12-03T11:00:00+00:00', NULL);
+INSERT INTO symptom_reports VALUES ('s0', '2026-12-01T12:00:00+00:00', '{}');
+""".replace("$CAM", camera_to_json(CameraSetup("file:mp4", 1280, 720, 30.0)))
+
+
+def _database_at(path: Path, version: int, monkeypatch: pytest.MonkeyPatch, sql: str) -> None:
+    """A database migrated up to ``version`` only, then filled with raw SQL."""
+    original = sqlite_module._migrations  # pyright: ignore[reportPrivateUsage]
+    with monkeypatch.context() as m:
+        m.setattr(sqlite_module, "_migrations", lambda: [x for x in original() if x[0] <= version])
+        SqliteRepository(path).close()
+    db = sqlite3.connect(path)
+    db.executescript(sql)
+    db.close()
+
+
+def _tables(path: Path) -> set[str]:
+    db = sqlite3.connect(path)
+    rows = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+    db.close()
+    return {r[0] for r in rows}
+
+
+def test_migration_5_moves_sessions_to_bikes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "db.sqlite3"
+    _database_at(path, 4, monkeypatch, V4_FIXTURE)
+
+    repo = SqliteRepository(path)
+    assert repo.schema_version >= 5
+    s0 = repo.get_session("s0")  # the rider's real case: an empty revision
+    assert (s0.bike_id, s0.settings, s0.title, s0.note) == ("b1", {}, None, "")
+    s1 = repo.get_session("s1")
+    assert (s1.bike_id, s1.settings, s1.note) == ("b1", {"saddle_height": 726.0}, "selle +6")
+    s2 = repo.get_session("s2")
+    assert (s2.bike_id, s2.settings, s2.note) == (None, {}, "sans vélo")
+    # Rebuilding the sessions table must not cascade into what hangs from it.
+    assert [c.id for c in repo.list_captures("s0")] == ["c0"]
+    assert [c.id for c in repo.list_captures("s1")] == ["c1"]
+    assert repo.get_symptoms("s0") == SymptomReport()
+    assert [s.id for s in repo.list_sessions_for_bike("b1")] == ["s0", "s1"]
+    db = repo._db  # pyright: ignore[reportPrivateUsage]
+    assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    repo.delete_session("s1")  # the cascade still works after the rebuild
+    assert repo.list_captures("s1") == []
+    repo.close()
+    assert not {"positions", "position_revisions"} & _tables(path)
+    assert (tmp_path / "db.v4.bak").exists()
+
+
+def _with_extra_migration(monkeypatch: pytest.MonkeyPatch, version: int, sql: str) -> None:
+    original = sqlite_module._migrations  # pyright: ignore[reportPrivateUsage]
+    monkeypatch.setattr(sqlite_module, "_migrations", lambda: [*original(), (version, sql)])
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO captures VALUES ('x', 'missing', 'left', '{}', '2026-12-01', NULL);",
+        "CREATE TABLE broken (;",
+    ],
+    ids=["foreign-key-violation", "syntax-error"],
+)
+def test_failed_migration_rolls_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sql: str
+) -> None:
+    path = tmp_path / "db.sqlite3"
+    repo = SqliteRepository(path)
+    version = repo.schema_version
+    repo.add_session(Session("s1", NOW))
+    repo.close()
+
+    _with_extra_migration(monkeypatch, version + 1, f"CREATE TABLE extra (x INTEGER);\n{sql}")
+    with pytest.raises(sqlite3.DatabaseError):
+        SqliteRepository(path)
+    monkeypatch.undo()
+
+    repo = SqliteRepository(path)  # still usable, at the old version, foreign keys on
+    assert repo.schema_version == version
+    db = repo._db  # pyright: ignore[reportPrivateUsage]
+    assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    assert "extra" not in _tables(path)
+    assert repo.get_session("s1").id == "s1"
+    repo.close()
+
+
+def test_runner_restores_foreign_keys_after_a_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "db.sqlite3"
+    repo = SqliteRepository(path)
+    version = repo.schema_version
+    _with_extra_migration(monkeypatch, version + 1, "CREATE TABLE broken (;")
+    with pytest.raises(sqlite3.DatabaseError):
+        repo.migrate()
+    db = repo._db  # pyright: ignore[reportPrivateUsage]
+    assert not db.in_transaction
+    assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    assert repo.schema_version == version
     repo.close()
 
 
