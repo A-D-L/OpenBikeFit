@@ -1,7 +1,8 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ApiError } from "../../shared/api/client";
 import { useEngine } from "../../shared/api/context";
 import type { LiveStatusOut } from "../../shared/api/types";
 import { subscribeEvents, subscribePreview, type PreviewFrame } from "../../shared/api/ws";
@@ -41,8 +42,10 @@ export function liveKneeFlexion(frame: PreviewFrame): number | null {
 export function LivePage() {
   const { t } = useTranslation();
   const engine = useEngine();
+  const queryClient = useQueryClient();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [source, setSource] = useState<Source>("webcam:0");
+  const sourceTouched = useRef(false); // the rider chose a source: keep it for this visit
   const [status, setStatus] = useState<LiveStatusOut | null>(null);
   const [profileId, setProfileId] = useState(DEFAULT_PROFILE);
   const [framing, setFraming] = useState<FramingIssue[] | null>(null);
@@ -67,10 +70,30 @@ export function LivePage() {
       setSummary(null);
       setStatus(st);
     },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "phone_not_connected") {
+        void queryClient.invalidateQueries({ queryKey: ["pairing"] });
+      }
+    },
   });
   const stop = useMutation({ mutationFn: engine.liveStop, onSuccess: setStatus });
   const pairing = usePairing();
-  const phoneReady = pairing.data?.state === "connected";
+  const pairingState = pairing.data?.state;
+  const phoneReady = pairingState === "connected";
+  const running = status?.running ?? false;
+
+  // A phone already paired stays the camera: coming back to this screen must not fall back to
+  // the webcam (issue #44), unless the rider picked another source.
+  useEffect(() => {
+    if (!sourceTouched.current && !running && pairingState === "connected") setSource("phone");
+  }, [pairingState, running]);
+
+  // The phone is gone during live mode: stop explicitly (keeps a long enough recording).
+  useEffect(() => {
+    if (source !== "phone" || !running || pairingState === undefined) return;
+    if (pairingState === "connected") return;
+    void engine.liveStop().then(setStatus, () => undefined);
+  }, [engine, source, running, pairingState]);
 
   useEffect(() => {
     if (!status?.running) return;
@@ -131,7 +154,6 @@ export function LivePage() {
     [engine],
   );
 
-  const running = status?.running ?? false;
   const rec = useRecording(running);
   const recordBody = (autoStart: boolean, delayS = startDelay) => ({
     auto_start: autoStart,
@@ -143,6 +165,7 @@ export function LivePage() {
     position_id: positionId === "" ? null : positionId,
   });
   const recState = rec.recording?.state;
+  const liveError = start.error ?? stop.error ?? rec.error;
   const actions = {
     onArm: () => {
       rec.arm.mutate(recordBody(true));
@@ -194,6 +217,7 @@ export function LivePage() {
               value={source}
               disabled={running}
               onChange={(e) => {
+                sourceTouched.current = true;
                 setSource(e.target.value as Source);
               }}
             >
@@ -305,9 +329,11 @@ export function LivePage() {
           )}
         </div>
       </header>
-      {(start.error ?? stop.error ?? rec.error) && (
+      {liveError && (
         <p className="error" role="alert">
-          {t("common.error", { message: (start.error ?? stop.error ?? rec.error)?.message })}
+          {liveError instanceof ApiError && liveError.code === "phone_not_connected"
+            ? t("pairing.notConnected")
+            : t("common.error", { message: liveError.message })}
         </p>
       )}
       {running && (
@@ -318,7 +344,7 @@ export function LivePage() {
           startDelay={startDelay}
         />
       )}
-      {source === "phone" && <PhonePairing />}
+      {source === "phone" && <PhonePairing locked={isActive(recState)} />}
       <div className="live-grid">
         <div className="stack">
           <div className="stage">

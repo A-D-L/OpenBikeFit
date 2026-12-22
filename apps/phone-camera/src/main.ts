@@ -1,5 +1,6 @@
 // Camera page: scan the QR code, allow the camera, keep the phone still beside the bike.
 import { cameraConstraints, keepAwake, sentVideo, tuneSender } from "./camera";
+import { cameraError, cameraReleaser, errorName, linkMessage } from "./link";
 import { NostrChannel } from "./nostr";
 import { allowMotion, SEND_PERIOD_MS, SENSOR_CHANNEL, Vertical } from "./sensors";
 import {
@@ -19,13 +20,17 @@ const TEXT = {
   waiting: "En attente de l'ordinateur…",
   live: "Connecté : posez le téléphone de profil, à hauteur du pédalier.",
   lockWarning: "Gardez l'écran allumé : la caméra s'arrête si le téléphone se verrouille.",
-  ended: "Connexion terminée. Rescannez le QR code pour recommencer.",
+  interrupted: "Connexion interrompue, reprise en cours… Gardez cette page ouverte.",
+  lost: "La connexion avec l'ordinateur s'est arrêtée. Sur l'ordinateur, affichez un nouveau code QR et scannez-le.",
   failed:
     "La connexion directe a échoué (Wi-Fi invité ou isolé ?). Filmez avec l'appareil photo puis importez la vidéo sur l'ordinateur.",
   badLink: "Lien de jumelage invalide ou incomplet : rescannez le QR code.",
   noRelay:
     "Impossible de joindre les relais de jumelage : vérifiez la connexion Internet du téléphone, ou filmez puis importez la vidéo.",
   camera: "Accès à la caméra refusé : autorisez-le dans les réglages du navigateur.",
+  cameraBusy:
+    "La caméra est déjà utilisée (autre onglet ou application) : fermez-le, puis scannez à nouveau le code QR.",
+  cameraOther: "Impossible d'ouvrir la caméra",
   slow: "Peu d'images par seconde : rapprochez-vous du routeur Wi-Fi et fermez les autres applications.",
 } as const;
 
@@ -61,13 +66,16 @@ async function run(motion: Promise<boolean>): Promise<void> {
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia(cameraConstraints());
-  } catch {
-    say(TEXT.camera, "error");
+  } catch (e) {
+    say(cameraText(e), "error");
     return;
   }
   ($("preview") as HTMLVideoElement).srcObject = stream;
   const wakeLock = await keepAwake();
   if (!wakeLock) say(TEXT.lockWarning);
+  // Every end of the link frees the camera: a tab that keeps it makes the next scan fail.
+  const release = cameraReleaser(stream, wakeLock);
+  window.addEventListener("pagehide", release);
 
   const key = await importKey(params.key);
   const room = params.room;
@@ -95,22 +103,31 @@ async function run(motion: Promise<boolean>): Promise<void> {
       await pc.setRemoteDescription({ type: "answer", sdp: answer.sdp });
     })().catch(() => {
       say(TEXT.failed, "error");
+      release();
     });
   });
   if ((await channel.open()) === 0) {
     say(TEXT.noRelay, "error");
+    release();
     return;
   }
+  let wasConnected = false;
   pc.onconnectionstatechange = () => {
-    if (pc.connectionState === "connected") {
+    const message = linkMessage(pc.connectionState, wasConnected);
+    if (message === "live") {
       say(TEXT.live);
-      channel.close(); // signalling is over; media flows directly
-      showSentVideo(pc);
-    } else if (pc.connectionState === "failed") {
-      say(TEXT.failed, "error");
-    } else if (pc.connectionState === "closed" || pc.connectionState === "disconnected") {
-      say(TEXT.ended);
-      void wakeLock?.release();
+      if (!wasConnected) {
+        wasConnected = true;
+        channel.close(); // signalling is over; media flows directly
+        showSentVideo(pc);
+      }
+    } else if (message === "interrupted") {
+      say(TEXT.interrupted); // the camera and the wake lock are kept: it may come back
+    } else if (message !== null) {
+      say(message === "lost" ? TEXT.lost : TEXT.failed, "error");
+      channel.close();
+      release();
+      pc.close();
     }
   };
   await pc.setLocalDescription(await pc.createOffer());
@@ -124,6 +141,17 @@ async function run(motion: Promise<boolean>): Promise<void> {
   for (let attempt = 0; attempt < OFFER_ATTEMPTS && !answered.value; attempt++) {
     await channel.send(offer);
     await new Promise((resolve) => setTimeout(resolve, OFFER_RETRY_MS));
+  }
+}
+
+function cameraText(e: unknown): string {
+  switch (cameraError(e)) {
+    case "busy":
+      return TEXT.cameraBusy;
+    case "denied":
+      return TEXT.camera;
+    case "other":
+      return `${TEXT.cameraOther} (${errorName(e) ?? String(e)}).`;
   }
 }
 
@@ -147,7 +175,8 @@ function sendVertical(channel: RTCDataChannel): void {
 /** What is really sent, so a slow link shows on the phone too. */
 function showSentVideo(pc: RTCPeerConnection): void {
   const timer = setInterval(() => {
-    if (pc.connectionState !== "connected") {
+    // Kept through a temporary "disconnected": the link may come back.
+    if (pc.connectionState === "failed" || pc.connectionState === "closed") {
       clearInterval(timer);
       $("sent").textContent = "";
       return;

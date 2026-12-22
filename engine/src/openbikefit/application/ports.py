@@ -136,16 +136,25 @@ class PairingService(Protocol):
     """One phone at a time (ARCHITECTURE.md §12)."""
 
     def start(self) -> PairingStatus:
-        """Open a new room (closing any previous pairing) and wait for the phone."""
+        """Open a new room and wait for the phone.
+
+        A phone already connected or connecting is kept and its status returned, ticket not
+        refreshed: call stop() first to pair another one. A room still waiting is replaced.
+        """
         ...
 
     def status(self) -> PairingStatus: ...
 
     def source(self) -> FrameSource:
-        """Frames of the connected phone; raises ConflictError when no phone is connected."""
+        """Frames of the connected phone; raises PhoneNotConnectedError when there is none.
+
+        Closing the source leaves the phone connected, ready for the next live session.
+        """
         ...
 
-    def stop(self) -> PairingStatus: ...
+    def stop(self) -> PairingStatus:
+        """Hang up (the user's choice: state CLOSED, no error)."""
+        ...
 
     def close(self) -> None:
         """Release everything at engine shutdown."""

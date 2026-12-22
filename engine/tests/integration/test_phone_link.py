@@ -7,10 +7,11 @@ from collections.abc import Callable
 
 import pytest
 from fastapi.testclient import TestClient
+from openbikefit.adapters.phone_link import webrtc
 from openbikefit.adapters.phone_link.relay import PairingConfig
 from openbikefit.adapters.phone_link.webrtc import WebRtcPairing
 from openbikefit.application.ports import PairingState
-from openbikefit.domain.errors import ConflictError
+from openbikefit.domain.errors import PhoneNotConnectedError
 from phone_fakes import FakeCamera, running_relay
 
 PAGE = "http://localhost:5173/v1/camera/"
@@ -37,7 +38,7 @@ def test_phone_streams_to_the_engine() -> None:
             assert status.state is PairingState.WAITING
             assert status.ticket is not None
             assert status.ticket.url.startswith("http://localhost:5173/v1/camera/#room=")
-            with pytest.raises(ConflictError):
+            with pytest.raises(PhoneNotConnectedError):
                 pairing.source()
 
             camera = FakeCamera(status.ticket.url)
@@ -60,9 +61,67 @@ def test_phone_streams_to_the_engine() -> None:
                 camera.stop()
             # The phone hung up: the state says so and the reader is released.
             wait_for(lambda: pairing.status().state is PairingState.CLOSED)
+            assert pairing.status().error == "phone_disconnected"
             assert list(source.frames()) == []
         finally:
             pairing.close()
+
+
+def test_the_phone_stays_connected_across_live_sessions() -> None:
+    # Issue #44: stopping live mode, recording, changing page or asking for pairing again must
+    # keep a working phone; only DELETE /pairing (stop) or the phone itself ends the link.
+    with running_relay() as relay:
+        pairing = WebRtcPairing(PairingConfig(PAGE, (relay,)))
+        try:
+            ticket = pairing.start().ticket
+            assert ticket is not None
+            camera = FakeCamera(ticket.url)
+            camera.start()
+            try:
+                wait_for(lambda: pairing.status().width is not None)
+                for _ in range(3):
+                    source = pairing.source()
+                    frames = source.frames()
+                    assert [next(frames).frame_id, next(frames).frame_id]
+                    source.close()
+                    assert pairing.status().state is PairingState.CONNECTED
+                again = pairing.start()
+                assert again.state is PairingState.CONNECTED
+                assert again.width == 640
+                source = pairing.source()
+                assert next(source.frames()).image.shape == (480, 640, 3)
+                source.close()
+                stopped = pairing.stop()
+                assert stopped.state is PairingState.CLOSED
+                assert stopped.error is None  # the user's choice, not a failure
+            finally:
+                camera.stop()
+        finally:
+            pairing.close()
+
+
+def test_an_unexpected_negotiation_error_fails_the_pairing(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def broken(_sdp: str) -> str:
+        raise ValueError("unexpected SDP")
+
+    monkeypatch.setattr(webrtc, "with_bitrate_floor", broken)
+    with running_relay() as relay, caplog.at_level("WARNING", logger=webrtc.__name__):
+        pairing = WebRtcPairing(PairingConfig(PAGE, (relay,)))
+        try:
+            ticket = pairing.start().ticket
+            assert ticket is not None
+            camera = FakeCamera(ticket.url)
+            camera.start()
+            try:
+                wait_for(lambda: pairing.status().state is PairingState.FAILED)
+                assert pairing.status().error == "connection_failed"
+            finally:
+                camera.stop()
+        finally:
+            pairing.close()
+    assert any("unexpected SDP" in r.getMessage() for r in caplog.records)
 
 
 def test_a_message_sealed_with_another_key_is_ignored() -> None:
@@ -115,6 +174,19 @@ def test_pairing_api_with_the_simulated_phone(client: TestClient) -> None:
     assert live["running"]
     assert live["source"] == "phone"
 
+    # Stopping live mode keeps the phone; so does asking for pairing again (issue #44).
+    assert not client.post("/live/stop", headers=AUTH).json()["running"]
+    assert client.get("/pairing", headers=AUTH).json()["state"] == "connected"
+    kept = client.post("/pairing", headers=AUTH).json()
+    assert kept["state"] == "connected"
+    assert kept["qr"] is None  # no stale code shown for a connected phone
+    again = client.post("/live/start", headers=AUTH, json={"source": "phone"}).json()
+    assert again["running"]
+
     stopped = client.delete("/pairing", headers=AUTH).json()
     assert stopped["state"] == "closed"
+    assert stopped["error"] is None
     assert not client.get("/live", headers=AUTH).json()["running"]
+    lost = client.post("/live/start", headers=AUTH, json={"source": "phone"})
+    assert lost.status_code == 409
+    assert lost.json()["code"] == "phone_not_connected"

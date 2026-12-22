@@ -2015,6 +2015,7 @@
                 "type": "null"
               }
             ],
+            "description": "Why the pairing ended or cannot start: relay_unreachable, connection_failed (network path lost or negotiation failed), phone_disconnected (the phone left), unavailable (not configured). None after the user's own stop",
             "title": "Error"
           },
           "expires_at": {

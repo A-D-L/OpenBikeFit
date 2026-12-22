@@ -16,7 +16,7 @@ from openbikefit.adapters.phone_link.crypto import (
 )
 from openbikefit.adapters.phone_link.simulated import SimulatedPairing
 from openbikefit.application.ports import PairingState
-from openbikefit.domain.errors import ConflictError
+from openbikefit.domain.errors import ConflictError, PhoneNotConnectedError
 
 ROOM = "AAAAAAAAAAAAAAAAAAAAAA"
 # Shared with apps/phone-camera/src/pairing.test.ts: the page must open what the engine seals.
@@ -101,3 +101,21 @@ def test_simulated_phone_connects_after_a_moment() -> None:
     assert frame.width == connected.width
     source.close()
     assert pairing.stop().state is PairingState.CLOSED
+
+
+def test_simulated_start_keeps_a_connected_phone() -> None:
+    now = [0.0]
+    pairing = SimulatedPairing(connect_after_s=1.0, clock=lambda: now[0], wall=lambda: 1000.0)
+    pairing.start()
+    now[0] = 1.0
+    assert pairing.status().state is PairingState.CONNECTED
+    again = pairing.start()
+    assert again.state is PairingState.CONNECTED
+    source = pairing.source()
+    assert next(iter(source.frames())).width == again.width
+    source.close()
+    stopped = pairing.stop()
+    assert stopped.state is PairingState.CLOSED
+    with pytest.raises(PhoneNotConnectedError):
+        pairing.source()
+    assert pairing.start().state is PairingState.WAITING  # after a stop: a new code

@@ -7,6 +7,8 @@ import type { PairingOut } from "../../shared/api/types";
 /** States during which the engine is still working on the pairing (poll them). */
 const PENDING: PairingOut["state"][] = ["waiting", "connecting"];
 const POLL_MS = 1000;
+/** While a phone is connected: notice its loss within a couple of seconds (issue #44). */
+export const CONNECTED_POLL_MS = 2000;
 const QR_QUIET_ZONE = 4; // modules of white around the code, as the standard asks
 /** Below this the analysis gives no advice (engine quality gate RECOMMENDATION_MIN_FPS). */
 export const MIN_FPS = 20;
@@ -43,12 +45,24 @@ export function usePairing() {
   return useQuery({
     queryKey: ["pairing"],
     queryFn: engine.pairingStatus,
-    refetchInterval: (query) =>
-      query.state.data && PENDING.includes(query.state.data.state) ? POLL_MS : false,
+    refetchInterval: (query) => {
+      const state = query.state.data?.state;
+      if (state === undefined) return false;
+      if (PENDING.includes(state)) return POLL_MS;
+      return state === "connected" ? CONNECTED_POLL_MS : false;
+    },
   });
 }
 
-export function PhonePairing() {
+/** A phone that was linked and is gone, as opposed to a first connection that never worked. */
+export function phoneLost(data: PairingOut | undefined): boolean {
+  if (data?.state === "closed") return data.error === "phone_disconnected";
+  // Width is only known once video has arrived: the link worked, then broke.
+  return data?.state === "failed" && data.error === "connection_failed" && data.width != null;
+}
+
+/** ``locked``: a recording is under way, the phone must not be disconnected. */
+export function PhonePairing({ locked = false }: { locked?: boolean }) {
   const { t } = useTranslation();
   const engine = useEngine();
   const queryClient = useQueryClient();
@@ -100,6 +114,11 @@ export function PhonePairing() {
           {t("pairing.relayUnreachable")}
         </p>
       )}
+      {phoneLost(data) && (
+        <p className="error" role="alert">
+          {t("pairing.lost")}
+        </p>
+      )}
       {(state === "failed" || state === "expired") && (
         <p className="muted">{t("pairing.fallback")}</p>
       )}
@@ -109,13 +128,23 @@ export function PhonePairing() {
         </p>
       )}
       <div className="row">
-        {state === "connected" || pending ? (
+        {state === "connected" ? (
+          <button
+            disabled={locked}
+            title={locked ? t("pairing.lockedHint") : undefined}
+            onClick={() => {
+              if (window.confirm(t("pairing.confirmStop"))) stop.mutate();
+            }}
+          >
+            {t("pairing.stop")}
+          </button>
+        ) : pending ? (
           <button
             onClick={() => {
               stop.mutate();
             }}
           >
-            {t("pairing.stop")}
+            {t("pairing.cancel")}
           </button>
         ) : (
           <button

@@ -37,3 +37,7 @@ class UnavailableError(DomainError):
 
 class InvalidSettingsError(DomainError):
     """Bike settings with an unknown key or an implausible value."""
+
+
+class PhoneNotConnectedError(ConflictError):
+    """The phone was asked for (live mode on the phone) while no phone is connected."""

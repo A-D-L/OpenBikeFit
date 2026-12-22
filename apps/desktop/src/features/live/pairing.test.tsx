@@ -1,7 +1,7 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { App } from "../../App";
-import type { PairingOut } from "../../shared/api/types";
+import type { LiveStatusOut, PairingOut, RecordingOut } from "../../shared/api/types";
 import { fakeEngine } from "../../test/fakeEngine";
 
 // No preview socket in these tests: live mode only has to start.
@@ -16,6 +16,39 @@ const WAITING: PairingOut = {
   expires_at: "2026-12-20T12:05:00Z",
   qr: ["101", "010", "101"],
 };
+
+const CONNECTED: PairingOut = { state: "connected", width: 1280, height: 720, fps: 30 };
+
+const RECORDING: RecordingOut = {
+  state: "recording",
+  auto_start: true,
+  duration_s: 30,
+  elapsed_s: 4,
+  delay_s: 0,
+  starts_in_s: null,
+  frames: 120,
+  cadence_rpm: 88,
+  job_id: null,
+  error: null,
+};
+
+/** The phone left, or the link failed after video had arrived (width known). */
+const LOST: PairingOut[] = [
+  { state: "closed", error: "phone_disconnected" },
+  { state: "failed", error: "connection_failed", width: 1280, height: 720 },
+];
+
+function live(running: boolean, recording?: RecordingOut): LiveStatusOut {
+  return {
+    running,
+    source: "phone",
+    captured: 0,
+    processed: 0,
+    dropped: 0,
+    errors: 0,
+    ...(recording ? { recording } : {}),
+  };
+}
 
 function pickPhone() {
   fireEvent.change(screen.getByLabelText("Source"), { target: { value: "phone" } });
@@ -119,5 +152,125 @@ describe("phone pairing", () => {
     pickPhone();
     expect(await screen.findByTestId("pairing-received")).toHaveTextContent("30 images/s");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the phone selected when it is already connected", async () => {
+    const { client } = fakeEngine({ "GET /pairing": () => ({ status: 200, body: CONNECTED }) });
+    render(<App client={client} initialPath="/live" />);
+    expect(await screen.findByText(/Téléphone connecté/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Source")).toHaveValue("phone");
+    expect(screen.getByRole("button", { name: "Démarrer" })).toBeEnabled();
+  });
+
+  it("asks before disconnecting the phone", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { client, calls } = fakeEngine({
+      "GET /pairing": () => ({ status: 200, body: CONNECTED }),
+      "DELETE /pairing": () => ({ status: 200, body: { state: "closed" } }),
+    });
+    render(<App client={client} initialPath="/live" />);
+    const disconnect = await screen.findByRole("button", { name: "Déconnecter le téléphone" });
+    fireEvent.click(disconnect);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    confirm.mockReturnValue(true);
+    fireEvent.click(disconnect);
+    await waitFor(() => {
+      expect(calls.filter((c) => c.method === "DELETE" && c.path === "/pairing")).toHaveLength(1);
+    });
+    confirm.mockRestore();
+  });
+
+  it("does not let the phone be disconnected during a recording", async () => {
+    const { client } = fakeEngine({
+      "GET /pairing": () => ({ status: 200, body: CONNECTED }),
+      "POST /live/start": () => ({ status: 200, body: live(true, RECORDING) }),
+      "GET /live": () => ({ status: 200, body: live(true, RECORDING) }),
+    });
+    render(<App client={client} initialPath="/live" />);
+    await screen.findByText(/Téléphone connecté/);
+    fireEvent.click(screen.getByRole("button", { name: "Démarrer" }));
+    const disconnect = screen.getByRole("button", { name: "Déconnecter le téléphone" });
+    await waitFor(() => {
+      expect(disconnect).toBeDisabled();
+    });
+  });
+
+  it("cancels a pending pairing without asking", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const { client, calls } = fakeEngine({
+      "GET /pairing": () => ({ status: 200, body: WAITING }),
+      "DELETE /pairing": () => ({ status: 200, body: { state: "closed" } }),
+    });
+    render(<App client={client} initialPath="/live" />);
+    pickPhone();
+    fireEvent.click(await screen.findByRole("button", { name: "Annuler le jumelage" }));
+    await waitFor(() => {
+      expect(calls.some((c) => c.method === "DELETE" && c.path === "/pairing")).toBe(true);
+    });
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  it.each(LOST)("explains that the phone was lost ($state)", async (lost) => {
+    const { client } = fakeEngine({ "GET /pairing": () => ({ status: 200, body: lost }) });
+    render(<App client={client} initialPath="/live" />);
+    pickPhone();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "La liaison avec le téléphone s'est arrêtée",
+    );
+    expect(screen.getByRole("button", { name: "Afficher un nouveau code QR" })).toBeEnabled();
+  });
+
+  it("does not call a failed first connection a lost phone", async () => {
+    const { client } = fakeEngine({
+      "GET /pairing": () => ({ status: 200, body: { state: "failed", error: "connection_failed" } }),
+    });
+    render(<App client={client} initialPath="/live" />);
+    pickPhone();
+    expect(await screen.findByText("La connexion a échoué.")).toBeInTheDocument();
+    expect(screen.queryByText(/s'est arrêtée/)).toBeNull();
+  });
+
+  it("stops live mode when the phone is lost", { timeout: 10_000 }, async () => {
+    let lost = false;
+    const { client, calls } = fakeEngine({
+      "GET /pairing": () => ({
+        status: 200,
+        body: lost ? { state: "closed", error: "phone_disconnected" } : CONNECTED,
+      }),
+      "POST /live/start": () => ({ status: 200, body: live(true) }),
+      "POST /live/stop": () => ({ status: 200, body: live(false) }),
+    });
+    render(<App client={client} initialPath="/live" />);
+    await screen.findByText(/Téléphone connecté/);
+    fireEvent.click(screen.getByRole("button", { name: "Démarrer" }));
+    await screen.findByRole("button", { name: "Arrêter" });
+    lost = true; // noticed at the next poll (CONNECTED_POLL_MS)
+    expect(
+      await screen.findByText(/liaison avec le téléphone s'est arrêtée/, {}, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Démarrer" });
+    expect(calls.some((c) => c.method === "POST" && c.path === "/live/stop")).toBe(true);
+  });
+
+  it("says clearly when the phone is gone at start", async () => {
+    const { client } = fakeEngine({
+      "GET /pairing": () => ({ status: 200, body: CONNECTED }),
+      "POST /live/start": () => ({
+        status: 409,
+        body: {
+          title: "PhoneNotConnectedError",
+          status: 409,
+          code: "phone_not_connected",
+          detail: "no phone is connected",
+        },
+      }),
+    });
+    render(<App client={client} initialPath="/live" />);
+    await screen.findByText(/Téléphone connecté/);
+    fireEvent.click(screen.getByRole("button", { name: "Démarrer" }));
+    expect(await screen.findByText(/Le téléphone n'est plus connecté/)).toBeInTheDocument();
+    expect(screen.queryByText(/no phone is connected/)).toBeNull();
   });
 });

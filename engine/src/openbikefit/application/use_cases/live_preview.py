@@ -83,6 +83,7 @@ class LivePreview:
         self._recorder: LiveRecorder | None = None
         self._runner: ThreadedPipelineRunner | None = None
         self._source_name: str | None = None
+        self._stop_reported = True  # the stats of a live session are logged once
         self._lock = threading.Lock()
 
     def start(
@@ -109,6 +110,7 @@ class LivePreview:
                 tapped, PipelineStep(self._processor(), side=side), sink
             )
             self._source_name = source
+            self._stop_reported = False
             if self._smooth is not None:
                 self._smooth.start()
             self._runner.start()
@@ -175,15 +177,20 @@ class LivePreview:
                 self._runner.stop()
                 if self._smooth is not None:
                     self._smooth.stop()
-                s = self._runner.stats
-                log.info(
-                    "live mode stopped: %d frames captured, %d analysed, %d dropped, %d errors",
-                    s.captured,
-                    s.processed,
-                    s.dropped,
-                    s.errors,
-                )
+                if not self._stop_reported:
+                    self._stop_reported = True
+                    self._log_stop(self._runner.stats)
             return self._status()
+
+    @staticmethod
+    def _log_stop(s: RunnerStats) -> None:
+        log.info(
+            "live mode stopped: %d frames captured, %d analysed, %d dropped, %d errors",
+            s.captured,
+            s.processed,
+            s.dropped,
+            s.errors,
+        )
 
     def status(self) -> LiveStatus:
         with self._lock:
