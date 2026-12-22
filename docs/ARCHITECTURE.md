@@ -231,6 +231,7 @@ sequenceDiagram
 - **Temps** : chaque image garde `ts_source` et `ts_arrival`. La cinématique utilise uniquement `ts_source`, jamais l'indice de l'image ni un fps supposé (les vidéos de téléphone ont souvent une cadence variable).
 - **Concurrence** : threads en v1. Le décodage vidéo d'aiortc, l'encodage JPEG et numpy se disputent le GIL. Le **spike S5** le mesure. Si le seuil n'est pas tenu, l'exécuteur passe dans un **processus séparé** avec un tampon circulaire en mémoire partagée. L'interface `PipelineHost` isole ce choix.
 - **Direct = valeurs indicatives** (D11) ; les **recommandations** ne viennent que du mode enregistrement : 60 fps, chaque image analysée, en **FP32 de référence** (D12).
+- **Enregistrement de référence depuis le direct** : un **délai de départ** configurable (10 s par défaut, 0 à 60 s, état `countdown`) laisse le temps de s'installer sur le vélo. Il est compté sur l'horloge de la source, en additionnant les écarts entre images (un écart négatif ou de plus de 1 s, après une reconnexion du téléphone, ne compte pas ou est plafonné). Ensuite l'enregistrement attend 5 s de cadence stable (la cadence est déjà suivie pendant le délai) ou démarre aussitôt.
 
 ## 8. Caméra, calibration et multi-vues
 

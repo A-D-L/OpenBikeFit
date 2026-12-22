@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from openbikefit.application.use_cases.live_recording import MAX_START_DELAY_S, START_DELAY_S
 from openbikefit.domain.advice import Adjust, Support
 from openbikefit.domain.fit import Area, Basis, Evidence
 from openbikefit.domain.symptoms import (
@@ -503,10 +504,12 @@ class LiveStartRequest(Model):
 
 
 class RecordingOut(Model):
-    state: Literal["idle", "armed", "recording", "submitted", "failed"]
+    state: Literal["idle", "countdown", "armed", "recording", "submitted", "failed"]
     auto_start: bool
     duration_s: float
     elapsed_s: float
+    delay_s: float  # start delay of the current (or last) request
+    starts_in_s: float | None  # seconds left before the start delay ends ('countdown' only)
     frames: int
     cadence_rpm: float | None
     job_id: str | None  # the reference analysis, once submitted
@@ -520,6 +523,12 @@ class LiveRecordRequest(Model):
         default=True, description="wait for a steady cadence (5 s) instead of starting at once"
     )
     duration_s: float = Field(default=30.0, ge=10.0, le=120.0)
+    delay_s: float = Field(
+        default=START_DELAY_S,
+        ge=0.0,
+        le=MAX_START_DELAY_S,
+        description="time to get on the bike before recording (or waiting for a steady cadence)",
+    )
     view: ViewName = "left"
     profile_id: str = "road-endurance"
     side: Side | None = None

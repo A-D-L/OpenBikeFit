@@ -1,9 +1,11 @@
 """Reference recording from live mode (issue #19, maquette Recording).
 
-The rider pedals; once the cadence has been steady for a few seconds the recording starts by
-itself (or at once, on request), lasts ``duration_s`` and is then analysed like an imported video,
-at reference precision. Every captured frame is written, before live mode drops any, with its
-source timestamp: the analysis uses those, never a nominal frame rate.
+An optional start delay (issue #43) first gives the rider time to get on the bike; it is counted
+on the source clock, like the recording itself. Then the rider pedals; once the cadence has been
+steady for a few seconds the recording starts by itself (or at once, on request), lasts
+``duration_s`` and is then analysed like an imported video, at reference precision. Every
+captured frame is written, before live mode drops any, with its source timestamp: the analysis
+uses those, never a nominal frame rate.
 """
 
 from __future__ import annotations
@@ -28,10 +30,17 @@ MIN_RECORD_S = 10.0  # shorter recordings cannot give a reliable median (spike S
 STEADY_FOR_S = 5.0
 STEADY_TOLERANCE_RPM = 6.0
 MIN_CADENCE_RPM = 40.0
+START_DELAY_S = 10.0  # default time to get on the bike before recording (issue #43)
+MAX_START_DELAY_S = 60.0
+# Longest gap between two frames counted towards the start delay: a source clock that jumps
+# (phone reconnect, new RTP track) must neither end the countdown at once nor freeze it.
+MAX_FRAME_GAP_S = 1.0
+_TIME_EPSILON_S = 1e-6  # summed frame gaps carry float rounding
 
 
 class RecordingState(StrEnum):
     IDLE = "idle"
+    COUNTDOWN = "countdown"  # start delay: time for the rider to get on the bike
     ARMED = "armed"  # waiting for a steady cadence
     RECORDING = "recording"
     SUBMITTED = "submitted"  # handed over to the reference analysis
@@ -42,6 +51,9 @@ class RecordingState(StrEnum):
 class RecordingRequest:
     auto_start: bool = True
     duration_s: float = RECORD_DURATION_S
+    # Time to get on the bike first. Neutral here; the API and the interface default to
+    # START_DELAY_S.
+    delay_s: float = 0.0
     # View, profile, scale, session…: the recorded file and its timestamps are filled in.
     analysis: AnalyzeVideoRequest = field(default_factory=lambda: AnalyzeVideoRequest(Path()))
 
@@ -52,6 +64,8 @@ class RecordingStatus:
     auto_start: bool = False
     duration_s: float = RECORD_DURATION_S
     elapsed_s: float = 0.0
+    delay_s: float = 0.0  # start delay of the current (or last) request
+    starts_in_s: float | None = None  # seconds left before the start delay ends (countdown only)
     frames: int = 0
     cadence_rpm: float | None = None
     job_id: str | None = None
@@ -169,6 +183,9 @@ class LiveRecorder:
         self._state = RecordingState.IDLE
         self._start_ts: float | None = None
         self._last_ts = 0.0
+        # Start delay, as the sum of the gaps between frames (robust to a source clock reset).
+        self._countdown_elapsed = 0.0
+        self._countdown_ts: float | None = None
         self._cadence: float | None = None
         self._job_id: str | None = None
         self._error: str | None = None
@@ -176,15 +193,23 @@ class LiveRecorder:
 
     def arm(self, request: RecordingRequest) -> RecordingStatus:
         with self._lock:
-            if self._state in (RecordingState.ARMED, RecordingState.RECORDING):
+            if self._state in _PENDING:
                 raise ConflictError("a recording is already in progress")
             self._request = request
             self._gate.reset()
             self._job_id = self._error = None
             self._final_elapsed = 0.0
-            self._state = RecordingState.ARMED
-            if not request.auto_start:
-                self._begin()
+            log.info(
+                "recording armed: start delay %.0f s, auto start %s",
+                request.delay_s,
+                request.auto_start,
+            )
+            if request.delay_s > 0:
+                self._countdown_elapsed = 0.0
+                self._countdown_ts = None  # the first frame after arming starts the count
+                self._state = RecordingState.COUNTDOWN
+            else:
+                self._after_delay()
             return self._status()
 
     def stop(self) -> RecordingStatus:
@@ -192,7 +217,7 @@ class LiveRecorder:
         with self._lock:
             if self._state is RecordingState.RECORDING:
                 self._finish()
-            elif self._state is RecordingState.ARMED:
+            elif self._state in (RecordingState.COUNTDOWN, RecordingState.ARMED):
                 self._state = RecordingState.IDLE
             return self._status()
 
@@ -202,13 +227,15 @@ class LiveRecorder:
                 clip = self._tee.stop()
                 if clip is not None:
                     self._discard(clip[0])
-            if self._state in (RecordingState.ARMED, RecordingState.RECORDING):
+            if self._state in _PENDING:
                 self._state = RecordingState.IDLE
             return self._status()
 
     def on_frame(self, ts: float) -> None:
         with self._lock:
             self._last_ts = ts
+            if self._state is RecordingState.COUNTDOWN:
+                self._count_down(ts)
             if self._state is RecordingState.RECORDING and self._start_ts is None:
                 self._start_ts = ts  # the first frame after a manual start
             if (
@@ -221,9 +248,12 @@ class LiveRecorder:
     def on_summary(self, summary: AnalysisResult) -> None:
         with self._lock:
             self._cadence = summary.cadence_rpm
-            if self._state is RecordingState.ARMED and self._gate.push(
-                self._last_ts, summary.cadence_rpm
-            ):
+            if not self._feeds_gate():
+                return
+            # The gate also listens during the countdown: a rider already pedalling steadily
+            # when it ends starts at once instead of 5 s later.
+            steady = self._gate.push(self._last_ts, summary.cadence_rpm)
+            if steady and self._state is RecordingState.ARMED:
                 log.info("steady cadence (%.0f rpm): recording starts", summary.cadence_rpm)
                 self._begin()
                 self._start_ts = self._last_ts
@@ -233,6 +263,27 @@ class LiveRecorder:
             return self._status()
 
     # -- internals (lock held) --------------------------------------------------------------
+
+    def _feeds_gate(self) -> bool:
+        return self._state in (RecordingState.COUNTDOWN, RecordingState.ARMED)
+
+    def _count_down(self, ts: float) -> None:
+        if self._countdown_ts is not None:
+            gap = ts - self._countdown_ts
+            self._countdown_elapsed += min(max(gap, 0.0), MAX_FRAME_GAP_S)
+        self._countdown_ts = ts
+        if self._countdown_elapsed >= self._request.delay_s - _TIME_EPSILON_S:
+            self._after_delay()
+
+    def _after_delay(self) -> None:
+        """Start delay over (or none): wait for a steady cadence, or record at once."""
+        self._state = RecordingState.ARMED
+        if self._request.auto_start:
+            if self._request.delay_s > 0:
+                log.info("start delay over: waiting for a steady cadence")
+            return
+        log.info("recording starts")
+        self._begin()
 
     def _begin(self) -> None:
         self._tee.start(self._new_recorder(self._tee.info))
@@ -284,8 +335,18 @@ class LiveRecorder:
             auto_start=self._request.auto_start,
             duration_s=self._request.duration_s,
             elapsed_s=self._elapsed(),
+            delay_s=self._request.delay_s,
+            starts_in_s=self._starts_in(),
             frames=self._tee.frames_written,
             cadence_rpm=self._cadence,
             job_id=self._job_id,
             error=self._error,
         )
+
+    def _starts_in(self) -> float | None:
+        if self._state is not RecordingState.COUNTDOWN:
+            return None
+        return max(0.0, self._request.delay_s - self._countdown_elapsed)
+
+
+_PENDING = (RecordingState.COUNTDOWN, RecordingState.ARMED, RecordingState.RECORDING)

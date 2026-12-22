@@ -1352,6 +1352,14 @@
             "title": "Auto Start",
             "type": "boolean"
           },
+          "delay_s": {
+            "default": 10.0,
+            "description": "time to get on the bike before recording (or waiting for a steady cadence)",
+            "maximum": 60.0,
+            "minimum": 0.0,
+            "title": "Delay S",
+            "type": "number"
+          },
           "duration_s": {
             "default": 30.0,
             "maximum": 120.0,
@@ -2701,6 +2709,10 @@
             ],
             "title": "Cadence Rpm"
           },
+          "delay_s": {
+            "title": "Delay S",
+            "type": "number"
+          },
           "duration_s": {
             "title": "Duration S",
             "type": "number"
@@ -2735,9 +2747,21 @@
             ],
             "title": "Job Id"
           },
+          "starts_in_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts In S"
+          },
           "state": {
             "enum": [
               "idle",
+              "countdown",
               "armed",
               "recording",
               "submitted",
@@ -2752,6 +2776,8 @@
           "auto_start",
           "duration_s",
           "elapsed_s",
+          "delay_s",
+          "starts_in_s",
           "frames",
           "cadence_rpm",
           "job_id",
@@ -4897,7 +4923,7 @@
         "summary": "Live Record Cancel"
       },
       "post": {
-        "description": "Arms a reference recording: it starts on a steady cadence (or at once), lasts\n``duration_s``, then goes to the reference analysis (``recording.job_id``).",
+        "description": "Arms a reference recording: after ``delay_s`` (time to get on the bike, state\n``countdown``) it starts on a steady cadence (or at once), lasts ``duration_s``, then goes\nto the reference analysis (``recording.job_id``).",
         "operationId": "live_record_live_record_post",
         "parameters": [
           {

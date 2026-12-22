@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
 
@@ -10,10 +10,12 @@ from openbikefit import simulation as sim
 from openbikefit.application.ports import Frame, SourceInfo
 from openbikefit.application.use_cases.analyze_video import AnalyzeVideoRequest
 from openbikefit.application.use_cases.live_recording import (
+    MAX_FRAME_GAP_S,
     CadenceGate,
     LiveRecorder,
     RecordingRequest,
     RecordingState,
+    RecordingStatus,
     RecordingTee,
 )
 from openbikefit.domain.analysis import AnalysisResult, analyze
@@ -28,9 +30,14 @@ SUMMARY: AnalysisResult = analyze(sim.track(6.0, FPS), Profile("p", "P", ""), 10
 PHONE_UP = (0.4, -9.8)  # a phone with an accelerometer, slightly off level
 
 
+def steady_clock(i: int) -> float:
+    return i / FPS
+
+
 class FakeSource:
-    def __init__(self, seconds: float) -> None:
+    def __init__(self, seconds: float, clock: Callable[[int], float] = steady_clock) -> None:
         self._n = int(seconds * FPS)
+        self._clock = clock
 
     @property
     def info(self) -> SourceInfo:
@@ -39,7 +46,7 @@ class FakeSource:
     def frames(self) -> Iterator[Frame]:
         image = np.zeros((48, 64, 3), np.uint8)
         for i in range(self._n):
-            yield Frame(image, i / FPS, 0.0, "fake", i, PHONE_UP)
+            yield Frame(image, self._clock(i), 0.0, "fake", i, PHONE_UP)
 
     def close(self) -> None:
         pass
@@ -62,8 +69,9 @@ class FakeRecorder:
 class Harness:
     """Feeds a fake live source through the tee and the recorder, as live mode does."""
 
-    def __init__(self, seconds: float) -> None:
-        self.tee = RecordingTee(FakeSource(seconds))
+    def __init__(self, seconds: float, clock: Callable[[int], float] = steady_clock) -> None:
+        self.tee = RecordingTee(FakeSource(seconds, clock))
+        self.samples: list[tuple[float, RecordingStatus]] = []  # once a second
         self.recorders: list[FakeRecorder] = []
         self.submitted: list[AnalyzeVideoRequest] = []
         self.discarded: list[Path] = []
@@ -80,9 +88,11 @@ class Harness:
 
     def run(self, cadence: float | None = 90.0, stop_at: float | None = None) -> None:
         for frame in self.tee.frames():
+            # Same order as live mode: the frame time first, then a summary for that frame.
             self.recorder.on_frame(frame.ts_source)
             if frame.frame_id % int(FPS) == 0:  # a summary about once a second
                 self.recorder.on_summary(replace(SUMMARY, cadence_rpm=cadence or float("nan")))
+                self.samples.append((frame.ts_source, self.recorder.status()))
             if stop_at is not None and frame.ts_source >= stop_at:
                 self.recorder.stop()
                 return
@@ -146,3 +156,87 @@ def test_no_cadence_never_starts_and_cancel() -> None:
     assert h.recorder.status().state is RecordingState.ARMED
     assert h.recorders == []
     assert h.recorder.cancel().state is RecordingState.IDLE
+    assert h.recorder.status().delay_s == 0.0  # no start delay unless asked
+
+
+def test_idle_status_has_no_countdown() -> None:
+    status = Harness(seconds=1.0).recorder.status()
+    assert status.state is RecordingState.IDLE
+    assert status.delay_s == 0.0
+    assert status.starts_in_s is None
+
+
+def test_countdown_then_auto_start_on_an_already_steady_cadence() -> None:
+    h = Harness(seconds=30.0)
+    request = RecordingRequest(auto_start=True, duration_s=12.0, delay_s=8.0)
+    status = h.recorder.arm(request)
+    assert status.state is RecordingState.COUNTDOWN
+    assert status.delay_s == 8.0
+    assert status.starts_in_s == 8.0
+    with pytest.raises(ConflictError):
+        h.recorder.arm(request)
+    h.run()
+    assert h.recorder.status().state is RecordingState.SUBMITTED
+    assert h.recorder.status().starts_in_s is None
+    counting = [(ts, st) for ts, st in h.samples if st.state is RecordingState.COUNTDOWN]
+    assert [ts for ts, _ in counting] == pytest.approx([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0])
+    left = [st.starts_in_s for _, st in counting]
+    assert left == pytest.approx([8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0], abs=1e-6)
+    # The gate kept listening during the countdown: the summary on the very frame the delay
+    # ends (ts = 8 s) starts the recording, the next frame is the first one written.
+    (sent,) = h.submitted
+    assert sent.timestamps is not None
+    assert 8.0 < sent.timestamps[0] < 8.0 + 1 / FPS + 1e-6
+
+
+def test_countdown_then_manual_start_begins_after_the_delay() -> None:
+    h = Harness(seconds=20.0)
+    h.recorder.arm(RecordingRequest(auto_start=False, duration_s=12.0, delay_s=3.0))
+    h.run()
+    (sent,) = h.submitted
+    assert sent.timestamps is not None
+    assert sent.timestamps[0] == pytest.approx(3.0 + 1 / FPS, abs=1e-6)
+
+
+def test_countdown_then_unsteady_cadence_keeps_waiting() -> None:
+    h = Harness(seconds=5.0)
+    h.recorder.arm(RecordingRequest(delay_s=2.0))
+    h.run(cadence=None)
+    states = [st.state for _, st in h.samples]
+    assert states[:2] == [RecordingState.COUNTDOWN, RecordingState.COUNTDOWN]
+    assert set(states[2:]) == {RecordingState.ARMED}
+    assert h.recorders == []
+
+
+@pytest.mark.parametrize("stop", ["cancel", "stop"])
+def test_cancel_and_stop_during_countdown(stop: str) -> None:
+    h = Harness(seconds=10.0)
+    h.recorder.arm(RecordingRequest(delay_s=10.0))
+    h.run(stop_at=None)  # 10 s of frames: never reaches the end of the delay
+    assert h.recorder.status().state is RecordingState.COUNTDOWN
+    status = h.recorder.cancel() if stop == "cancel" else h.recorder.stop()
+    assert status.state is RecordingState.IDLE
+    assert status.starts_in_s is None
+    assert h.recorders == []
+    assert h.recorder.arm(RecordingRequest(auto_start=False)).delay_s == 0.0  # arming again works
+
+
+def _reset_at_2s(i: int) -> float:
+    return (i - 60) / FPS if i >= 60 else i / FPS  # a phone reconnect restarts the clock
+
+
+def _jump_at_2s(i: int) -> float:
+    return i / FPS + (100.0 if i >= 60 else 0.0)  # a clock that leaps forward
+
+
+@pytest.mark.parametrize("clock", [_reset_at_2s, _jump_at_2s])
+def test_countdown_counts_frames_through_a_source_clock_reset(
+    clock: Callable[[int], float],
+) -> None:
+    h = Harness(seconds=20.0, clock=clock)
+    h.recorder.arm(RecordingRequest(auto_start=False, duration_s=10.0, delay_s=5.0))
+    h.run()
+    (clip,) = h.recorders
+    # About 5 s of frames after arming (one gap lost or capped at MAX_FRAME_GAP_S).
+    first = clip.frames[0].frame_id
+    assert 5.0 * FPS - MAX_FRAME_GAP_S * FPS <= first <= 5.0 * FPS + 2
