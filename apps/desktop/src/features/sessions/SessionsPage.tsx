@@ -7,6 +7,7 @@ import type { BikeOut, SessionListItem } from "../../shared/api/types";
 import { formatDate, formatNumber, formatProviders } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
 import { Badge } from "../session/AnalysisPanel";
+import { useAnalysisTitle } from "../session/title";
 import { usePairing } from "../live/PhonePairing";
 import { welcomed } from "../welcome/welcome";
 
@@ -14,16 +15,19 @@ type Level = NonNullable<SessionListItem["quality_level"]>;
 const LEVEL_TONE: Record<Level, "ok" | "warn" | "bad"> = { high: "ok", medium: "warn", low: "bad" };
 
 function contextLine(item: SessionListItem, fallback: string): string {
-  const c = item.context;
-  return c ? `${c.bike_name} · ${c.position_name}` : fallback;
+  return item.bike?.name ?? fallback;
 }
 
 function LatestCard({ item }: { item: SessionListItem }) {
   const { t } = useTranslation();
+  const title = useAnalysisTitle();
   return (
     <section className="card stack" data-testid="latest">
       <div>
         <h2>{t("home.latest")}</h2>
+        <p>
+          <strong>{title(item.session)}</strong>
+        </p>
         <p className="muted">
           {contextLine(item, t("home.noContext"))} · {formatDate(item.session.created_at)}
         </p>
@@ -95,9 +99,12 @@ function ReadyCard() {
 function BikesCard({ bikes, sessions }: { bikes: BikeOut[]; sessions: SessionListItem[] }) {
   const { t } = useTranslation();
   const lastByBike = new Map<string, string>();
+  const countByBike = new Map<string, number>();
   for (const s of sessions) {
-    const id = s.context?.bike_id;
-    if (id && !lastByBike.has(id)) lastByBike.set(id, s.session.created_at); // newest first
+    const id = s.bike?.id;
+    if (id === undefined) continue;
+    if (!lastByBike.has(id)) lastByBike.set(id, s.session.created_at); // newest first
+    countByBike.set(id, (countByBike.get(id) ?? 0) + 1);
   }
   return (
     <section className="card stack" data-testid="home-bikes">
@@ -113,8 +120,12 @@ function BikesCard({ bikes, sessions }: { bikes: BikeOut[]; sessions: SessionLis
             const last = lastByBike.get(b.id);
             return (
               <li key={b.id}>
-                <strong>{b.name}</strong>
-                <div className="muted">{b.positions.map((p) => p.name).join(" · ")}</div>
+                <Link to={`/bikes/${b.id}`}>
+                  <strong>{b.name}</strong>
+                </Link>
+                <div className="muted">
+                  {t("bikes.count", { count: countByBike.get(b.id) ?? 0 })}
+                </div>
                 <div className="muted caption">
                   {t("home.lastMeasure", {
                     date: last ? formatDate(last) : t("home.never"),
@@ -131,13 +142,15 @@ function BikesCard({ bikes, sessions }: { bikes: BikeOut[]; sessions: SessionLis
 
 function SessionRow({ item }: { item: SessionListItem }) {
   const { t } = useTranslation();
+  const title = useAnalysisTitle();
   const views = item.views.map((v) => t(`home.views.${v}`)).join(" ");
   return (
     <li className="session-row">
       <Link to={`/sessions/${item.session.id}`} className="session-link">
         <span>
-          <strong>{formatDate(item.session.created_at)}</strong>
+          <strong>{title(item.session)}</strong>
           <span className="muted"> · {contextLine(item, t("home.noContext"))}</span>
+          <span className="muted"> · {formatDate(item.session.created_at)}</span>
           {item.session.note && <span className="muted"> · {item.session.note}</span>}
         </span>
         <span className="row">

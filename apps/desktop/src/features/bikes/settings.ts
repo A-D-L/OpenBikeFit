@@ -16,7 +16,7 @@ export function parseSettings(
   return { settings, invalid };
 }
 
-/** Form values from stored settings (so a new revision starts from the previous one). */
+/** Form values from stored settings (the form starts from what was recorded). */
 export function settingsToForm(settings: Record<string, number> | undefined): Record<string, string> {
   const form: Record<string, string> = {};
   for (const [key, value] of Object.entries(settings ?? {})) form[key] = String(value);

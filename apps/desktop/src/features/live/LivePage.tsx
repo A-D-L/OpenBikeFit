@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 
 import { ApiError } from "../../shared/api/client";
 import { useEngine } from "../../shared/api/context";
 import type { LiveStatusOut } from "../../shared/api/types";
 import { subscribeEvents, subscribePreview, type PreviewFrame } from "../../shared/api/ws";
 import { drawSkeleton, fitContain, jointAngle, KP, toPoint } from "../../shared/overlay/skeleton";
+import { defaultBikeId } from "../bikes/bikes";
+import { BikeSelect } from "../bikes/BikeSelect";
 import { BikeMode } from "./BikeMode";
 import { FramingVote, type FramingIssue } from "./framing";
 import { LiveSummaryView } from "./LiveSummaryView";
@@ -61,7 +64,11 @@ export function LivePage() {
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: engine.profiles });
   const bikes = useQuery({ queryKey: ["bikes"], queryFn: engine.bikes });
   const [view, setView] = useState<"left" | "right">("left");
-  const [positionId, setPositionId] = useState("");
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: engine.sessions });
+  const [params] = useSearchParams();
+  const [pickedBike, setPickedBike] = useState<string | null>(null);
+  const bikeId =
+    pickedBike ?? defaultBikeId(bikes.data ?? [], sessions.data ?? [], params.get("bike"));
   const [startDelay, setStartDelay] = useState(loadStartDelay);
 
   const start = useMutation({
@@ -162,7 +169,7 @@ export function LivePage() {
     view,
     side: view,
     profile_id: profileId,
-    position_id: positionId === "" ? null : positionId,
+    bike_id: bikeId === "" ? null : bikeId,
   });
   const recState = rec.recording?.state;
   const liveError = start.error ?? stop.error ?? rec.error;
@@ -259,23 +266,13 @@ export function LivePage() {
             </select>
           </label>
           <label className="inline">
-            {t("analyze.position")}
-            <select
-              value={positionId}
+            {t("analysis.bike")}
+            <BikeSelect
+              bikes={bikes.data ?? []}
+              value={bikeId}
               disabled={isActive(recState)}
-              onChange={(e) => {
-                setPositionId(e.target.value);
-              }}
-            >
-              <option value="">{t("analyze.noPosition")}</option>
-              {(bikes.data ?? []).flatMap((b) =>
-                b.positions.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {b.name} · {p.name}
-                  </option>
-                )),
-              )}
-            </select>
+              onChange={setPickedBike}
+            />
           </label>
           <label className="inline">
             {t("recording.delay")}

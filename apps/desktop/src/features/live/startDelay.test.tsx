@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { App } from "../../App";
 import type { LiveStatusOut, RecordingOut } from "../../shared/api/types";
-import { fakeEngine } from "../../test/fakeEngine";
+import { BIKES, fakeEngine } from "../../test/fakeEngine";
 import { loadStartDelay } from "./recording";
 
 // No preview socket in these tests: live mode only has to start.
@@ -64,7 +64,8 @@ describe("start delay of the reference recording", () => {
     );
     expect(await screen.findByTestId("countdown")).toHaveTextContent("5");
     const record = calls.find((c) => c.method === "POST" && c.path === "/live/record");
-    expect(record?.body).toMatchObject({ auto_start: true, delay_s: 5 });
+    // Added to the bike of the newest analysis, preselected.
+    expect(record?.body).toMatchObject({ auto_start: true, delay_s: 5, bike_id: BIKES[0]?.id });
   });
 
   it("cancels the countdown with Space", async () => {

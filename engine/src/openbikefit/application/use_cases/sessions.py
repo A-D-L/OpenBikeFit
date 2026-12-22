@@ -1,9 +1,13 @@
-"""Browse and clean up stored sessions (issue #10)."""
+"""Browse, edit and clean up stored sessions (issues #10 and #41).
+
+A session is what the interface calls an analysis: the views filmed together, on one bike or
+none, with a title the rider can change and the bike settings of the day.
+"""
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from openbikefit.application.ports import SessionRepository, TrackStore, VideoStore
@@ -15,9 +19,9 @@ from openbikefit.domain.entities import (
     Capture,
     KeypointTrackRef,
     Playback,
-    Position,
-    PositionRevision,
     Session,
+    clean_title,
+    validate_settings,
 )
 from openbikefit.domain.errors import NotFoundError
 from openbikefit.domain.kinematics import AngleSeries, Track, angle_series
@@ -55,14 +59,6 @@ class CaptureDetail:
 
 
 @dataclass(frozen=True, slots=True)
-class SessionContext:
-    """Which bike and position a session measured (through its settings revision)."""
-
-    bike: Bike
-    position: Position
-
-
-@dataclass(frozen=True, slots=True)
 class CaptureAngles:
     """Joint angles over time and the detected bottom dead centres, for the report's chart."""
 
@@ -74,17 +70,40 @@ class CaptureAngles:
 class SessionDetail:
     session: Session
     captures: tuple[CaptureDetail, ...]
-    revision: PositionRevision | None = None
-    context: SessionContext | None = None
+    bike: Bike | None = None
+
+    def _latest_captures_by_side(self) -> dict[str, CaptureDetail]:
+        out: dict[str, CaptureDetail] = {}
+        for capture in sorted(self.captures, key=lambda c: c.capture.created_at):
+            result = capture.latest_result
+            if result is not None:
+                out[str(result.get("side"))] = capture
+        return out
 
     def latest_by_side(self) -> dict[str, dict[str, Any]]:
         """Most recent analysis of each filmed side."""
         out: dict[str, dict[str, Any]] = {}
-        for capture in sorted(self.captures, key=lambda c: c.capture.created_at):
+        for side, capture in self._latest_captures_by_side().items():
             result = capture.latest_result
             if result is not None:
-                out[str(result.get("side"))] = result
+                out[side] = result
         return out
+
+    @property
+    def headline_side(self) -> str | None:
+        """The side that sums the session up: left first, as in the list of sessions."""
+        sides = self._latest_captures_by_side()
+        return next((side for side in ("left", "right") if side in sides), None)
+
+    def headline(self) -> dict[str, Any] | None:
+        side = self.headline_side
+        return self.latest_by_side().get(side) if side else None
+
+    def profile_of(self, side: str) -> str | None:
+        """The fit profile the side's latest analysis applied."""
+        capture = self._latest_captures_by_side().get(side)
+        analysis = capture.latest_analysis if capture else None
+        return analysis.profile_id if analysis else None
 
     @property
     def asymmetry(self) -> list[Difference]:
@@ -118,8 +137,8 @@ class SessionQueries:
                     self._repo.get_playback(capture.id) is not None,
                 )
             )
-        revision = self._repo.get_revision(session.revision_id) if session.revision_id else None
-        return SessionDetail(session, tuple(captures), revision, self._context(revision))
+        bike = self._bike(session.bike_id)
+        return SessionDetail(session, tuple(captures), bike)
 
     def details(self) -> list[SessionDetail]:
         """Every session with its captures, newest first (the home screen's list)."""
@@ -146,14 +165,53 @@ class SessionQueries:
         series = angle_series(self._tracks.read(ref.id), result["side"])
         return CaptureAngles(series, tuple(int(i) for i in result["bdc_indices"]))
 
-    def _context(self, revision: PositionRevision | None) -> SessionContext | None:
-        if revision is None:
-            return None
-        try:
-            position = self._repo.get_position(revision.position_id)
-            return SessionContext(self._repo.get_bike(position.bike_id), position)
-        except NotFoundError:
-            return None  # the bike was deleted since; the session keeps its settings
+    def _bike(self, bike_id: str | None) -> Bike | None:
+        return self._repo.get_bike(bike_id) if bike_id is not None else None
+
+
+class SessionEditor:
+    """What the rider changes on an analysis after the fact: title, bike and settings."""
+
+    def __init__(self, repository: SessionRepository) -> None:
+        self._repo = repository
+
+    def rename(self, session_id: str, title: str | None) -> Session:
+        """A blank title brings the interface's default title back."""
+        return self._update(replace(self._repo.get_session(session_id), title=clean_title(title)))
+
+    def assign_bike(self, session_id: str, bike_id: str | None) -> Session:
+        """Attach, move or (None) detach an analysis.
+
+        An analysis without settings takes those of the bike's previous analysis, as a new
+        analysis would; recorded settings are kept as they are.
+        """
+        session = self._repo.get_session(session_id)
+        settings = session.settings
+        if bike_id is not None:
+            self._repo.get_bike(bike_id)
+            if not settings:
+                settings = previous_settings(self._repo, bike_id, session)
+        return self._update(replace(session, bike_id=bike_id, settings=settings))
+
+    def set_settings(self, session_id: str, settings: dict[str, float]) -> Session:
+        session = self._repo.get_session(session_id)
+        return self._update(replace(session, settings=validate_settings(settings)))
+
+    def _update(self, session: Session) -> Session:
+        self._repo.update_session(session)
+        return session
+
+
+def previous_settings(
+    repository: SessionRepository, bike_id: str, before: Session | None = None
+) -> dict[str, float]:
+    """The settings of the bike's latest analysis (made before ``before``, when given)."""
+    earlier = [
+        s
+        for s in repository.list_sessions_for_bike(bike_id)
+        if before is None or (s.id != before.id and s.created_at <= before.created_at)
+    ]
+    return dict(earlier[-1].settings) if earlier else {}
 
 
 class SessionCleanup:

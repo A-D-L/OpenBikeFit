@@ -33,6 +33,15 @@ export function formatProviders(providers: string[]): string {
   return names.length ? names.join(", ") : "CPU";
 }
 
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** "2026-12-21 14:05" in local time: the default title of an analysis. */
+export function formatStamp(iso: string): string {
+  const d = new Date(iso);
+  const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `${date} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleString(LOCALE, { dateStyle: "long", timeStyle: "short" });
 }

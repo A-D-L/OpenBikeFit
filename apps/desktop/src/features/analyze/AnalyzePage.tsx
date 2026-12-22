@@ -7,6 +7,8 @@ import { useEngine } from "../../shared/api/context";
 import { isTauri } from "../../shared/api/engine";
 import type { AnalyzeRequest } from "../../shared/api/types";
 import { formatNumber } from "../../shared/format";
+import { defaultBikeId } from "../bikes/bikes";
+import { BikeSelect } from "../bikes/BikeSelect";
 import { CalibrationPanel } from "../calibration/CalibrationPanel";
 
 const JOB_POLL_MS = 400;
@@ -35,6 +37,7 @@ export function AnalyzePage() {
   const queryClient = useQueryClient();
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: engine.profiles });
   const bikes = useQuery({ queryKey: ["bikes"], queryFn: engine.bikes });
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: engine.sessions });
   const [params] = useSearchParams();
   const sessionId = params.get("session");
 
@@ -42,7 +45,10 @@ export function AnalyzePage() {
   const [view, setView] = useState<"left" | "right">(
     params.get("view") === "right" ? "right" : "left",
   );
-  const [positionId, setPositionId] = useState(params.get("position") ?? "");
+  // The rider's choice, else the bike in the link, of the newest analysis, or the only one.
+  const [pickedBike, setPickedBike] = useState<string | null>(null);
+  const bikeId =
+    pickedBike ?? defaultBikeId(bikes.data ?? [], sessions.data ?? [], params.get("bike"));
   const [calibrating, setCalibrating] = useState(false);
   const [profileId, setProfileId] = useState("road-endurance");
   const [scale, setScale] = useState("");
@@ -83,7 +89,8 @@ export function AnalyzePage() {
       mm_per_px: parseScale(scale),
       keep_video: keepVideo,
       session_id: sessionId,
-      position_id: sessionId === null && positionId !== "" ? positionId : null,
+      // Adding a view keeps the analysis's own bike: never send one with session_id.
+      bike_id: sessionId === null && bikeId !== "" ? bikeId : null,
     });
   };
 
@@ -159,23 +166,9 @@ export function AnalyzePage() {
 
       {sessionId === null && (
         <label>
-          {t("analyze.position")}
-          <select
-            value={positionId}
-            onChange={(e) => {
-              setPositionId(e.target.value);
-            }}
-          >
-            <option value="">{t("analyze.noPosition")}</option>
-            {(bikes.data ?? []).flatMap((b) =>
-              b.positions.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {b.name} · {p.name}
-                </option>
-              )),
-            )}
-          </select>
-          <span className="muted">{t("analyze.positionHelp")}</span>
+          {t("analysis.bike")}
+          <BikeSelect bikes={bikes.data ?? []} value={bikeId} onChange={setPickedBike} />
+          <span className="muted">{t("analysis.bikeHelp")}</span>
         </label>
       )}
 

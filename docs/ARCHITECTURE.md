@@ -11,7 +11,7 @@
 | **Vie privée** | Tout le calcul est local ; les relais publics ne voient que des messages de connexion chiffrés, jamais la vidéo |
 | Téléphone comme caméra | Appairage par QR, WebRTC sur le réseau local, repli « enregistrer puis importer » |
 | Windows x64, Linux x64/ARM64, macOS Apple Silicon/Intel | Tauri + Python autonome, packs d'accélération téléchargés |
-| Cyclistes chez eux en v1 | Un profil local, plusieurs vélos et positions ; pas de comptes ni de cloud |
+| Cyclistes chez eux en v1 | Un profil local, plusieurs vélos ; pas de comptes ni de cloud |
 
 ### Cibles non fonctionnelles (à confirmer par le banc d'essai)
 
@@ -253,10 +253,8 @@ sequenceDiagram
 
 ```mermaid
 erDiagram
-  BIKE ||--o{ POSITION : "a (cocottes, bas, prolongateurs)"
-  POSITION ||--o{ POSITION_REVISION : "état des réglages dans le temps"
-  POSITION_REVISION ||--o{ SESSION : "mesurée lors de"
-  POSITION_REVISION ||--o| ADJUSTMENT : "diff avec la révision précédente"
+  BIKE ||--o{ SESSION : "analyses faites avec ce vélo"
+  SESSION ||--o| ADJUSTMENT : "réglages modifiés depuis l'analyse précédente du vélo"
   SESSION ||--o{ CAPTURE : "vue gauche, droite, face, arrière"
   CAPTURE ||--o| VIDEO : "fichier + sha256 (gardé par défaut, supprimable)"
   CAPTURE ||--o| PLAYBACK : "copie de lecture (une VIDEO WebM)"
@@ -267,11 +265,12 @@ erDiagram
 ```
 
 - Le cycliste est implicite (un seul profil local en v1).
-- **Avant/après** : une `POSITION_REVISION` est un instantané des réglages (hauteur de selle, recul, entretoises, potence…) ; un `ADJUSTMENT` est la différence entre deux révisions.
+- Une `SESSION` est ce que l'interface appelle une **analyse** (#41) : les vues filmées ensemble, rattachées à un vélo ou à aucun. Elle porte un titre facultatif (vide : l'interface affiche « Analyse aaaa-mm-jj hh:mm » à l'heure locale), son vélo et un instantané des réglages (hauteur de selle, recul, entretoises, potence…), repris de l'analyse précédente du vélo à sa création puis modifiable. Pas de positions ni de révisions : un autre montage (prolongateurs, bas du cintre) est une autre analyse, avec son titre et son profil de fit. Une analyse peut être rattachée à un vélo, déplacée ou détachée après coup ; supprimer un vélo garde ses analyses, sans vélo.
+- **Avant/après** : chaque analyse est comparée à l'analyse précédente du même vélo qui a filmé le même côté avec le même profil de fit (un autre profil, c'est une autre posture). Un `ADJUSTMENT` est la différence de réglages entre les deux ; comme les réglages sont repris d'une analyse à l'autre, un `ADJUSTMENT` vide veut dire « aucun changement noté », pas « aucun changement fait ». L'ordre est celui de la fin de l'analyse, pas celui du tournage : une vidéo ancienne importée tard se place mal.
 - **Reproductibilité** : une piste de points est **immuable** et identifiée par (capture, sha256 du modèle, accélérateur, précision, paramètres de prétraitement). Une analyse référence la piste qu'elle a utilisée, ainsi que la version de l'algorithme et du profil.
 - **Vidéos gardées par défaut** et supprimables (D10), avec un indicateur d'espace disque.
 - **Copie de lecture** (#42) : chaque capture dont la vidéo est gardée a une copie WebM VP8, redressée et mise à niveau comme les points, à la taille de la piste réduite (960 px de côté au plus). Une image de la copie par image source, à cadence constante ; la table `playbacks` garde l'horodatage source de chaque image : l'image k de la copie montre la ligne de la piste prise à `ts[k]`. L'interface ne lit que cette copie (repli sur la vidéo d'origine pour les captures plus anciennes, avec un bouton « Préparer la vidéo ») ; la vidéo d'origine reste la source des nouvelles analyses. Supprimer la vidéo supprime aussi sa copie. Le `CAMERA_SETUP` garde les quarts de tour et le roulis appliqués aux points (`turns`, `roll_deg`) ; pour les captures antérieures, ils sont retrouvés en détectant de nouveau les premières images et en les alignant sur la piste.
-- Stockage : SQLite pour les métadonnées, pistes en **Parquet**, vidéos en fichiers. Migrations avec `PRAGMA user_version` et des scripts SQL, **sauvegarde automatique de la base avant chaque migration**.
+- Stockage : SQLite pour les métadonnées, pistes en **Parquet**, vidéos en fichiers. Migrations avec `PRAGMA user_version` et des scripts SQL, **sauvegarde automatique de la base avant chaque migration**. Chaque migration tourne dans sa propre transaction, clés étrangères désactivées, et `PRAGMA foreign_key_check` est vérifié avant la validation (la procédure documentée par SQLite pour reconstruire une table) : sinon, supprimer l'ancienne table `sessions` effacerait en cascade les captures et les questionnaires.
 
 ## 10. Interface (React + TypeScript)
 
@@ -402,6 +401,7 @@ Chaque algorithme est versionné ; la version est enregistrée dans `ANALYSIS`.
 | D15 | Cibles : Windows x64, Linux x64/ARM64, macOS ARM64/x64 | Prise, disponibilité d'onnxruntime à vérifier en S1 |
 | D16 | Modèles choisis par banc d'essai ; AGPL et licences non commerciales refusées | Prise |
 | D17 | Agent IA branché par un serveur MCP local (stdio), lancé par le client de l'agent ; seulement des chiffres, jamais de vidéo, d'image ni de chemin de fichier ([AGENT.md](AGENT.md)) | Prise |
+| D18 | Pas de positions : les analyses se rattachent au vélo, titre modifiable, réglages par analyse ; avant/après avec l'analyse précédente du vélo, même côté et même profil (#41) | Prise |
 
 ## 18. Questions ouvertes
 

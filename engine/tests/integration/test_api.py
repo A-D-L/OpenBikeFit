@@ -103,7 +103,7 @@ def test_analysis_flow(client: TestClient, wait_job: WaitJob, full_video: Path) 
     (item,) = client.get("/sessions", headers=AUTH).json()
     assert item["session"]["id"] == session_id
     assert item["views"] == ["left"]
-    assert item["context"] is None  # not attached to a bike
+    assert item["bike"] is None  # not attached to a bike
     detail = client.get(f"/sessions/{session_id}", headers=AUTH).json()
     (capture,) = detail["captures"]
     analysis = capture["analysis"]

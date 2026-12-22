@@ -5,18 +5,18 @@ import { fromPort } from "../shared/api/engine";
 import type {
   AdviceOut,
   AnglesOut,
+  BikeHistoryOut,
   BikeOut,
   ModelOut,
-  PositionHistoryOut,
   ProfileOut,
   SessionDetailOut,
   SessionListItem,
   SettingOut,
 } from "../shared/api/types";
 import angles from "./fixtures/angles.json";
+import bikeHistory from "./fixtures/bike-history.json";
 import bikeSettings from "./fixtures/bike-settings.json";
 import bikes from "./fixtures/bikes.json";
-import history from "./fixtures/history.json";
 import profiles from "./fixtures/profiles.json";
 import session from "./fixtures/session.json";
 import sessions from "./fixtures/sessions.json";
@@ -24,7 +24,7 @@ import sessions from "./fixtures/sessions.json";
 export const SESSION = session as unknown as SessionDetailOut;
 export const PROFILES = profiles as unknown as ProfileOut[];
 export const BIKES = bikes as unknown as BikeOut[];
-export const HISTORY = history as unknown as PositionHistoryOut;
+export const BIKE_HISTORY = bikeHistory as unknown as BikeHistoryOut;
 export const BIKE_SETTINGS = bikeSettings as unknown as SettingOut[];
 export const SESSIONS = sessions as unknown as SessionListItem[];
 export const ANGLES = angles as unknown as AnglesOut;
@@ -152,7 +152,13 @@ export function fakeEngine(overrides: Record<string, Handler> = {}) {
         () => ({ status: 200, body: ANGLES }),
       ]),
     ),
-    [`GET /positions/${HISTORY.position.id}/history`]: () => ({ status: 200, body: HISTORY }),
+    [`GET /bikes/${BIKE_HISTORY.bike.id}/analyses`]: () => ({ status: 200, body: BIKE_HISTORY }),
+    ...Object.fromEntries(
+      ["title", "bike", "settings"].map((field) => [
+        `PUT /sessions/${SESSION.session.id}/${field}`,
+        () => ({ status: 204 }),
+      ]),
+    ),
     ...overrides,
   };
   const fetchImpl = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {

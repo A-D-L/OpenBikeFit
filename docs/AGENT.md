@@ -8,7 +8,7 @@ Le branchement passe par **MCP** (Model Context Protocol), le protocole standard
 
 | L'agent peut lire | Ne sort jamais |
 | --- | --- |
-| Les séances : date, vélo, position, vues filmées | Les vidéos |
+| Les analyses : date, titre, vélo, réglages, vues filmées | Les vidéos |
 | Les angles mesurés et leur fiabilité | Aucune image, aucune capture, aucun squelette dessiné |
 | Le questionnaire de symptômes (et l'enregistrer) | Aucun chemin de fichier |
 | Les approches de fit, le conseil du moteur, l'historique avant/après | |
@@ -21,7 +21,7 @@ L'agent aide à **affiner la position sur le vélo**. Il ne pose pas de diagnost
 
 - la mesure décide du sens, le symptôme choisit quoi vérifier ; jamais un réglage que la mesure contredit ;
 - un signal d'alerte : aucun conseil de position, orientation vers un professionnel de santé ;
-- un changement à la fois, au plus 10 mm de selle par séance, puis rouler 1 à 2 semaines et refilmer ;
+- un changement à la fois, au plus 10 mm de selle par analyse, puis rouler 1 à 2 semaines, refilmer avec le même vélo et noter le réglage changé dans la nouvelle analyse ;
 - chaque hypothèse avec son niveau de preuve (S étude, CR revue clinique, PL pratique de terrain) ;
 - pas de recommandation de selle si la mesure n'est pas fiable.
 
@@ -61,12 +61,12 @@ Le client peut aussi proposer le modèle de conversation **fitting_consultation*
 
 | Outil | Rôle |
 | --- | --- |
-| `list_sessions` | Séances, de la plus récente à la plus ancienne, avec qualité et questionnaire rempli ou non |
-| `get_session` | Une séance en détail (la plus récente par défaut) : angles, qualité, constats, réglages du vélo, asymétrie |
+| `list_sessions` | Analyses, de la plus récente à la plus ancienne, avec titre, vélo, réglages, qualité et questionnaire rempli ou non |
+| `get_session` | Une analyse en détail (la plus récente par défaut) : angles, qualité, constats, réglages du vélo, comparaison avec l'analyse précédente du vélo, asymétrie |
 | `list_approaches` | Les approches (écoles) : philosophie, niveau de preuve, plages et sources |
 | `get_symptoms` / `save_symptoms` | Lire ou enregistrer le questionnaire |
 | `get_advice` | Le conseil complet selon une approche |
-| `get_position_history` | Avant/après pour une position du vélo |
+| `get_bike_history` | Avant/après : les analyses d'un vélo, réglages modifiés et effet sur les angles (même côté, même profil) |
 | `read_knowledge` | La synthèse de la littérature, ou les règles symptôme → cause → mesure |
 
 Ressources : `openbikefit://knowledge/literature` et `openbikefit://knowledge/rules`.

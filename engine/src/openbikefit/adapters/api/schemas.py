@@ -7,9 +7,9 @@ WebSocket messages via the JSON Schema of :data:`EventMessage`.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Protocol, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from openbikefit.application.use_cases.live_recording import MAX_START_DELAY_S, START_DELAY_S
 from openbikefit.domain.advice import Adjust, Support
@@ -185,6 +185,26 @@ Side = Literal["left", "right"]
 ViewName = Literal["left", "right", "front", "rear"]
 
 
+BIKE_ID_HELP = "The new analysis is added to this bike (not with session_id)"
+SETTINGS_HELP = (
+    "Bike settings during the new analysis (mm, deg); omitted: those of the bike's previous"
+    " analysis (not with session_id)"
+)
+
+
+class _NewSession(Protocol):
+    session_id: str | None
+    bike_id: str | None
+    settings: dict[str, float] | None
+
+
+def _new_session_only[M: _NewSession](m: M) -> M:
+    """A bike and settings describe a new analysis: adding a view keeps the session's own."""
+    if m.session_id is not None and (m.bike_id is not None or m.settings is not None):
+        raise ValueError("bike_id and settings apply to a new analysis, not with session_id")
+    return m
+
+
 class AnalyzeRequest(Model):
     video_path: str = Field(description="Absolute path of a video file on this computer")
     view: ViewName = "left"
@@ -193,13 +213,12 @@ class AnalyzeRequest(Model):
     mm_per_px: float | None = Field(default=None, gt=0)
     keep_video: bool = True
     session_id: str | None = Field(default=None, description="Add a view to this session")
-    revision_id: str | None = Field(
-        default=None, description="Bike settings the new session was measured with"
-    )
-    position_id: str | None = Field(
-        default=None,
-        description="Measure this position with its latest settings (created empty if none)",
-    )
+    bike_id: str | None = Field(default=None, description=BIKE_ID_HELP)
+    settings: dict[str, float] | None = Field(default=None, description=SETTINGS_HELP)
+
+    @model_validator(mode="after")
+    def check_new_session(self) -> Self:
+        return _new_session_only(self)
 
 
 class ReanalyzeRequest(Model):
@@ -316,18 +335,23 @@ class CaptureOut(Model):
 
 
 class SessionSummary(Model):
+    """A session: what the interface calls an analysis."""
+
     id: str
     created_at: datetime
+    title: str | None = Field(
+        description="None: the interface shows 'Analyse <local date and time>'"
+    )
     note: str
-    revision_id: str | None
+    bike_id: str | None
+    settings: dict[str, float] = Field(
+        description="Bike settings during this analysis (mm, deg), keys from /bike-settings"
+    )
 
 
-class SessionContextOut(Model):
-    bike_id: str
-    bike_name: str
-    position_id: str
-    position_name: str
-    position_kind: str
+class BikeRefOut(Model):
+    id: str
+    name: str
 
 
 class ProvenanceOut(Model):
@@ -344,7 +368,7 @@ class ProvenanceOut(Model):
 
 class SessionListItem(Model):
     session: SessionSummary
-    context: SessionContextOut | None
+    bike: BikeRefOut | None
     views: list[ViewName]
     side: Side | None = Field(description="Side of the headline analysis (left first)")
     quality_score: float | None
@@ -373,11 +397,21 @@ class DifferenceOut(Model):
     notable: bool
 
 
+class ComparisonOut(Model):
+    """Before / after: against the bike's previous analysis of the same side and profile."""
+
+    previous: SessionSummary
+    adjustment: dict[str, float] = Field(
+        description="Settings changed as recorded (after - before); empty: none noted"
+    )
+    changes: list[DifferenceOut]
+
+
 class SessionDetailOut(Model):
     session: SessionSummary
     captures: list[CaptureOut]
-    revision: RevisionOut | None = None
-    context: SessionContextOut | None = None
+    bike: BikeRefOut | None = None
+    comparison: ComparisonOut | None = None
     asymmetry: list[DifferenceOut] = Field(
         default_factory=list[DifferenceOut], description="Right minus left, both sides analysed"
     )
@@ -387,32 +421,18 @@ class SessionExport(Model):
     """A session as a self-contained JSON document (issue #28)."""
 
     format: Literal["openbikefit.session"] = "openbikefit.session"
-    format_version: Literal[1] = 1
+    format_version: Literal[2] = 2
     exported_at: datetime
     engine: VersionInfo
     detail: SessionDetailOut
 
 
-# --- bikes, positions, revisions ---------------------------------------------------------------
-
-PositionKindName = Literal["hoods", "drops", "aero", "tops"]
+# --- bikes ------------------------------------------------------------------------------------
 
 
 class SettingOut(Model):
     key: str
     unit: str
-
-
-class PositionIn(Model):
-    name: str = Field(min_length=1, max_length=80)
-    kind: PositionKindName = "hoods"
-
-
-class PositionOut(Model):
-    id: str
-    bike_id: str
-    name: str
-    kind: PositionKindName
 
 
 class BikeIn(Model):
@@ -423,38 +443,30 @@ class BikeOut(Model):
     id: str
     name: str
     created_at: datetime
-    positions: list[PositionOut]
 
 
-class RevisionIn(Model):
-    settings: dict[str, float] = Field(default_factory=dict[str, float])
-    note: str = Field(default="", max_length=2000)
+class BikeAnalysisOut(SessionListItem):
+    comparison: ComparisonOut | None
 
 
-class RevisionOut(Model):
-    id: str
-    position_id: str
-    created_at: datetime
-    settings: dict[str, float]
-    note: str
-
-
-class MeasuredSessionOut(Model):
-    session: SessionSummary
-    analysis: AnalysisOut | None
-
-
-class HistoryEntryOut(Model):
-    revision: RevisionOut
-    adjustment: dict[str, float]
-    sessions: list[MeasuredSessionOut]
-    changes: list[DifferenceOut]
-
-
-class PositionHistoryOut(Model):
+class BikeHistoryOut(Model):
     bike: BikeOut
-    position: PositionOut
-    entries: list[HistoryEntryOut]
+    analyses: list[BikeAnalysisOut] = Field(description="Oldest first")
+
+
+class SessionTitleIn(Model):
+    title: str | None = Field(
+        max_length=200,  # whitespace is collapsed, then 80 characters at most
+        description="Blank or null: back to the default title",
+    )
+
+
+class SessionBikeIn(Model):
+    bike_id: str | None = Field(description="null: the analysis keeps no bike")
+
+
+class SessionSettingsIn(Model):
+    settings: dict[str, float] = Field(description="Keys from /bike-settings (mm, deg)")
 
 
 class TrackOut(Model):
@@ -568,9 +580,13 @@ class LiveRecordRequest(Model):
     side: Side | None = None
     mm_per_px: float | None = Field(default=None, gt=0)
     session_id: str | None = None
-    revision_id: str | None = None
-    position_id: str | None = None
+    bike_id: str | None = Field(default=None, description=BIKE_ID_HELP)
+    settings: dict[str, float] | None = Field(default=None, description=SETTINGS_HELP)
     keep_video: bool = True
+
+    @model_validator(mode="after")
+    def check_new_session(self) -> Self:
+        return _new_session_only(self)
 
 
 class LiveStatusOut(Model):

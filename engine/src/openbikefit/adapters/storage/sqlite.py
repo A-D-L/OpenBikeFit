@@ -1,7 +1,10 @@
 """SQLite session repository with versioned migrations (ARCHITECTURE.md §9).
 
 Migrations are SQL files numbered ``NNNN_name.sql`` and tracked with ``PRAGMA user_version``.
-The database file is copied aside before any migration runs.
+The database file is copied aside before any migration runs. Each migration runs in its own
+transaction with foreign keys off, and the keys are checked before it commits: that is SQLite's
+documented way to rebuild a table (https://sqlite.org/lang_altertable.html, "Making Other Kinds
+Of Table Schema Changes"). With the keys on, dropping a parent table would cascade.
 """
 
 from __future__ import annotations
@@ -27,9 +30,6 @@ from openbikefit.domain.entities import (
     Capture,
     KeypointTrackRef,
     Playback,
-    Position,
-    PositionKind,
-    PositionRevision,
     Session,
     TrackKey,
     Video,
@@ -172,15 +172,46 @@ class SqliteRepository:
         pending = [(v, sql) for v, sql in _migrations() if v > current]
         if not pending:
             return
+        backup: Path | None = None
         if current > 0:
             backup = self._path.with_suffix(f".v{current}.bak")
             self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             shutil.copy2(self._path, backup)
             log.info("database backed up to %s before migration", backup.name)
-        for version, sql in pending:
-            with self._tx() as db:
-                db.executescript(f"BEGIN;\n{sql}\nPRAGMA user_version = {version};\nCOMMIT;")
-            log.info("database migrated to version %d", version)
+        with self._tx() as db:
+            db.execute("PRAGMA foreign_keys = OFF")  # a no-op inside a transaction
+            try:
+                for version, sql in pending:
+                    try:
+                        self._apply(db, version, sql)
+                    except sqlite3.Error:
+                        kept = f"; backup kept in {backup.name}" if backup else ""
+                        log.exception("database migration to version %d failed%s", version, kept)
+                        raise
+                    log.info("database migrated to version %d", version)
+            finally:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                db.execute("PRAGMA foreign_keys = ON")
+            if db.execute("PRAGMA foreign_keys").fetchone()[0] != 1:
+                raise sqlite3.OperationalError("foreign keys could not be turned back on")
+
+    @staticmethod
+    def _apply(db: sqlite3.Connection, version: int, sql: str) -> None:
+        """One migration, committed only if every foreign key still holds."""
+        try:
+            db.executescript(f"BEGIN;\n{sql}\nPRAGMA user_version = {version};")
+            broken = db.execute("PRAGMA foreign_key_check").fetchall()
+            if broken:
+                tables = sorted({str(r[0]) for r in broken})
+                raise sqlite3.IntegrityError(
+                    f"migration {version} breaks {len(broken)} foreign key(s) in {tables}"
+                )
+            db.execute("COMMIT")
+        except BaseException:
+            if db.in_transaction:
+                db.execute("ROLLBACK")
+            raise
 
     def close(self) -> None:
         self._db.close()
@@ -209,17 +240,38 @@ class SqliteRepository:
 
     def add_session(self, session: Session) -> None:
         self._exec(
-            "INSERT INTO sessions (id, created_at, revision_id, note) VALUES (?, ?, ?, ?)",
+            "INSERT INTO sessions (id, created_at, bike_id, title, settings, note)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
             session.id,
             session.created_at.isoformat(),
-            session.revision_id,
+            session.bike_id,
+            session.title,
+            json.dumps(session.settings, sort_keys=True),
             session.note,
         )
 
+    def update_session(self, session: Session) -> None:
+        updated = self._exec(
+            "UPDATE sessions SET bike_id = ?, title = ?, settings = ?, note = ? WHERE id = ?",
+            session.bike_id,
+            session.title,
+            json.dumps(session.settings, sort_keys=True),
+            session.note,
+            session.id,
+        )
+        if updated == 0:
+            raise NotFoundError(f"session {session.id} not found")
+
     @staticmethod
     def _session(r: sqlite3.Row) -> Session:
+        settings: dict[str, float] = json.loads(r["settings"])
         return Session(
-            r["id"], datetime.fromisoformat(r["created_at"]), r["revision_id"], r["note"]
+            id=r["id"],
+            created_at=datetime.fromisoformat(r["created_at"]),
+            bike_id=r["bike_id"],
+            title=r["title"],
+            settings={k: float(v) for k, v in settings.items()},
+            note=r["note"],
         )
 
     def get_session(self, session_id: str) -> Session:
@@ -232,10 +284,8 @@ class SqliteRepository:
         if self._exec("DELETE FROM sessions WHERE id = ?", session_id) == 0:
             raise NotFoundError(f"session {session_id} not found")
 
-    def list_sessions_for_revision(self, revision_id: str) -> Sequence[Session]:
-        rows = self._all(
-            "SELECT * FROM sessions WHERE revision_id = ? ORDER BY created_at", revision_id
-        )
+    def list_sessions_for_bike(self, bike_id: str) -> Sequence[Session]:
+        rows = self._all("SELECT * FROM sessions WHERE bike_id = ? ORDER BY created_at", bike_id)
         return [self._session(r) for r in rows]
 
     # symptoms --------------------------------------------------------------------------------
@@ -255,7 +305,7 @@ class SqliteRepository:
         rows = self._all("SELECT report FROM symptom_reports WHERE session_id = ?", session_id)
         return symptoms_from_json(rows[0]["report"]) if rows else None
 
-    # bikes, positions, revisions --------------------------------------------------------------
+    # bikes -------------------------------------------------------------------------------------
 
     def add_bike(self, bike: Bike) -> None:
         self._exec(
@@ -282,64 +332,6 @@ class SqliteRepository:
     def delete_bike(self, bike_id: str) -> None:
         if self._exec("DELETE FROM bikes WHERE id = ?", bike_id) == 0:
             raise NotFoundError(f"bike {bike_id} not found")
-
-    def add_position(self, position: Position) -> None:
-        self._exec(
-            "INSERT INTO positions (id, bike_id, name, kind) VALUES (?, ?, ?, ?)",
-            position.id,
-            position.bike_id,
-            position.name,
-            position.kind.value,
-        )
-
-    @staticmethod
-    def _position(r: sqlite3.Row) -> Position:
-        return Position(r["id"], r["bike_id"], r["name"], PositionKind(r["kind"]))
-
-    def get_position(self, position_id: str) -> Position:
-        return self._position(self._one("SELECT * FROM positions WHERE id = ?", position_id))
-
-    def list_positions(self, bike_id: str) -> Sequence[Position]:
-        rows = self._all("SELECT * FROM positions WHERE bike_id = ? ORDER BY rowid", bike_id)
-        return [self._position(r) for r in rows]
-
-    def delete_position(self, position_id: str) -> None:
-        if self._exec("DELETE FROM positions WHERE id = ?", position_id) == 0:
-            raise NotFoundError(f"position {position_id} not found")
-
-    def add_revision(self, revision: PositionRevision) -> None:
-        self._exec(
-            "INSERT INTO position_revisions (id, position_id, created_at, settings, note)"
-            " VALUES (?, ?, ?, ?, ?)",
-            revision.id,
-            revision.position_id,
-            revision.created_at.isoformat(),
-            json.dumps(revision.settings, sort_keys=True),
-            revision.note,
-        )
-
-    @staticmethod
-    def _revision(r: sqlite3.Row) -> PositionRevision:
-        settings: dict[str, float] = json.loads(r["settings"])
-        return PositionRevision(
-            r["id"],
-            r["position_id"],
-            datetime.fromisoformat(r["created_at"]),
-            {k: float(v) for k, v in settings.items()},
-            r["note"],
-        )
-
-    def get_revision(self, revision_id: str) -> PositionRevision:
-        return self._revision(
-            self._one("SELECT * FROM position_revisions WHERE id = ?", revision_id)
-        )
-
-    def list_revisions(self, position_id: str) -> Sequence[PositionRevision]:
-        rows = self._all(
-            "SELECT * FROM position_revisions WHERE position_id = ? ORDER BY created_at",
-            position_id,
-        )
-        return [self._revision(r) for r in rows]
 
     # captures --------------------------------------------------------------------------------
 

@@ -25,6 +25,7 @@ from openbikefit.application.ports import (
 )
 from openbikefit.application.serialization import analysis_to_dict
 from openbikefit.application.use_cases.playback import PlaybackMaker
+from openbikefit.application.use_cases.sessions import previous_settings
 from openbikefit.domain.analysis import AnalysisResult, analyze
 from openbikefit.domain.camera import CameraSetup, Intrinsics, Scale
 from openbikefit.domain.entities import (
@@ -34,6 +35,7 @@ from openbikefit.domain.entities import (
     Session,
     TrackKey,
     View,
+    validate_settings,
 )
 from openbikefit.domain.errors import DomainError, InsufficientDataError
 from openbikefit.domain.fit import Profile
@@ -67,7 +69,10 @@ class AnalyzeVideoRequest:
     mm_per_px: float | None = None
     intrinsics: Intrinsics | None = None
     session_id: str | None = None  # None = new session
-    revision_id: str | None = None
+    # The new session (an analysis) is added to this bike, with ``settings`` or, when None,
+    # those of the bike's previous analysis. Both are ignored when adding to a session.
+    bike_id: str | None = None
+    settings: dict[str, float] | None = None
     keep_video: bool = True
     # Live recordings: the source timestamps of each frame (a video file only keeps a nominal
     # frame rate), and the temporary file to remove once stored.
@@ -117,8 +122,10 @@ class AnalyzeVideo:
         profile = self._profiles(request.profile_id)
         if request.session_id is not None:
             self._repo.get_session(request.session_id)
-        if request.revision_id is not None:
-            self._repo.get_revision(request.revision_id)
+        if request.bike_id is not None:
+            self._repo.get_bike(request.bike_id)
+        if request.settings is not None:
+            validate_settings(request.settings)
         video = self._videos.import_file(request.video_path)
         if request.delete_source:
             request.video_path.unlink(missing_ok=True)
@@ -136,7 +143,7 @@ class AnalyzeVideo:
         if len(track) == 0:
             raise InsufficientDataError("no rider was detected in the video")
 
-        session_id = request.session_id or self._new_session(request.revision_id)
+        session_id = request.session_id or self._new_session(request)
         scale = Scale(request.mm_per_px) if request.mm_per_px else None
         capture = Capture(
             id=self._new_id(),
@@ -203,8 +210,18 @@ class AnalyzeVideo:
         except (OSError, ValueError, DomainError) as e:
             log.warning("no playback copy for capture %s: %s", capture.id, e)
 
-    def _new_session(self, revision_id: str | None) -> str:
-        session = Session(id=self._new_id(), created_at=self._now(), revision_id=revision_id)
+    def _new_session(self, request: AnalyzeVideoRequest) -> str:
+        """A new analysis, untitled (the interface shows its date), on the requested bike."""
+        settings = request.settings
+        if settings is None:
+            bike = request.bike_id
+            settings = previous_settings(self._repo, bike) if bike is not None else {}
+        session = Session(
+            id=self._new_id(),
+            created_at=self._now(),
+            bike_id=request.bike_id,
+            settings=validate_settings(settings),
+        )
         self._repo.add_session(session)
         return session.id
 

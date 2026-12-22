@@ -5,6 +5,7 @@ import type {
   AnalysisOut,
   AnglesOut,
   AnalyzeRequest,
+  BikeHistoryOut,
   BikeOut,
   JobOut,
   LiveStartRequest,
@@ -13,14 +14,9 @@ import type {
   ModelOut,
   PairingOut,
   PlaybackOut,
-  PositionHistoryOut,
-  PositionIn,
-  PositionOut,
   Problem,
   ProfileOut,
   ReanalyzeRequest,
-  RevisionIn,
-  RevisionOut,
   ScaleOut,
   ScaleRequest,
   SessionExport,
@@ -134,13 +130,18 @@ export class EngineClient {
   renameBike = (id: string, name: string) =>
     this.request<undefined>("POST", `/bikes/${enc(id)}/name`, { name });
   deleteBike = (id: string) => this.request<undefined>("DELETE", `/bikes/${enc(id)}`);
-  addPosition = (bikeId: string, body: PositionIn) =>
-    this.request<PositionOut>("POST", `/bikes/${enc(bikeId)}/positions`, body);
-  deletePosition = (id: string) => this.request<undefined>("DELETE", `/positions/${enc(id)}`);
-  addRevision = (positionId: string, body: RevisionIn) =>
-    this.request<RevisionOut>("POST", `/positions/${enc(positionId)}/revisions`, body);
-  positionHistory = (positionId: string) =>
-    this.request<PositionHistoryOut>("GET", `/positions/${enc(positionId)}/history`);
+  /** The bike's analyses, oldest first, each compared with the previous one (issue #41). */
+  bikeAnalyses = (bikeId: string) =>
+    this.request<BikeHistoryOut>("GET", `/bikes/${enc(bikeId)}/analyses`);
+  /** Rename an analysis; null (or blank) brings the default title back. */
+  setSessionTitle = (id: string, title: string | null) =>
+    this.request<undefined>("PUT", `/sessions/${enc(id)}/title`, { title });
+  /** Attach an analysis to a bike, move it, or (null) detach it. */
+  setSessionBike = (id: string, bikeId: string | null) =>
+    this.request<undefined>("PUT", `/sessions/${enc(id)}/bike`, { bike_id: bikeId });
+  /** The bike settings during an analysis (mm, deg). */
+  setSessionSettings = (id: string, settings: Record<string, number>) =>
+    this.request<undefined>("PUT", `/sessions/${enc(id)}/settings`, { settings });
 
   /** A frame of a video file on this computer (before analysis). */
   videoFrame = (videoPath: string, timeS: number) =>

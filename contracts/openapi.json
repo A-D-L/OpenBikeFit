@@ -273,6 +273,18 @@
       "AnalyzeRequest": {
         "additionalProperties": false,
         "properties": {
+          "bike_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The new analysis is added to this bike (not with session_id)",
+            "title": "Bike Id"
+          },
           "keep_video": {
             "default": true,
             "title": "Keep Video",
@@ -290,34 +302,10 @@
             ],
             "title": "Mm Per Px"
           },
-          "position_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Measure this position with its latest settings (created empty if none)",
-            "title": "Position Id"
-          },
           "profile_id": {
             "default": "road-endurance",
             "title": "Profile Id",
             "type": "string"
-          },
-          "revision_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Bike settings the new session was measured with",
-            "title": "Revision Id"
           },
           "session_id": {
             "anyOf": [
@@ -330,6 +318,21 @@
             ],
             "description": "Add a view to this session",
             "title": "Session Id"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bike settings during the new analysis (mm, deg); omitted: those of the bike's previous analysis (not with session_id)",
+            "title": "Settings"
           },
           "side": {
             "anyOf": [
@@ -521,6 +524,140 @@
         "title": "Basis",
         "type": "string"
       },
+      "BikeAnalysisOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bike": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BikeRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_recommend": {
+            "title": "Can Recommend",
+            "type": "boolean"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparisonOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "knee_bdc_flexion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knee Bdc Flexion"
+          },
+          "quality_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Level"
+          },
+          "quality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Score"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionSummary"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Side of the headline analysis (left first)",
+            "title": "Side"
+          },
+          "views": {
+            "items": {
+              "enum": [
+                "left",
+                "right",
+                "front",
+                "rear"
+              ],
+              "type": "string"
+            },
+            "title": "Views",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session",
+          "bike",
+          "views",
+          "side",
+          "quality_score",
+          "quality_level",
+          "can_recommend",
+          "knee_bdc_flexion",
+          "comparison"
+        ],
+        "title": "BikeAnalysisOut",
+        "type": "object"
+      },
+      "BikeHistoryOut": {
+        "additionalProperties": false,
+        "properties": {
+          "analyses": {
+            "description": "Oldest first",
+            "items": {
+              "$ref": "#/components/schemas/BikeAnalysisOut"
+            },
+            "title": "Analyses",
+            "type": "array"
+          },
+          "bike": {
+            "$ref": "#/components/schemas/BikeOut"
+          }
+        },
+        "required": [
+          "bike",
+          "analyses"
+        ],
+        "title": "BikeHistoryOut",
+        "type": "object"
+      },
       "BikeIn": {
         "additionalProperties": false,
         "properties": {
@@ -552,22 +689,33 @@
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "positions": {
-            "items": {
-              "$ref": "#/components/schemas/PositionOut"
-            },
-            "title": "Positions",
-            "type": "array"
           }
         },
         "required": [
           "id",
           "name",
-          "created_at",
-          "positions"
+          "created_at"
         ],
         "title": "BikeOut",
+        "type": "object"
+      },
+      "BikeRefOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BikeRefOut",
         "type": "object"
       },
       "BodySide": {
@@ -697,6 +845,37 @@
           "analysis"
         ],
         "title": "CaptureOut",
+        "type": "object"
+      },
+      "ComparisonOut": {
+        "additionalProperties": false,
+        "description": "Before / after: against the bike's previous analysis of the same side and profile.",
+        "properties": {
+          "adjustment": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Settings changed as recorded (after - before); empty: none noted",
+            "title": "Adjustment",
+            "type": "object"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/DifferenceOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/SessionSummary"
+          }
+        },
+        "required": [
+          "previous",
+          "adjustment",
+          "changes"
+        ],
+        "title": "ComparisonOut",
         "type": "object"
       },
       "DifferenceOut": {
@@ -921,43 +1100,6 @@
           }
         },
         "title": "Health",
-        "type": "object"
-      },
-      "HistoryEntryOut": {
-        "additionalProperties": false,
-        "properties": {
-          "adjustment": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "title": "Adjustment",
-            "type": "object"
-          },
-          "changes": {
-            "items": {
-              "$ref": "#/components/schemas/DifferenceOut"
-            },
-            "title": "Changes",
-            "type": "array"
-          },
-          "revision": {
-            "$ref": "#/components/schemas/RevisionOut"
-          },
-          "sessions": {
-            "items": {
-              "$ref": "#/components/schemas/MeasuredSessionOut"
-            },
-            "title": "Sessions",
-            "type": "array"
-          }
-        },
-        "required": [
-          "revision",
-          "adjustment",
-          "sessions",
-          "changes"
-        ],
-        "title": "HistoryEntryOut",
         "type": "object"
       },
       "HypothesisOut": {
@@ -1357,6 +1499,18 @@
             "title": "Auto Start",
             "type": "boolean"
           },
+          "bike_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The new analysis is added to this bike (not with session_id)",
+            "title": "Bike Id"
+          },
           "delay_s": {
             "default": 10.0,
             "description": "time to get on the bike before recording (or waiting for a steady cadence)",
@@ -1389,32 +1543,10 @@
             ],
             "title": "Mm Per Px"
           },
-          "position_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Position Id"
-          },
           "profile_id": {
             "default": "road-endurance",
             "title": "Profile Id",
             "type": "string"
-          },
-          "revision_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revision Id"
           },
           "session_id": {
             "anyOf": [
@@ -1426,6 +1558,21 @@
               }
             ],
             "title": "Session Id"
+          },
+          "settings": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bike settings during the new analysis (mm, deg); omitted: those of the bike's previous analysis (not with session_id)",
+            "title": "Settings"
           },
           "side": {
             "anyOf": [
@@ -1685,30 +1832,6 @@
           "findings"
         ],
         "title": "LiveSummaryPayload",
-        "type": "object"
-      },
-      "MeasuredSessionOut": {
-        "additionalProperties": false,
-        "properties": {
-          "analysis": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AnalysisOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "session": {
-            "$ref": "#/components/schemas/SessionSummary"
-          }
-        },
-        "required": [
-          "session",
-          "analysis"
-        ],
-        "title": "MeasuredSessionOut",
         "type": "object"
       },
       "MeasurementOut": {
@@ -2227,93 +2350,6 @@
           "ts"
         ],
         "title": "PlaybackOut",
-        "type": "object"
-      },
-      "PositionHistoryOut": {
-        "additionalProperties": false,
-        "properties": {
-          "bike": {
-            "$ref": "#/components/schemas/BikeOut"
-          },
-          "entries": {
-            "items": {
-              "$ref": "#/components/schemas/HistoryEntryOut"
-            },
-            "title": "Entries",
-            "type": "array"
-          },
-          "position": {
-            "$ref": "#/components/schemas/PositionOut"
-          }
-        },
-        "required": [
-          "bike",
-          "position",
-          "entries"
-        ],
-        "title": "PositionHistoryOut",
-        "type": "object"
-      },
-      "PositionIn": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "default": "hoods",
-            "enum": [
-              "hoods",
-              "drops",
-              "aero",
-              "tops"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "PositionIn",
-        "type": "object"
-      },
-      "PositionOut": {
-        "additionalProperties": false,
-        "properties": {
-          "bike_id": {
-            "title": "Bike Id",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "hoods",
-              "drops",
-              "aero",
-              "tops"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "bike_id",
-          "name",
-          "kind"
-        ],
-        "title": "PositionOut",
         "type": "object"
       },
       "PreviewHeader": {
@@ -2864,64 +2900,6 @@
         "title": "RedFlag",
         "type": "string"
       },
-      "RevisionIn": {
-        "additionalProperties": false,
-        "properties": {
-          "note": {
-            "default": "",
-            "maxLength": 2000,
-            "title": "Note",
-            "type": "string"
-          },
-          "settings": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "title": "Settings",
-            "type": "object"
-          }
-        },
-        "title": "RevisionIn",
-        "type": "object"
-      },
-      "RevisionOut": {
-        "additionalProperties": false,
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "note": {
-            "title": "Note",
-            "type": "string"
-          },
-          "position_id": {
-            "title": "Position Id",
-            "type": "string"
-          },
-          "settings": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "title": "Settings",
-            "type": "object"
-          }
-        },
-        "required": [
-          "id",
-          "position_id",
-          "created_at",
-          "settings",
-          "note"
-        ],
-        "title": "RevisionOut",
-        "type": "object"
-      },
       "ScaleOut": {
         "additionalProperties": false,
         "properties": {
@@ -3011,38 +2989,26 @@
         "title": "ScaleRequest",
         "type": "object"
       },
-      "SessionContextOut": {
+      "SessionBikeIn": {
         "additionalProperties": false,
         "properties": {
           "bike_id": {
-            "title": "Bike Id",
-            "type": "string"
-          },
-          "bike_name": {
-            "title": "Bike Name",
-            "type": "string"
-          },
-          "position_id": {
-            "title": "Position Id",
-            "type": "string"
-          },
-          "position_kind": {
-            "title": "Position Kind",
-            "type": "string"
-          },
-          "position_name": {
-            "title": "Position Name",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the analysis keeps no bike",
+            "title": "Bike Id"
           }
         },
         "required": [
-          "bike_id",
-          "bike_name",
-          "position_id",
-          "position_name",
-          "position_kind"
+          "bike_id"
         ],
-        "title": "SessionContextOut",
+        "title": "SessionBikeIn",
         "type": "object"
       },
       "SessionDetailOut": {
@@ -3056,6 +3022,16 @@
             "title": "Asymmetry",
             "type": "array"
           },
+          "bike": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BikeRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "captures": {
             "items": {
               "$ref": "#/components/schemas/CaptureOut"
@@ -3063,20 +3039,10 @@
             "title": "Captures",
             "type": "array"
           },
-          "context": {
+          "comparison": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SessionContextOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "revision": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RevisionOut"
+                "$ref": "#/components/schemas/ComparisonOut"
               },
               {
                 "type": "null"
@@ -3116,8 +3082,8 @@
             "type": "string"
           },
           "format_version": {
-            "const": 1,
-            "default": 1,
+            "const": 2,
+            "default": 2,
             "title": "Format Version",
             "type": "integer"
           }
@@ -3133,19 +3099,19 @@
       "SessionListItem": {
         "additionalProperties": false,
         "properties": {
-          "can_recommend": {
-            "title": "Can Recommend",
-            "type": "boolean"
-          },
-          "context": {
+          "bike": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SessionContextOut"
+                "$ref": "#/components/schemas/BikeRefOut"
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "can_recommend": {
+            "title": "Can Recommend",
+            "type": "boolean"
           },
           "knee_bdc_flexion": {
             "anyOf": [
@@ -3220,7 +3186,7 @@
         },
         "required": [
           "session",
-          "context",
+          "bike",
           "views",
           "side",
           "quality_score",
@@ -3231,9 +3197,39 @@
         "title": "SessionListItem",
         "type": "object"
       },
-      "SessionSummary": {
+      "SessionSettingsIn": {
         "additionalProperties": false,
         "properties": {
+          "settings": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Keys from /bike-settings (mm, deg)",
+            "title": "Settings",
+            "type": "object"
+          }
+        },
+        "required": [
+          "settings"
+        ],
+        "title": "SessionSettingsIn",
+        "type": "object"
+      },
+      "SessionSummary": {
+        "additionalProperties": false,
+        "description": "A session: what the interface calls an analysis.",
+        "properties": {
+          "bike_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bike Id"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3247,7 +3243,15 @@
             "title": "Note",
             "type": "string"
           },
-          "revision_id": {
+          "settings": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Bike settings during this analysis (mm, deg), keys from /bike-settings",
+            "title": "Settings",
+            "type": "object"
+          },
+          "title": {
             "anyOf": [
               {
                 "type": "string"
@@ -3256,16 +3260,42 @@
                 "type": "null"
               }
             ],
-            "title": "Revision Id"
+            "description": "None: the interface shows 'Analyse <local date and time>'",
+            "title": "Title"
           }
         },
         "required": [
           "id",
           "created_at",
+          "title",
           "note",
-          "revision_id"
+          "bike_id",
+          "settings"
         ],
         "title": "SessionSummary",
+        "type": "object"
+      },
+      "SessionTitleIn": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Blank or null: back to the default title",
+            "title": "Title"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "SessionTitleIn",
         "type": "object"
       },
       "SettingOut": {
@@ -4049,6 +4079,82 @@
         "summary": "Delete Bike"
       }
     },
+    "/bikes/{bike_id}/analyses": {
+      "get": {
+        "description": "The bike's analyses, oldest first, each compared with the previous one.",
+        "operationId": "bike_analyses_bikes__bike_id__analyses_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bike_id",
+            "required": true,
+            "schema": {
+              "title": "Bike Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BikeHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bike Analyses"
+      }
+    },
     "/bikes/{bike_id}/name": {
       "post": {
         "operationId": "rename_bike_bikes__bike_id__name_post",
@@ -4125,91 +4231,6 @@
           }
         },
         "summary": "Rename Bike"
-      }
-    },
-    "/bikes/{bike_id}/positions": {
-      "post": {
-        "operationId": "add_position_bikes__bike_id__positions_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "bike_id",
-            "required": true,
-            "schema": {
-              "title": "Bike Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PositionIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PositionOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Add Position"
       }
     },
     "/calibration/scale": {
@@ -5752,234 +5773,6 @@
         "summary": "Pairing Start"
       }
     },
-    "/positions/{position_id}": {
-      "delete": {
-        "operationId": "delete_position_positions__position_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "position_id",
-            "required": true,
-            "schema": {
-              "title": "Position Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Delete Position"
-      }
-    },
-    "/positions/{position_id}/history": {
-      "get": {
-        "operationId": "position_history_positions__position_id__history_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "position_id",
-            "required": true,
-            "schema": {
-              "title": "Position Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PositionHistoryOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Position History"
-      }
-    },
-    "/positions/{position_id}/revisions": {
-      "post": {
-        "operationId": "add_revision_positions__position_id__revisions_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "position_id",
-            "required": true,
-            "schema": {
-              "title": "Position Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RevisionIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RevisionOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Add Revision"
-      }
-    },
     "/profiles": {
       "get": {
         "operationId": "profiles_profiles_get",
@@ -6346,6 +6139,84 @@
         "summary": "Get Advice"
       }
     },
+    "/sessions/{session_id}/bike": {
+      "put": {
+        "operationId": "put_bike_sessions__session_id__bike_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionBikeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Bike"
+      }
+    },
     "/sessions/{session_id}/export": {
       "get": {
         "operationId": "export_session_sessions__session_id__export_get",
@@ -6419,6 +6290,84 @@
           }
         },
         "summary": "Export Session"
+      }
+    },
+    "/sessions/{session_id}/settings": {
+      "put": {
+        "operationId": "put_settings_sessions__session_id__settings_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Settings"
       }
     },
     "/sessions/{session_id}/symptoms": {
@@ -6570,6 +6519,84 @@
           }
         },
         "summary": "Put Symptoms"
+      }
+    },
+    "/sessions/{session_id}/title": {
+      "put": {
+        "operationId": "put_title_sessions__session_id__title_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionTitleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Title"
       }
     },
     "/storage": {

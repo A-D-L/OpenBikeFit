@@ -36,7 +36,7 @@ class UnavailableError(DomainError):
 
 
 class InvalidSettingsError(DomainError):
-    """Bike settings with an unknown key or an implausible value."""
+    """Bike settings or names that are invalid: unknown key, implausible value, bad length."""
 
 
 class PhoneNotConnectedError(ConflictError):
