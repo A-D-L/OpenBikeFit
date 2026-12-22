@@ -26,10 +26,19 @@ video {
   object-fit: contain;
 }
 
-#sent {
+#sent,
+#motion {
   margin: 0;
   font-size: 0.9em;
   color: #9aa4ad;
+}
+
+#motion:empty {
+  display: none;
+}
+
+#motion[data-tone="warn"] {
+  color: #f5b841;
 }
 
 #status[data-tone="error"],

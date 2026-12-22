@@ -154,6 +154,46 @@ describe("phone pairing", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  describe("level measured by the phone (issue #46)", () => {
+    function levelLine(pairing: PairingOut): Promise<HTMLElement> {
+      const { client } = fakeEngine({ "GET /pairing": () => ({ status: 200, body: pairing }) });
+      render(<App client={client} initialPath="/live" />);
+      pickPhone();
+      return screen.findByTestId("pairing-motion");
+    }
+
+    it("shows the tilt in whole degrees, as a measurement", async () => {
+      const line = await levelLine({ ...CONNECTED, motion: "ok", roll_deg: -8.3 });
+      expect(line).toHaveTextContent("penché de 8°");
+      expect(line).toHaveClass("muted");
+    });
+
+    it("says level when the tilt rounds to zero", async () => {
+      const line = await levelLine({ ...CONNECTED, motion: "ok", roll_deg: 0.2 });
+      expect(line).toHaveTextContent("téléphone : droit");
+    });
+
+    it("waits for the sensor just after connecting", async () => {
+      const line = await levelLine({ ...CONNECTED, motion: "pending" });
+      expect(line).toHaveTextContent("en attente du capteur");
+    });
+
+    it("warns, without blocking, when no level arrives", async () => {
+      const line = await levelLine({ ...CONNECTED, motion: "missing" });
+      expect(line).toHaveTextContent("Aucune mesure de niveau");
+      expect(line).toHaveClass("tone-warn");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByRole("button", { name: "Démarrer" })).toBeEnabled();
+    });
+
+    it("says nothing for an engine that does not report it", async () => {
+      const { client } = fakeEngine({ "GET /pairing": () => ({ status: 200, body: CONNECTED }) });
+      render(<App client={client} initialPath="/live" />);
+      expect(await screen.findByTestId("pairing-received")).toBeInTheDocument();
+      expect(screen.queryByTestId("pairing-motion")).toBeNull();
+    });
+  });
+
   it("keeps the phone selected when it is already connected", async () => {
     const { client } = fakeEngine({ "GET /pairing": () => ({ status: 200, body: CONNECTED }) });
     render(<App client={client} initialPath="/live" />);

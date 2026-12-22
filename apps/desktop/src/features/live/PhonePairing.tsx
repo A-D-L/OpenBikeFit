@@ -54,6 +54,28 @@ export function usePairing() {
   });
 }
 
+type Motion = NonNullable<PairingOut["motion"]>;
+
+/**
+ * The phone's level, from its accelerometer (issue #46). Worded as a measurement: the analysis
+ * may still overrule the phone, and drops it when the camera is calibrated.
+ */
+function PhoneLevel({ motion, roll }: { motion: Motion; roll: number | null | undefined }) {
+  const { t } = useTranslation();
+  let text: string;
+  if (motion === "ok") {
+    const deg = Math.round(Math.abs(roll ?? 0));
+    text = deg === 0 ? t("pairing.motion.level") : t("pairing.motion.tilted", { roll: deg });
+  } else {
+    text = t(`pairing.motion.${motion}`);
+  }
+  return (
+    <p data-testid="pairing-motion" className={motion === "missing" ? "tone-warn" : "muted"}>
+      {text}
+    </p>
+  );
+}
+
 /** A phone that was linked and is gone, as opposed to a first connection that never worked. */
 export function phoneLost(data: PairingOut | undefined): boolean {
   if (data?.state === "closed") return data.error === "phone_disconnected";
@@ -91,6 +113,9 @@ export function PhonePairing({ locked = false }: { locked?: boolean }) {
             fps: data.fps != null ? Math.round(data.fps) : "…",
           })}
         </p>
+      )}
+      {state === "connected" && data?.motion != null && (
+        <PhoneLevel motion={data.motion} roll={data.roll_deg} />
       )}
       {state === "connected" && data?.fps != null && data.fps < MIN_FPS && (
         <p className="error" role="alert">

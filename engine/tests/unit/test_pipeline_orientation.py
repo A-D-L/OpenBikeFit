@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import logging
 import math
+import threading
+import time
+from collections.abc import Iterator
 from dataclasses import replace
 
 import numpy as np
 import pytest
 from openbikefit import simulation
 from openbikefit.application.pipeline import PipelineStep
-from openbikefit.application.ports import Frame, ProcessorInfo
+from openbikefit.application.ports import Frame, ProcessorInfo, SourceInfo
+from openbikefit.application.runner import ThreadedPipelineRunner
+from openbikefit.application.use_cases.analyze_video import log_orientation
 from openbikefit.domain.orientation import (
     apply_affine,
     level_matrix,
@@ -143,3 +149,88 @@ def test_a_tilted_phone_is_levelled() -> None:
         r = step.process(f, f.ts_arrival)
         assert r.roll_deg == pytest.approx(roll)
         assert r.angles["back_angle"] == pytest.approx(GEOMETRY.back_angle_deg, abs=0.5)
+
+
+def test_the_posture_can_overrule_the_phone_and_the_roll_is_kept() -> None:
+    # Issue #46, session 2 of 2026-12-21: the phone reported 0 quarter turns, the recording was
+    # turned once. Here the phone's vector is a quarter turn off the frames (a phone turned after
+    # its reading, or axes that do not match): the rider's posture wins after a few frames.
+    roll = 4.0
+    up = (math.sin(math.radians(roll)), -math.cos(math.radians(roll)))  # says "upright"
+    step = PipelineStep(TurnAwareProcessor(), live_filter=False)
+    results = [step.process(f, f.ts_arrival) for f in sensed(camera_frames(1, 12), up)]
+    assert step.sensor_turns == 0
+    assert results[-1].turns == 3  # what the rider's posture says
+    assert step.sensor_overruled == (0, 3)
+    # The roll is measured from the nearest axis: a quarter-turn error of the vector (or the
+    # 180° of an inverted sign) leaves it unchanged, so it is still applied.
+    assert results[-1].roll_deg == pytest.approx(roll)
+
+
+def test_an_agreeing_phone_is_not_overruled() -> None:
+    step = PipelineStep(TurnAwareProcessor(), live_filter=False)
+    for f in sensed(camera_frames(1, 10), up=(-1.0, 0.0)):
+        step.process(f, f.ts_arrival)
+    assert step.sensor_turns == 3
+    assert step.sensor_overruled is None
+
+
+def test_no_sensor_no_overrule() -> None:
+    step = PipelineStep(TurnAwareProcessor(), live_filter=False)
+    for f in camera_frames(1, 10):
+        step.process(f, f.ts_arrival)
+    assert step.sensor_turns is None
+    assert step.sensor_overruled is None
+    step.reset()
+    assert step.sensor_turns is None
+
+
+class LockstepSource:
+    """Gives the next frame once the previous one was processed: nothing is dropped."""
+
+    def __init__(self, frames: list[Frame]) -> None:
+        self._frames = frames
+        self.done = threading.Semaphore(0)
+
+    @property
+    def info(self) -> SourceInfo:
+        return SourceInfo(W, H, FPS, len(self._frames), "test")
+
+    def frames(self) -> Iterator[Frame]:
+        for f in self._frames:
+            yield f
+            self.done.acquire(timeout=5.0)
+
+    def close(self) -> None:
+        return None
+
+
+def test_live_mode_logs_an_overruled_phone_once(caplog: pytest.LogCaptureFixture) -> None:
+    source = LockstepSource(sensed(camera_frames(1, 12), up=(0.0, -9.81)))
+    runner = ThreadedPipelineRunner(
+        source,
+        PipelineStep(TurnAwareProcessor(), live_filter=False),
+        lambda _f, _r: source.done.release(),
+    )
+    with caplog.at_level(logging.WARNING, logger="openbikefit.application.runner"):
+        runner.start()
+        deadline = time.monotonic() + 10.0
+        while runner.running and time.monotonic() < deadline:
+            time.sleep(0.02)
+        runner.stop()
+    assert runner.stats.processed == 12
+    lines = [r.getMessage() for r in caplog.records]
+    assert lines == ["phone vertical overruled by posture: sensor 0, kept 3"]
+
+
+def test_the_analysis_says_where_the_vertical_came_from(caplog: pytest.LogCaptureFixture) -> None:
+    step = PipelineStep(TurnAwareProcessor(), live_filter=False)
+    for f in sensed(camera_frames(1, 12), up=(0.0, -9.81)):
+        step.process(f, f.ts_arrival)
+    with caplog.at_level(logging.INFO, logger="openbikefit.application.use_cases.analyze_video"):
+        log_orientation(step)
+    lines = [r.getMessage() for r in caplog.records]
+    assert lines == [
+        "phone vertical overruled by posture: sensor 0, kept 3",
+        "camera vertical from the phone: 0 quarter turn(s), 0.0° roll; video turned 3",
+    ]

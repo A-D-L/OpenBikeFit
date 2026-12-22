@@ -97,6 +97,7 @@ class ThreadedPipelineRunner:
         self._threads: list[threading.Thread] = []
         self._stats = RunnerStats()
         self._lock = threading.Lock()
+        self._overrule_logged = False
 
     @property
     def stats(self) -> RunnerStats:
@@ -112,6 +113,7 @@ class ThreadedPipelineRunner:
             return
         self._stop.clear()
         self._step.reset()
+        self._overrule_logged = False
         self._threads = [
             threading.Thread(target=self._capture, name="obf-capture", daemon=True),
             threading.Thread(target=self._process, name="obf-process", daemon=True),
@@ -152,6 +154,7 @@ class ThreadedPipelineRunner:
                 continue
             try:
                 result = self._step.process(frame, self._clock())
+                self._check_overrule()
                 self._sink(frame, result)
                 with self._lock:
                     self._stats.processed += 1
@@ -159,3 +162,10 @@ class ThreadedPipelineRunner:
                 log.exception("pipeline step failed on frame %d", frame.frame_id)
                 with self._lock:
                     self._stats.errors += 1
+
+    def _check_overrule(self) -> None:
+        """Log once when the rider's posture overrules the phone's vertical (issue #46)."""
+        overruled = self._step.sensor_overruled
+        if overruled is not None and not self._overrule_logged:
+            self._overrule_logged = True
+            log.warning("phone vertical overruled by posture: sensor %d, kept %d", *overruled)

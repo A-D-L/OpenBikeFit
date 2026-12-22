@@ -194,8 +194,7 @@ class AnalyzeVideo:
                 last_ts = frame.ts_source
             if progress and total and i % PROGRESS_EVERY_FRAMES == 0:
                 progress(min(0.99, i / total))
-        if step.turns:
-            log.info("video turned upright: %d quarter turn(s)", step.turns)
+        log_orientation(step)
         return Track.from_poses(ts, poses), size
 
     def _store_track(
@@ -231,3 +230,19 @@ class AnalyzeVideo:
         )
         self._repo.add_track(ref)
         return ref
+
+
+def log_orientation(step: PipelineStep) -> None:
+    """Whether the phone's vertical was used, and whether the rider's posture agreed (#46)."""
+    overruled = step.sensor_overruled
+    if overruled is not None:
+        log.warning("phone vertical overruled by posture: sensor %d, kept %d", *overruled)
+    if step.sensor_turns is not None:
+        log.info(
+            "camera vertical from the phone: %d quarter turn(s), %.1f° roll; video turned %d",
+            step.sensor_turns,
+            step.roll_deg,
+            step.turns,
+        )
+    elif step.turns:
+        log.info("video turned upright: %d quarter turn(s)", step.turns)

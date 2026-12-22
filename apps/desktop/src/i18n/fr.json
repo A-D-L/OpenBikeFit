@@ -268,6 +268,12 @@
     "privacy": "La mise en relation passe par des relais publics, chiffrée avec la clé du code QR. La vidéo ne passe jamais par Internet : elle va directement du téléphone à l'ordinateur.",
     "received": "Reçu : {{width}}×{{height}} · {{fps}} images/s",
     "slow": "Trop peu d'images par seconde (il en faut au moins {{min}}) : rapprochez le téléphone du routeur Wi-Fi et fermez ses autres applications. L'enregistrement ne donnerait pas de conseils.",
+    "motion": {
+      "pending": "Niveau : en attente du capteur de mouvement du téléphone…",
+      "level": "Niveau mesuré par le téléphone : droit.",
+      "tilted": "Niveau mesuré par le téléphone : penché de {{roll}}°.",
+      "missing": "Aucune mesure de niveau reçue du téléphone (capteurs de mouvement refusés ou indisponibles : voir l'écran du téléphone). Son inclinaison ne sera pas corrigée : posez-le bien droit."
+    },
     "state": {
       "idle": "Le téléphone filme, l'ordinateur analyse. La vidéo passe directement par votre réseau local.",
       "waiting": "En attente du téléphone…",

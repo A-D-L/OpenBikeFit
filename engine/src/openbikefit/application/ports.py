@@ -122,6 +122,14 @@ class PairingState(StrEnum):
     CLOSED = "closed"  # the phone left or the user stopped
 
 
+class MotionState(StrEnum):
+    """The phone's accelerometer vertical, once the phone is connected (issue #46)."""
+
+    PENDING = "pending"  # just connected, no reading yet
+    OK = "ok"  # readings arrive; the roll is known
+    MISSING = "missing"  # nothing after the grace period: refused, unavailable or an old page
+
+
 @dataclass(frozen=True, slots=True)
 class PairingStatus:
     state: PairingState
@@ -130,6 +138,8 @@ class PairingStatus:
     width: int | None = None  # of the received video, once connected
     height: int | None = None
     fps: float | None = None  # frames per second received from the phone, last 2 s
+    motion: MotionState | None = None  # the phone's vertical; None unless connected
+    roll_deg: float | None = None  # camera roll measured by the phone, degrees
 
 
 class PairingService(Protocol):

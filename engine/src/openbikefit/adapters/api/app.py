@@ -171,6 +171,9 @@ def _qr_rows(text: str) -> list[str]:
 def _pairing_out(st: PairingStatus) -> s.PairingOut:
     ticket = st.ticket
     showing = st.state in (PairingState.WAITING, PairingState.CONNECTING)
+    connected = st.state is PairingState.CONNECTED
+    motion = st.motion if connected else None
+    roll = st.roll_deg if connected else None
     return s.PairingOut(
         state=st.state.value,
         url=ticket.url if ticket and showing else None,
@@ -179,6 +182,8 @@ def _pairing_out(st: PairingStatus) -> s.PairingOut:
         width=st.width,
         height=st.height,
         fps=round(st.fps, 1) if st.fps is not None else None,
+        motion=motion.value if motion is not None else None,
+        roll_deg=round(roll, 1) if roll is not None else None,
         qr=_qr_rows(ticket.url) if ticket and showing else None,
     )
 
