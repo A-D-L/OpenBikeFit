@@ -1,0 +1,37 @@
+[project]
+name = "openbikefit-bench"
+version = "0.0.1"
+description = "Benchmarks for OpenBikeFit pose models (spike S7)"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "opencv-python-headless>=4.10",
+    "onnxruntime>=1.20",
+    "psutil>=6.0",
+]
+
+[project.optional-dependencies]
+mediapipe = ["mediapipe>=0.10.14"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+obf-bench = "openbikefit_bench.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/openbikefit_bench"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.pyright]
+typeCheckingMode = "strict"
