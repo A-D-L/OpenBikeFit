@@ -149,7 +149,6 @@ def test_acceleration_policy(hw: Hardware, pack: str | None, first: str) -> None
 def test_select_providers() -> None:
     assert select_providers((CUDA, CPU), [CPU]) == [CPU]
     assert select_providers((CUDA,), [CUDA, CPU]) == [CUDA, CPU]
-    assert select_providers((CUDA, CPU), [CUDA, CPU], reference=True) == [CPU]
 
 
 def test_engine_process_announces_its_port(tmp_path: Path) -> None:

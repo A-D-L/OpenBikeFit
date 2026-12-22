@@ -113,8 +113,24 @@ class ProcessorInfo:
     precision: str  # "fp32", "fp16"
 
 
+class AcceleratorLostError(Exception):
+    """The accelerator (GPU) a processor runs on failed: device removed, reset, out of memory.
+
+    ``PoseFrameProcessor.process`` raises it only for a non-CPU device. The processor is then
+    unusable; the caller may start the work again from the beginning on another processor.
+    """
+
+    def __init__(self, provider: str, reason: str) -> None:
+        super().__init__(f"accelerator {provider} failed: {reason}")
+        self.provider = provider
+        self.reason = reason
+
+
 class PoseFrameProcessor(Protocol):
-    """Detection, tracking and cropping are internal: one-stage and top-down models fit alike."""
+    """Detection, tracking and cropping are internal: one-stage and top-down models fit alike.
+
+    ``process`` may raise ``AcceleratorLostError`` when it runs on a GPU that fails.
+    """
 
     @property
     def capabilities(self) -> SkeletonCapabilities: ...

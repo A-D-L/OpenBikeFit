@@ -16,7 +16,7 @@ Bike fitting open source (MIT) à partir de vidéo. Les choix qui comptent, tir�
 - Moteur Python local (onnxruntime, accélérateur choisi selon le matériel, packs téléchargés) ; interface **React + TypeScript dans Tauri v2** ; Windows, Linux, macOS.
 - Le moteur possède toutes les sources vidéo ; l'interface n'a aucune logique métier.
 - Téléphone : QR + WebRTC ; page caméra sur GitHub Pages, signalisation chiffrée par relais publics Nostr (sans compte) ; repli « importer le fichier ».
-- Direct = valeurs indicatives ; recommandations seulement depuis l'enregistrement, en FP32 de référence.
+- Direct = valeurs indicatives ; recommandations seulement depuis l'enregistrement, en FP32 de référence (sur un GPU validé par le banc `parity`, sinon sur le CPU).
 - Modèles de pose choisis par banc d'essai.
 - Agent IA : serveur MCP local ([docs/AGENT.md](docs/AGENT.md)). **Jamais de vidéo, d'image ni de chemin de fichier vers un fournisseur d'IA** ; un test le vérifie.
 

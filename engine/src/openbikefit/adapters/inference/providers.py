@@ -10,6 +10,7 @@ import platform
 import subprocess
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Literal, get_args
 
 log = logging.getLogger(__name__)
 
@@ -65,15 +66,8 @@ def recommended(hw: Hardware) -> PolicyRow:
     return PolicyRow(None if row.pack == "macos" else row.pack, row.providers)
 
 
-def select_providers(
-    preferred: tuple[str, ...], available: list[str], reference: bool = False
-) -> list[str]:
-    """Providers to pass to ONNX Runtime, in order.
-
-    ``reference`` forces FP32 on CPU, for the analysis that produces recommendations (D12).
-    """
-    if reference:
-        return [CPU]
+def select_providers(preferred: tuple[str, ...], available: list[str]) -> list[str]:
+    """Providers to pass to ONNX Runtime, in order, CPU last."""
     chosen = [p for p in preferred if p in available]
     if CPU not in chosen:
         chosen.append(CPU)
@@ -106,6 +100,81 @@ def auto_providers(available: Sequence[str], gpus: Sequence[str]) -> tuple[str, 
     if COREML in available:
         return (COREML, CPU)
     return (CPU,)
+
+
+# --- the accelerator setting and the reference analysis (D12, issue #47) --------------------
+
+AcceleratorMode = Literal["auto", "live", "cpu"]
+ACCELERATOR_MODES: tuple[AcceleratorMode, ...] = get_args(AcceleratorMode)
+DEFAULT_ACCELERATOR_MODE: AcceleratorMode = "auto"
+
+# Providers that compute the reference analysis in FP32 (TF32 is off by default in the CUDA
+# provider). TensorRT and Core ML are left out: they may compute in FP16.
+FP32_REFERENCE_PROVIDERS = frozenset({CUDA, DIRECTML})
+
+# (provider, model) pairs whose GPU/CPU gap was measured by ``obf-bench parity`` and passed:
+# the result is committed as bench/results/parity__<model>__<device>.json. A test refuses any
+# pair here without such a passing result. Empty until a measurement is committed.
+REFERENCE_VALIDATED: frozenset[tuple[str, str]] = frozenset()
+
+# Accelerators that run on a device that can fail on its own (driver reset, device removed).
+ACCELERATORS = frozenset({CUDA, TENSORRT, DIRECTML, COREML, OPENVINO})
+
+
+def parse_accelerator_mode(value: str | None) -> AcceleratorMode:
+    """``OBF_ACCELERATOR``: auto (default), live (GPU for the live preview only) or cpu."""
+    if value is None or not value.strip():
+        return DEFAULT_ACCELERATOR_MODE
+    mode = value.strip().lower()
+    for known in ACCELERATOR_MODES:
+        if mode == known:
+            return known
+    log.warning("unknown accelerator mode %r: using %s", value, DEFAULT_ACCELERATOR_MODE)
+    return DEFAULT_ACCELERATOR_MODE
+
+
+def live_providers(
+    available: Sequence[str], gpus: Sequence[str], mode: AcceleratorMode
+) -> tuple[str, ...]:
+    """The live preview: the fastest provider (FP16 allowed), unless the CPU is imposed."""
+    if mode == "cpu":
+        return (CPU,)
+    return auto_providers(available, gpus)
+
+
+def reference_providers(
+    available: Sequence[str],
+    gpus: Sequence[str],
+    mode: AcceleratorMode,
+    model_id: str,
+    validated: frozenset[tuple[str, str]] = REFERENCE_VALIDATED,
+) -> tuple[str, ...]:
+    """The analysis that produces recommendations: FP32 on a validated GPU, else on the CPU.
+
+    The same automatic choice as the live preview, kept only when the provider computes in
+    FP32 and its gap to the CPU was measured for this model (``validated``).
+    """
+    if mode != "auto":
+        return (CPU,)
+    first = auto_providers(available, gpus)[0]
+    if first in FP32_REFERENCE_PROVIDERS and (first, model_id) in validated:
+        return (first, CPU)
+    return (CPU,)
+
+
+def reference_cpu_threads(logical_cores: int | None, minimum: int) -> int:
+    """CPU threads of the reference analysis: the cores the interface and decoding can spare.
+
+    Two logical cores are left to the interface, video decoding and the live preview. The gain
+    stops beyond ``REFERENCE_CPU_THREADS_MAX`` for models this size. The float results move
+    slightly with the thread count (reduction order): ``obf-bench parity --threads`` measures it.
+    """
+    cores = logical_cores or minimum
+    return max(minimum, min(REFERENCE_CPU_THREADS_MAX, cores - REFERENCE_CPU_THREADS_SPARED))
+
+
+REFERENCE_CPU_THREADS_MAX = 8
+REFERENCE_CPU_THREADS_SPARED = 2
 
 
 def windows_display_adapters(

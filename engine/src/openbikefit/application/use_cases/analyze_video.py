@@ -19,11 +19,14 @@ from openbikefit.application.pipeline import PipelineStep
 from openbikefit.application.ports import (
     FrameSource,
     PoseFrameProcessor,
+    ProcessorInfo,
     SessionRepository,
+    SourceInfo,
     TrackStore,
     VideoStore,
 )
 from openbikefit.application.serialization import analysis_to_dict
+from openbikefit.application.use_cases.fallback import ProcessorChoice, RunGuard, no_guard
 from openbikefit.application.use_cases.playback import PlaybackMaker
 from openbikefit.application.use_cases.sessions import previous_settings
 from openbikefit.domain.analysis import AnalysisResult, analyze
@@ -51,13 +54,15 @@ ANALYSIS_SHARE = 0.85  # of the progress when a playback copy follows the analys
 
 @dataclass(frozen=True, slots=True)
 class _Measured:
-    """Keypoints of every frame, and how the frames were put upright for them."""
+    """Keypoints of every frame, how the frames were put upright, and what measured them."""
 
     track: Track
     width: int  # of the upright image
     height: int
     turns: int
     roll_deg: float
+    source: SourceInfo
+    processor: ProcessorInfo  # the one that produced the track (the CPU after a GPU failure)
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,12 +109,15 @@ class AnalyzeVideo:
         now: Callable[[], datetime],
         clock: Callable[[], float] = time.monotonic,
         playback: PlaybackMaker | None = None,
+        fallback: Callable[[], PoseFrameProcessor] | None = None,
+        guard: RunGuard = no_guard,
     ) -> None:
+        """``fallback``: the CPU processor to start again on if ``processor``'s GPU fails."""
         self._repo = repository
         self._videos = videos
         self._tracks = tracks
         self._open_source = open_source
-        self._processor = processor
+        self._choice = ProcessorChoice(lambda: processor, fallback, guard)
         self._profiles = profiles
         self._new_id = new_id
         self._now = now
@@ -133,12 +141,23 @@ class AnalyzeVideo:
         stored_path = self._videos.path(video)
 
         copy = self._playback is not None and request.keep_video and request.intrinsics is None
-        source = self._open_source(stored_path)
-        try:
-            info = source.info
-            measured = self._run(source, request, _scaled(progress, 0.0, ANALYSIS_SHARE, copy))
-        finally:
-            source.close()
+        measure_progress = _scaled(progress, 0.0, ANALYSIS_SHARE, copy)
+
+        def measure(processor: PoseFrameProcessor) -> _Measured:
+            # The stored copy, read again from the start after a GPU failure: the imported
+            # file may already be gone (delete_source).
+            source = self._open_source(stored_path)
+            try:
+                return self._run(processor, source, request, measure_progress)
+            finally:
+                source.close()
+
+        def restarting() -> None:
+            if measure_progress:
+                measure_progress(0.0)
+
+        measured = self._choice.run(measure, restarting)
+        info = measured.source
         track, width, height = measured.track, measured.width, measured.height
         if len(track) == 0:
             raise InsufficientDataError("no rider was detected in the video")
@@ -164,7 +183,7 @@ class AnalyzeVideo:
         )
         self._repo.add_capture(capture)
 
-        track_ref = self._store_track(capture.id, track, request)
+        track_ref = self._store_track(capture.id, track, request, measured.processor)
         result = analyze(track, profile, height, scale, request.side)
         analysis = AnalysisRecord(
             id=self._new_id(),
@@ -226,10 +245,14 @@ class AnalyzeVideo:
         return session.id
 
     def _run(
-        self, source: FrameSource, request: AnalyzeVideoRequest, progress: ProgressCallback | None
+        self,
+        processor: PoseFrameProcessor,
+        source: FrameSource,
+        request: AnalyzeVideoRequest,
+        progress: ProgressCallback | None,
     ) -> _Measured:
         """Keypoints of every frame, and the upright image they refer to."""
-        step = PipelineStep(self._processor, request.intrinsics, request.side, live_filter=False)
+        step = PipelineStep(processor, request.intrinsics, request.side, live_filter=False)
         step.reset()
         total = source.info.frame_count
         ts: list[float] = []
@@ -253,12 +276,18 @@ class AnalyzeVideo:
             if progress and total and i % PROGRESS_EVERY_FRAMES == 0:
                 progress(min(0.99, i / total))
         log_orientation(step)
-        return _Measured(Track.from_poses(ts, poses), *size, step.turns, step.roll_deg)
+        return _Measured(
+            Track.from_poses(ts, poses),
+            *size,
+            step.turns,
+            step.roll_deg,
+            source.info,
+            processor.info,
+        )
 
     def _store_track(
-        self, capture_id: str, track: Track, request: AnalyzeVideoRequest
+        self, capture_id: str, track: Track, request: AnalyzeVideoRequest, info: ProcessorInfo
     ) -> KeypointTrackRef:
-        info = self._processor.info
         params = json.dumps(
             {"side": request.side, "intrinsics": repr(request.intrinsics)}, sort_keys=True
         )

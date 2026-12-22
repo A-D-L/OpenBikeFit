@@ -114,7 +114,7 @@ class JobManager:
         last = [0.0]
 
         def progress(p: float) -> None:
-            if p - last[0] >= PROGRESS_MIN_STEP or p >= 1.0:
+            if abs(p - last[0]) >= PROGRESS_MIN_STEP or p >= 1.0:  # back to 0: restarted
                 last[0] = p
                 self._update(job_id, progress=p)
                 self._events.publish(

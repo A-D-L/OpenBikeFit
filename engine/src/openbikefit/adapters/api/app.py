@@ -107,6 +107,8 @@ class Services:
     pairing: PairingService | None = None  # None: no relay configured
     installer: ModelInstaller | None = None  # None: no model manifest
     agent: s.AgentOut | None = None  # None: no MCP launch command known
+    acceleration: Callable[[], s.AccelerationOut] | None = None  # None: not reported
+    retry_gpu: Callable[[], None] | None = None  # analysis on the GPU again after a failure
     tickets: TicketBook = field(default_factory=TicketBook)
     extra_origins: frozenset[str] = frozenset()
 
@@ -530,6 +532,20 @@ def create_app(svc: Services) -> FastAPI:
         if svc.agent is None:
             raise NotFoundError("no MCP launch command for this engine")
         return svc.agent
+
+    @app.get("/acceleration", response_model=s.AccelerationOut, dependencies=protected)
+    def acceleration() -> s.AccelerationOut:  # pyright: ignore[reportUnusedFunction]
+        if svc.acceleration is None:
+            raise UnavailableError("this engine does not report its accelerators")
+        return svc.acceleration()
+
+    @app.post("/acceleration/retry", response_model=s.AccelerationOut, dependencies=protected)
+    def retry_gpu() -> s.AccelerationOut:  # pyright: ignore[reportUnusedFunction]
+        """After a GPU failure: start the next analysis on the GPU again."""
+        if svc.acceleration is None or svc.retry_gpu is None:
+            raise UnavailableError("this engine does not report its accelerators")
+        svc.retry_gpu()
+        return svc.acceleration()
 
     @app.get("/storage", response_model=s.StorageOut, dependencies=protected)
     def storage() -> s.StorageOut:  # pyright: ignore[reportUnusedFunction]
