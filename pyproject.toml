@@ -1,0 +1,89 @@
+# uv workspace root (virtual: no package of its own).
+[tool.uv.workspace]
+members = ["engine", "bench"]
+
+[tool.uv]
+# Every supported target (ARCHITECTURE.md D15). macOS Intel is checked in spike S1.
+environments = [
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'linux' and platform_machine == 'aarch64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+
+[tool.uv.sources]
+openbikefit = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "pyright>=1.1.390",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "hypothesis>=6.120",
+    "import-linter>=2.1",
+    "httpx>=0.28",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["bench/data", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "PL", "PT", "C4", "RET", "TID"]
+ignore = [
+    "PLR0913", "PLR0917",  # use cases take their dependencies through the constructor
+    "PLR0915",  # create_app declares every route in one place
+    "PLR2004",  # tests compare against literal expectations
+    "RUF001", "RUF002", "RUF003",  # French text in docs and messages
+]
+
+[tool.ruff.lint.per-file-ignores]
+"bench/**" = ["N", "PL", "B", "SIM", "RET", "RUF", "C4", "E501"]
+
+[tool.pyright]
+include = ["engine/src", "engine/tests"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
+
+# Tests read JSON responses (Any) all the time: unknown types are expected there.
+[[tool.pyright.executionEnvironments]]
+root = "engine/tests"
+extraPaths = ["engine/tests"]
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+reportUnknownLambdaType = false
+reportPrivateUsage = false
+
+[[tool.pyright.executionEnvironments]]
+root = "engine/src"
+
+[tool.importlinter]
+root_package = "openbikefit"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Domain depends only on the standard library, numpy and scipy"
+type = "forbidden"
+source_modules = ["openbikefit.domain"]
+forbidden_modules = [
+    "openbikefit.application", "openbikefit.adapters", "openbikefit.bootstrap",
+    "cv2", "onnxruntime", "fastapi", "pydantic", "pyarrow", "uvicorn", "starlette",
+]
+
+[[tool.importlinter.contracts]]
+name = "Application depends only on the domain"
+type = "forbidden"
+source_modules = ["openbikefit.application"]
+forbidden_modules = [
+    "openbikefit.adapters", "openbikefit.bootstrap",
+    "cv2", "onnxruntime", "fastapi", "pydantic", "pyarrow", "uvicorn", "starlette",
+]
+
+[[tool.importlinter.contracts]]
+name = "Hexagonal layers"
+type = "layers"
+layers = ["openbikefit.bootstrap", "openbikefit.adapters", "openbikefit.application", "openbikefit.domain"]

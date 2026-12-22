@@ -1,0 +1,13 @@
+# Superseded: pairing now uses GitHub Pages + public Nostr relays (ARCHITECTURE.md D5). Kept until
+# the package can be removed with a regenerated pnpm lockfile.
+name = "openbikefit-relay"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["Room"]

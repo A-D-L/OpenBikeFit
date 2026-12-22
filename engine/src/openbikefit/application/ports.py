@@ -1,0 +1,240 @@
+"""Ports (ARCHITECTURE.md §5). Each has at least two implementations, or a fake for the tests."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+from typing import Protocol
+
+import numpy as np
+from numpy.typing import NDArray
+
+from openbikefit.domain.camera import CameraSetup
+from openbikefit.domain.entities import (
+    AnalysisRecord,
+    Bike,
+    Capture,
+    KeypointTrackRef,
+    Position,
+    PositionRevision,
+    Session,
+    TrackKey,
+    Video,
+)
+from openbikefit.domain.kinematics import Track
+from openbikefit.domain.skeleton import Pose, SkeletonCapabilities
+from openbikefit.domain.symptoms import SymptomReport
+
+
+@dataclass(frozen=True, slots=True)
+class Frame:
+    image: NDArray[np.uint8]  # H×W×3, BGR
+    ts_source: float  # seconds, clock of the source (RTP, file timestamp, camera)
+    ts_arrival: float  # seconds, monotonic clock of the engine
+    source_id: str
+    frame_id: int
+    # Direction opposite gravity in this image's pixel axes (y down), from the camera's motion
+    # sensor when it has one (phone). Gives the true vertical: see domain.orientation.
+    up: tuple[float, float] | None = None
+
+    @property
+    def height(self) -> int:
+        return int(self.image.shape[0])
+
+    @property
+    def width(self) -> int:
+        return int(self.image.shape[1])
+
+
+@dataclass(frozen=True, slots=True)
+class SourceInfo:
+    width: int
+    height: int
+    fps: float  # nominal; kinematics never relies on it
+    frame_count: int | None  # None for live sources
+    device: str
+
+
+class FrameSource(Protocol):
+    @property
+    def info(self) -> SourceInfo: ...
+
+    def frames(self) -> Iterator[Frame]:
+        """Pull frames until the end of the stream."""
+        ...
+
+    def close(self) -> None: ...
+
+
+class FrameRecorder(Protocol):
+    """Writes the frames of a recording to a video file (live mode, issue #19)."""
+
+    @property
+    def path(self) -> Path: ...
+
+    def write(self, frame: Frame) -> bool:
+        """False when the frame was left out (it then has no timestamp in the recording)."""
+        ...
+
+    def close(self) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessorInfo:
+    model_id: str
+    model_sha256: str
+    provider: str  # execution provider actually used
+    precision: str  # "fp32", "fp16"
+
+
+class PoseFrameProcessor(Protocol):
+    """Detection, tracking and cropping are internal: one-stage and top-down models fit alike."""
+
+    @property
+    def capabilities(self) -> SkeletonCapabilities: ...
+
+    @property
+    def info(self) -> ProcessorInfo: ...
+
+    def process(self, frame: Frame) -> Pose | None: ...
+
+    def reset(self) -> None:
+        """Forget tracking state before a new, unrelated stream."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class PairingTicket:
+    url: str  # camera page address; the key is in the fragment (never sent to a server)
+    room: str
+    expires_at: float  # wall clock, seconds
+
+
+class PairingState(StrEnum):
+    IDLE = "idle"
+    WAITING = "waiting"  # room open, QR code shown, no phone yet
+    CONNECTING = "connecting"  # the phone joined; offer/answer and ICE in progress
+    CONNECTED = "connected"  # video flows directly over the local network
+    FAILED = "failed"
+    EXPIRED = "expired"  # nobody joined before the room expired
+    CLOSED = "closed"  # the phone left or the user stopped
+
+
+@dataclass(frozen=True, slots=True)
+class PairingStatus:
+    state: PairingState
+    ticket: PairingTicket | None = None
+    error: str | None = None
+    width: int | None = None  # of the received video, once connected
+    height: int | None = None
+    fps: float | None = None  # frames per second received from the phone, last 2 s
+
+
+class PairingService(Protocol):
+    """One phone at a time (ARCHITECTURE.md §12)."""
+
+    def start(self) -> PairingStatus:
+        """Open a new room (closing any previous pairing) and wait for the phone."""
+        ...
+
+    def status(self) -> PairingStatus: ...
+
+    def source(self) -> FrameSource:
+        """Frames of the connected phone; raises ConflictError when no phone is connected."""
+        ...
+
+    def stop(self) -> PairingStatus: ...
+
+    def close(self) -> None:
+        """Release everything at engine shutdown."""
+        ...
+
+
+class SessionRepository(Protocol):
+    def add_session(self, session: Session) -> None: ...
+
+    def get_session(self, session_id: str) -> Session: ...
+
+    def list_sessions(self) -> Sequence[Session]: ...
+
+    def delete_session(self, session_id: str) -> None: ...
+
+    def list_sessions_for_revision(self, revision_id: str) -> Sequence[Session]: ...
+
+    def set_symptoms(self, session_id: str, report: SymptomReport) -> None: ...
+
+    def get_symptoms(self, session_id: str) -> SymptomReport | None: ...
+
+    def add_bike(self, bike: Bike) -> None: ...
+
+    def get_bike(self, bike_id: str) -> Bike: ...
+
+    def list_bikes(self) -> Sequence[Bike]: ...
+
+    def rename_bike(self, bike_id: str, name: str) -> None: ...
+
+    def delete_bike(self, bike_id: str) -> None: ...
+
+    def add_position(self, position: Position) -> None: ...
+
+    def get_position(self, position_id: str) -> Position: ...
+
+    def list_positions(self, bike_id: str) -> Sequence[Position]: ...
+
+    def delete_position(self, position_id: str) -> None: ...
+
+    def add_revision(self, revision: PositionRevision) -> None: ...
+
+    def get_revision(self, revision_id: str) -> PositionRevision: ...
+
+    def list_revisions(self, position_id: str) -> Sequence[PositionRevision]: ...
+
+    def set_capture_camera(self, capture_id: str, camera: CameraSetup) -> None: ...
+
+    def add_capture(self, capture: Capture) -> None: ...
+
+    def get_capture(self, capture_id: str) -> Capture: ...
+
+    def list_captures(self, session_id: str) -> Sequence[Capture]: ...
+
+    def set_capture_video(self, capture_id: str, video_id: str | None) -> None: ...
+
+    def add_video(self, video: Video) -> None: ...
+
+    def get_video(self, video_id: str) -> Video: ...
+
+    def delete_video(self, video_id: str) -> None: ...
+
+    def add_track(self, track: KeypointTrackRef) -> None: ...
+
+    def find_track(self, key: TrackKey) -> KeypointTrackRef | None: ...
+
+    def list_tracks(self, capture_id: str) -> Sequence[KeypointTrackRef]: ...
+
+    def add_analysis(self, analysis: AnalysisRecord) -> None: ...
+
+    def list_analyses(self, track_id: str) -> Sequence[AnalysisRecord]: ...
+
+
+class TrackStore(Protocol):
+    """Immutable keypoint tracks: writing an existing id is an error."""
+
+    def write(self, track_id: str, track: Track, metadata: dict[str, str]) -> None: ...
+
+    def read(self, track_id: str) -> Track: ...
+
+    def delete(self, track_id: str) -> None: ...
+
+
+class VideoStore(Protocol):
+    def import_file(self, source: Path) -> Video:
+        """Copy a video into the store; identical content is stored once (sha256)."""
+        ...
+
+    def path(self, video: Video) -> Path: ...
+
+    def delete(self, video: Video) -> None: ...
+
+    def used_bytes(self) -> int: ...

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 from typing import Literal
 
@@ -47,10 +48,12 @@ class LegIds:
 
 
 LEGS: dict[Side, LegIds] = {
-    "left": LegIds(Kp.L_SHOULDER, Kp.L_ELBOW, Kp.L_WRIST, Kp.L_HIP, Kp.L_KNEE, Kp.L_ANKLE,
-                   Kp.L_HEEL, Kp.L_TOE),
-    "right": LegIds(Kp.R_SHOULDER, Kp.R_ELBOW, Kp.R_WRIST, Kp.R_HIP, Kp.R_KNEE, Kp.R_ANKLE,
-                    Kp.R_HEEL, Kp.R_TOE),
+    "left": LegIds(
+        Kp.L_SHOULDER, Kp.L_ELBOW, Kp.L_WRIST, Kp.L_HIP, Kp.L_KNEE, Kp.L_ANKLE, Kp.L_HEEL, Kp.L_TOE
+    ),
+    "right": LegIds(
+        Kp.R_SHOULDER, Kp.R_ELBOW, Kp.R_WRIST, Kp.R_HIP, Kp.R_KNEE, Kp.R_ANKLE, Kp.R_HEEL, Kp.R_TOE
+    ),
 }
 
 
@@ -157,7 +160,7 @@ def refine_peak(knee: FloatArray, i: int) -> float:
 def smoothing_window(ts: FloatArray, peaks: NDArray[np.intp]) -> int:
     fps = median_fps(ts)
     stroke_s = float(np.median(np.diff(ts[peaks]))) if peaks.size >= 2 else 60.0 / 90.0
-    window = int(round(fps * stroke_s * SMOOTHING_FRACTION_OF_STROKE)) | 1
+    window = round(fps * stroke_s * SMOOTHING_FRACTION_OF_STROKE) | 1
     return max(window, SMOOTHING_POLYORDER + 2 | 1)
 
 
@@ -216,13 +219,13 @@ def stability_report(track: Track, side: Side | None = None) -> StabilityReport:
     bdc = np.array([refine_peak(angles.knee, int(i)) for i in peaks])
     troughs = [
         int(a + np.nanargmin(angles.knee[a:b]))
-        for a, b in zip(peaks[:-1], peaks[1:], strict=True)
+        for a, b in itertools.pairwise(peaks.tolist())
         if not np.isnan(angles.knee[a:b]).all()
     ]
     tdc = angles.knee[troughs] if troughs else np.array([np.nan])
     hip_closed = [
         float(np.nanmin(angles.hip[a:b]))
-        for a, b in zip(peaks[:-1], peaks[1:], strict=True)
+        for a, b in itertools.pairwise(peaks.tolist())
         if not np.isnan(angles.hip[a:b]).all()
     ]
     enough = peaks.size >= MIN_STROKES
@@ -236,8 +239,16 @@ def stability_report(track: Track, side: Side | None = None) -> StabilityReport:
 
     detection = {
         kp.name.lower(): float(np.mean(track.conf[:, kp] >= CONF_THRESHOLD))
-        for kp in (ids.shoulder, ids.elbow, ids.wrist, ids.hip, ids.knee, ids.ankle, ids.heel,
-                   ids.toe)
+        for kp in (
+            ids.shoulder,
+            ids.elbow,
+            ids.wrist,
+            ids.hip,
+            ids.knee,
+            ids.ankle,
+            ids.heel,
+            ids.toe,
+        )
     }
     cadence = 60.0 / float(np.median(np.diff(track.ts[peaks]))) if peaks.size >= 2 else float("nan")
     return StabilityReport(
@@ -250,7 +261,9 @@ def stability_report(track: Track, side: Side | None = None) -> StabilityReport:
         knee_tdc_deg=med(tdc),
         knee_tdc_sd_deg=sd(tdc),
         hip_closed_deg=med(hip_closed),
-        back_deg=float(np.nanmedian(angles.back)) if np.any(~np.isnan(angles.back)) else float("nan"),
+        back_deg=float(np.nanmedian(angles.back))
+        if np.any(~np.isnan(angles.back))
+        else float("nan"),
         knee_jitter_deg=jitter(angles.knee, window),
         hip_jitter_deg=jitter(angles.hip, window),
         ankle_jitter_deg=jitter(angles.ankle, window),

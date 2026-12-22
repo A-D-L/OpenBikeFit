@@ -1,0 +1,218 @@
+{
+  "session": {
+    "id": "4931750699f3439a94fbf9d829f747c1",
+    "created_at": "2026-12-20T15:36:04.287102Z",
+    "note": "",
+    "revision_id": "4271415c78264db793e9960928a3a679"
+  },
+  "captures": [
+    {
+      "id": "34c17319129c4934b73cc6bbc1161546",
+      "view": "left",
+      "created_at": "2026-12-20T15:36:04.287102Z",
+      "camera": {
+        "device": "file:avi",
+        "width": 1600,
+        "height": 1200,
+        "fps": 30.0,
+        "mm_per_px": 0.5
+      },
+      "has_video": true,
+      "track_id": "28060550cd7d431497bbab868f743dce",
+      "analysis": {
+        "algorithm_version": "1.0.0",
+        "side": "left",
+        "frames": 300,
+        "duration_s": 9.966666666666667,
+        "fps": 30.000000000000107,
+        "strokes": 15,
+        "cadence_rpm": 89.99999999999999,
+        "bdc_indices": [
+          4,
+          24,
+          44,
+          64,
+          84
+        ],
+        "metrics": {
+          "knee_bdc_flexion": {
+            "name": "knee_bdc_flexion",
+            "unit": "deg",
+            "median": 36.42246711882774,
+            "sd": 3.311028947966392e-14,
+            "n": 15,
+            "values": [
+              36.42246711882774,
+              36.42246711882774,
+              36.42246711882771,
+              36.42246711882771,
+              36.42246711882771
+            ]
+          },
+          "knee_tdc_flexion": {
+            "name": "knee_tdc_flexion",
+            "unit": "deg",
+            "median": 114.51006371118127,
+            "sd": 2.3648291697152323e-14,
+            "n": 14,
+            "values": [
+              114.51006371118127,
+              114.51006371118127,
+              114.51006371118129,
+              114.51006371118129,
+              114.51006371118129
+            ]
+          },
+          "hip_closed_angle": {
+            "name": "hip_closed_angle",
+            "unit": "deg",
+            "median": 51.73294049577071,
+            "sd": 2.1224991366059295e-14,
+            "n": 14,
+            "values": [
+              51.7329404957707,
+              51.732940495770706,
+              51.732940495770706,
+              51.732940495770706,
+              51.73294049577071
+            ]
+          },
+          "back_angle": {
+            "name": "back_angle",
+            "unit": "deg",
+            "median": 40.0,
+            "sd": 0.0,
+            "n": 300,
+            "values": [
+              40.0,
+              40.0,
+              40.0,
+              40.0,
+              40.0
+            ]
+          },
+          "elbow_flexion": {
+            "name": "elbow_flexion",
+            "unit": "deg",
+            "median": 20.00000000000003,
+            "sd": 3.558649712478494e-15,
+            "n": 300,
+            "values": [
+              20.00000000000003,
+              20.00000000000003,
+              20.00000000000003,
+              20.00000000000003,
+              20.00000000000003
+            ]
+          },
+          "ankle_bdc_angle": {
+            "name": "ankle_bdc_angle",
+            "unit": "deg",
+            "median": 104.51030136704827,
+            "sd": 4.80414573035271e-14,
+            "n": 15,
+            "values": [
+              104.51030136704826,
+              104.51030136704826,
+              104.51030136704829,
+              104.51030136704827,
+              104.51030136704827
+            ]
+          },
+          "ankle_range_of_motion": {
+            "name": "ankle_range_of_motion",
+            "unit": "deg",
+            "median": 50.648020260487115,
+            "sd": 2.281239730965363e-14,
+            "n": 14,
+            "values": [
+              50.6480202604871,
+              50.648020260487115,
+              50.648020260487115,
+              50.648020260487115,
+              50.648020260487115
+            ]
+          }
+        },
+        "quality": {
+          "score": 0.9411764705882353,
+          "level": "high",
+          "components": {
+            "keypoints": 1.0,
+            "repeatability": 1.0,
+            "strokes": 0.7058823529411765,
+            "framing": 1.0
+          },
+          "issues": [],
+          "can_recommend": true
+        },
+        "findings": [
+          {
+            "metric": "knee_bdc_flexion",
+            "value": 36.42246711882774,
+            "low": 33.0,
+            "high": 43.0,
+            "verdict": "in_range",
+            "distance_to_edge": 3.42246711882774
+          },
+          {
+            "metric": "back_angle",
+            "value": 40.0,
+            "low": 40.0,
+            "high": 55.0,
+            "verdict": "in_range",
+            "distance_to_edge": 0.0
+          },
+          {
+            "metric": "elbow_flexion",
+            "value": 20.00000000000003,
+            "low": 15.0,
+            "high": 30.0,
+            "verdict": "in_range",
+            "distance_to_edge": 5.000000000000028
+          }
+        ],
+        "recommendations": [
+          {
+            "kind": "saddle_height",
+            "change_mm": 0.0,
+            "direction": 0,
+            "current_value": 36.42246711882774,
+            "target_value": 36.42246711882774,
+            "rationale": "knee_in_range"
+          }
+        ],
+        "thigh_px": 420.0,
+        "shin_px": 410.0,
+        "knee_jitter_deg": 0.054130890222347766
+      },
+      "provenance": {
+        "model_id": "simulated",
+        "model_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "provider": "none",
+        "precision": "fp64",
+        "profile_id": "road-endurance",
+        "algorithm_version": "1.0.0",
+        "analysed_at": "2026-12-20T15:36:04.303148Z"
+      }
+    }
+  ],
+  "revision": {
+    "id": "4271415c78264db793e9960928a3a679",
+    "position_id": "b07239a05f5c438a8bda4247e38afef1",
+    "created_at": "2026-12-20T15:36:02.399328Z",
+    "settings": {
+      "crank_length": 172.5,
+      "saddle_height": 726.0
+    },
+    "note": ""
+  },
+  "context": {
+    "bike_id": "966a682ef9784eb1bf5030c3d692f1fc",
+    "bike_name": "Route",
+    "position_id": "b07239a05f5c438a8bda4247e38afef1",
+    "position_name": "Cocottes",
+    "position_kind": "hoods"
+  },
+  "asymmetry": []
+}

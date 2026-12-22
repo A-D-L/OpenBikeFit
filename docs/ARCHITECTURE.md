@@ -8,7 +8,7 @@
 |---|---|
 | Précision et **répétabilité** (argument n°1) | Pistes de points immuables et versionnées ; analyse finale en **FP32 de référence** ; modèle de caméra et correction de distorsion |
 | **Temps réel** ≥ 15 fps sans trop réduire l'image | Pose sur recadrage en pleine résolution ; accélérateur adapté au matériel |
-| **Vie privée** | Tout le calcul est local ; le relais ne voit que des messages de connexion chiffrés |
+| **Vie privée** | Tout le calcul est local ; les relais publics ne voient que des messages de connexion chiffrés, jamais la vidéo |
 | Téléphone comme caméra | Appairage par QR, WebRTC sur le réseau local, repli « enregistrer puis importer » |
 | Windows x64, Linux x64/ARM64, macOS Apple Silicon/Intel | Tauri + Python autonome, packs d'accélération téléchargés |
 | Cyclistes chez eux en v1 | Un profil local, plusieurs vélos et positions ; pas de comptes ni de cloud |
@@ -38,7 +38,7 @@ flowchart LR
     app[OpenBikeFit Desktop]
   end
   phone[Cellulaire<br/>page caméra web]
-  relay[(Relais de signalisation<br/>Internet)]
+  relay[(Relais publics Nostr<br/>Internet, sans compte)]
   releases[(GitHub Releases<br/>installateurs, packs, modèles)]
 
   rider -- utilise --> app
@@ -61,7 +61,8 @@ flowchart TB
     data[(Données locales<br/>SQLite + fichiers)]
   end
   cam[Page caméra<br/>Vite + TS, GitHub Pages]
-  relay[Relais<br/>Cloudflare Worker + Durable Object]
+  relay[Relais publics Nostr<br/>événements éphémères]
+  page[Page caméra<br/>GitHub Pages, statique]
 
   shell -- lance, surveille, arrête l'arbre de processus --> engine
   shell -- IPC Tauri : port + secret --> ui
@@ -87,7 +88,7 @@ apps/
   phone-camera/       Page caméra (Vite + TS)
 engine/               Paquet Python openbikefit (src/openbikefit/…)
 bench/                Paquet Python openbikefit_bench (dépend d'engine)
-services/relay/       Cloudflare Worker (TS)
+services/relay/       Ancien relais Cloudflare (remplacé par D5 révisée, à retirer)
 models/manifest.json  Registre des modèles (version, sha256, licence, points fournis)
 docs/                 RECHERCHE, ARCHITECTURE, adr/
 justfile              Tâches communes : setup, dev, lint, test, gen-contracts, bench
@@ -107,9 +108,10 @@ flowchart TB
 
   subgraph adapters
     api[api<br/>FastAPI, WebSockets, schémas pydantic]
+    mcp[mcp<br/>consultation par un agent IA,<br/>stdio, jamais de vidéo]
     inference[inference<br/>sessions ONNX, choix de l'accélérateur,<br/>registre et cache des modèles,<br/>pré/post-traitement par modèle]
     capture[capture<br/>webcam OpenCV, fichier vidéo]
-    phonelink[phone_link<br/>relais + aiortc]
+    phonelink[phone_link<br/>relais publics + aiortc]
     storage[storage<br/>SQLite, pistes de points, vidéos]
   end
 
@@ -293,23 +295,29 @@ sequenceDiagram
   participant P as Page caméra
 
   UI->>E: POST /pairing
-  E->>R: crée une salle (expire en 5 min)
-  E-->>UI: https://…/v1/camera#room=…&key=…
-  P->>R: rejoint (scan du QR) ; offre chiffrée avec la clé
+  E->>E: salle aléatoire + clé (expire en 5 min)
+  E->>R: s'abonne à la salle, sur 4 relais publics
+  E-->>UI: https://a-d-l.github.io/OpenBikeFit/v1/camera/#room=…&key=…&relays=…
+  P->>R: s'abonne (scan du QR) ; publie l'offre chiffrée avec la clé
   R->>E: offre
   E->>R: réponse chiffrée
   R->>P: réponse
   P-->>E: média WebRTC direct sur le réseau local
 ```
 
-- La clé du QR est **après le `#`** : elle n'est jamais envoyée au serveur. Elle chiffre l'offre et la réponse, ce qui empêche le relais de substituer l'empreinte DTLS.
+- **Sans compte ni serveur à nous** (D5 révisée) : la page caméra est statique sur GitHub Pages ; l'offre et la réponse passent par des **relais publics Nostr** (événements éphémères, que les relais transmettent sans les stocker), plusieurs à la fois pour qu'un relais en panne ne bloque pas le jumelage. Chaque jumelage tire une paire de clés Nostr jetable (signature BIP340) et une salle aléatoire : les relais ne peuvent pas relier deux séances.
+- La clé du QR est **après le `#`** : elle n'est jamais envoyée à un serveur. Elle chiffre l'offre et la réponse (AES-256-GCM, la salle en données associées), ce qui empêche un relais de les lire ou de substituer l'empreinte DTLS. Un message qui ne s'ouvre pas avec la clé est ignoré ; **la première offre valide l'emporte** (un téléphone par code QR).
 - Côté téléphone : `contentHint = "detail"` et `degradationPreference = "maintain-resolution"` (en cas de congestion, on perd des images plutôt que de la résolution) ; Wake Lock pour garder l'écran allumé ; avertissement si l'écran se verrouille (iOS coupe la caméra).
 - Sans Internet, ou si WebRTC échoue (Wi-Fi invité, isolation entre appareils) : **enregistrer avec l'app caméra du téléphone, puis importer le fichier**. Envoyer le fichier enregistré par le data channel viendra plus tard (spike S4), car le SCTP d'aiortc est lent.
 - Windows affichera une demande du pare-feu pour UDP au premier appairage ; l'interface l'explique.
+- **Côté moteur** (`adapters/phone_link`) : aiortc tourne dans sa propre boucle asyncio ; les images passent au pipeline par une file de 2 qui jette la plus ancienne. Les horodatages RTP deviennent `ts_source`. Un message chiffré avec une autre clé est ignoré, sans négociation. La page et les relais ont des valeurs par défaut ; `OBF_CAMERA_PAGE_URL` et `OBF_PAIRING_RELAYS` (liste séparée par des virgules) les remplacent. Si aucun relais n'est joignable, l'état devient `failed` (`relay_unreachable`) et l'interface propose l'import de fichier. En mode simulé, un faux téléphone se connecte au bout de 1,5 s et filme le cycliste de synthèse.
+- **Cadence avant résolution** (test réel du 2026-12-20 : 1080p reçu à 3,7 images/s) : la page demande du 720p (le modèle travaille sur un recadrage de 256×192), garde la cadence en cas de congestion (`maintain-framerate`) et lève le plafond de débit ; la réponse du moteur fixe un débit minimal pour le réseau local (`x-google-min-bitrate`). Le PC et le téléphone affichent les images/s réellement reçues ; sous 20 images/s, l'analyse signale `low_frame_rate` et ne donne pas de conseil.
+- **Orientation et niveau** : un téléphone tenu à l'horizontale avec la rotation verrouillée envoie une image tournée de 90°. L'étape commune la redresse d'après la posture (épaules au-dessus des chevilles, 5 images concordantes). La page envoie aussi la verticale de l'accéléromètre sur un canal de données WebRTC `sensors` (`{"up": [x, y]}` dans les axes de l'image, 2 fois par seconde) : elle donne le quart de tour d'emblée (la posture peut la contredire) et le **roulis** de la caméra, retiré des points. Sans ce roulis, un téléphone penché de 5° fausse l'angle du dos de 5°. Un enregistrement transmet la verticale médiane à l'analyse de référence. iOS demande l'autorisation au toucher de « Démarrer la caméra ».
+- **Aperçu fluide** : toutes les images capturées sont affichées, avec un retard qui suit la latence du modèle (0,15 à 1,2 s) et un squelette interpolé entre les images analysées. Affichage seulement : les mesures viennent des images analysées.
 
 ## 13. Matériel, accélération et distribution
 
-**Un installateur par OS et architecture**, contenant : Python autonome (python-build-standalone), le moteur et ses dépendances installés depuis un **lockfile uv**, onnxruntime CPU (qui inclut CoreML sur macOS) et un modèle par défaut. Au premier lancement, le moteur détecte le matériel et **propose de télécharger le pack d'accélération** adapté. Le pack est un ensemble de wheels vérifiés par sha256 et installés dans un environnement superposé ; le moteur redémarre ensuite dessus.
+**Un installateur par OS et architecture**, contenant : Python autonome (python-build-standalone), le moteur et ses dépendances installés depuis un **lockfile uv** (`apps/desktop/scripts/bundle_engine.py`), onnxruntime et un modèle par défaut. **Sous Windows, l'installateur embarque `onnxruntime-directml`** : il tourne sur tout GPU DirectX 12 (NVIDIA, AMD, Intel) et sur le CPU sans GPU, donc le GPU est utilisé sans rien installer ni configurer. Sur macOS, onnxruntime CPU inclut CoreML. Au premier lancement, le moteur détecte le matériel et **propose de télécharger le pack d'accélération** adapté. Le pack est un ensemble de wheels vérifiés par sha256 et installés dans un environnement superposé ; le moteur redémarre ensuite dessus.
 
 | Matériel détecté | Pack proposé | Ordre des accélérateurs |
 |---|---|---|
@@ -319,6 +327,7 @@ sequenceDiagram
 | macOS | aucun (inclus) | CoreML → CPU |
 | Linux ARM64, autres | aucun | CPU |
 
+- **Choix automatique** (`auto_providers`) : le direct prend CUDA si son pack est installé, sinon DirectML s'il y a un vrai GPU (les cartes d'affichage logicielles, « Microsoft Basic Display », Bureau à distance, sont écartées), sinon CoreML, sinon le CPU. Si l'accélérateur échoue à l'ouverture du modèle (pilote absent ou trop ancien), le moteur repasse sur le CPU et le note dans le journal. `OBF_ACCELERATOR=cpu` force le CPU.
 - La **politique est une donnée** (table versionnée), testable sans GPU. Si plusieurs lignes correspondent (CPU Intel + GPU NVIDIA), la première dans l'ordre de la table l'emporte. Un réglage manuel est possible.
 - **Précision** : le direct utilise l'accélérateur le plus rapide (FP16 permis) ; l'analyse qui produit les recommandations repasse en **FP32 de référence**. Le banc d'essai mesure l'écart entre accélérateurs.
 - **Build** : CI GitHub Actions avec une matrice Windows x64, Linux x64/ARM64 et macOS ARM64/x64 ; installateurs `.msi`, `.AppImage`, `.deb` et `.dmg`. Sur macOS, l'app déclare `NSCameraUsageDescription` et le droit d'accès à la caméra. **v1 non signée** (D14).
@@ -335,7 +344,7 @@ sequenceDiagram
 | S6 Aperçu synchronisé | WebSocket binaire + canvas ? | Décalage squelette/image ≤ 1 image |
 | S7 Modèles | Quel modèle pour la vue de profil sur vélo ? | 2 à 3 modèles sous licence permissive, 30 à 50 images annotées : erreur d'angle, tremblement, fps |
 
-Si S7 échoue (précision insuffisante), la promesse principale est en jeu. Si S3 échoue, on revoit le lien téléphone avant de construire le relais.
+Si S7 échoue (précision insuffisante), la promesse principale est en jeu. Si S3 échoue, on revoit le lien téléphone.
 
 ## 15. Jalons
 
@@ -366,9 +375,9 @@ Chaque algorithme est versionné ; la version est enregistrée dans `ANALYSIS`.
 | D2 | Interface React + TypeScript dans Tauri v2 | Prise |
 | D3 | Le moteur possède toutes les sources vidéo | Prise |
 | D4 | Aperçu par WebSocket binaire + canvas ; événements sur un canal séparé | Prise, à valider par S6 |
-| D5 | Téléphone : WebRTC + relais Cloudflare, clé dans le fragment du QR, repli import de fichier | Prise, à valider par S3 |
-| D6 | Un installateur par OS + pack d'accélération téléchargé | Prise, à valider par S1-S2 |
-| D7 | Python autonome + lockfile uv (pas PyInstaller) | Proposée, à valider par S1 |
+| D5 | Téléphone : WebRTC sur le réseau local ; page caméra sur GitHub Pages ; signalisation par relais publics Nostr, sans compte (remplace le relais Cloudflare) ; clé dans le fragment du QR ; repli import de fichier | Prise (révisée 2026-12), à valider par S3 |
+| D6 | Un installateur par OS ; DirectML inclus dans celui de Windows (GPU sans configuration) ; packs téléchargés pour CUDA et OpenVINO | Prise (révisée 2026-12), à valider par S1-S2 |
+| D7 | Python autonome + lockfile uv (pas PyInstaller) | Prise : installateur Windows de test construit par la CI |
 | D8 | Architecture hexagonale légère ; ports seulement où il y a ≥ 2 implémentations | Prise |
 | D9 | Contrats générés depuis pydantic (REST, WebSocket, data channel) | Prise |
 | D10 | Vidéos gardées par défaut, supprimables | Prise |
@@ -378,12 +387,14 @@ Chaque algorithme est versionné ; la version est enregistrée dans `ANALYSIS`.
 | D14 | v1 non signée ; SignPath (Windows) et compte Apple plus tard | Prise |
 | D15 | Cibles : Windows x64, Linux x64/ARM64, macOS ARM64/x64 | Prise, disponibilité d'onnxruntime à vérifier en S1 |
 | D16 | Modèles choisis par banc d'essai ; AGPL et licences non commerciales refusées | Prise |
+| D17 | Agent IA branché par un serveur MCP local (stdio), lancé par le client de l'agent ; seulement des chiffres, jamais de vidéo, d'image ni de chemin de fichier ([AGENT.md](AGENT.md)) | Prise |
 
 ## 18. Questions ouvertes
 
-- Qui héberge et paie le relais Cloudflare (le niveau gratuit devrait suffire) et comment limiter les abus ?
+- Relais publics Nostr (D5) : surveiller qu'au moins deux relais par défaut restent ouverts aux événements éphémères ; mettre à jour la liste au besoin.
 - Quand le projet signera-t-il le code (coût Apple de 99 $/an) ?
 - Faut-il intégrer Windows ML à la place de DirectML pour le pack Windows (à évaluer pendant S2) ?
+- **FFmpeg de PyAV (dépendance d'aiortc)** : les roues `av` publiées sur PyPI embarquent les binaires de libx264 et libx265, sous licence **GPL**. Sans effet pour le développement ni pour le code du projet (MIT), mais à trancher avant de livrer les installeurs (#29) : construire `av` contre un FFmpeg LGPL sans x264/x265 (le moteur ne fait que **décoder** : VP8 par libvpx, H.264 par le décodeur natif de FFmpeg), ou accepter ces binaires GPL dans le paquet.
 
 ## 19. Risques principaux
 

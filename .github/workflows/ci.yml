@@ -1,0 +1,200 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UV_VERSION: "0.9.x"
+  PYTHONUTF8: "1"
+
+jobs:
+  python-lint:
+    name: Python · lint, types, layers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --all-packages --locked
+      - name: ruff check
+        run: uv run ruff check --output-format=github .
+      - name: ruff format
+        run: uv run ruff format --check .
+      - name: pyright (strict)
+        run: uv run pyright
+      - name: import-linter (hexagonal layers)
+        run: uv run lint-imports
+
+  python-test:
+    name: Python · tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --all-packages --locked
+      - name: pytest
+        run: >
+          uv run pytest engine
+          -m "not models and not gpu and not dml"
+          --cov=openbikefit --cov-report=xml --cov-report=term-missing:skip-covered
+          --junitxml=pytest-${{ matrix.os }}.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pytest-${{ matrix.os }}
+          path: |
+            pytest-${{ matrix.os }}.xml
+            coverage.xml
+          retention-days: 14
+
+  contracts:
+    name: API contracts are up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --all-packages --locked
+      - run: uv run python -m openbikefit.contracts contracts
+      - name: Fail if the generated contracts differ from the committed ones
+        run: |
+          if ! git diff --exit-code -- contracts; then
+            echo "::error::contracts/ is stale: run 'just gen-contracts' and commit the result"
+            exit 1
+          fi
+
+  web:
+    name: TypeScript · ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ["@openbikefit/desktop", "@openbikefit/phone-camera", "@openbikefit/relay"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # The lockfile is committed: a dependency changes only through a reviewed PR.
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      # The next steps run even when an earlier one fails: one run reports every problem.
+      - name: Lint
+        run: pnpm --filter "${{ matrix.package }}" lint
+      - name: Type check
+        if: ${{ !cancelled() }}
+        run: pnpm --filter "${{ matrix.package }}" typecheck
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: pnpm --filter "${{ matrix.package }}" test
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: pnpm --filter "${{ matrix.package }}" build
+      # Development preview of the interface in a plain browser, against a local simulated engine
+      # (`just ui-preview`). The secret is public on purpose: it only opens a disposable engine.
+      - name: Preview build
+        if: ${{ !cancelled() && matrix.package == '@openbikefit/desktop' }}
+        env:
+          VITE_ENGINE_PORT: "47800"
+          VITE_ENGINE_SECRET: preview-only
+        run: pnpm --filter "${{ matrix.package }}" exec vite build --outDir dist-preview
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && matrix.package == '@openbikefit/desktop' }}
+        with:
+          name: desktop-preview
+          path: apps/desktop/dist-preview
+          retention-days: 7
+
+  rust:
+    name: Rust · Tauri shell (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+    defaults:
+      run:
+        working-directory: apps/desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v4
+      - name: System libraries (Linux)
+        if: runner.os == 'Linux'
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      # tauri::generate_context! needs the frontend folder to exist; the real build is done by the
+      # release workflow.
+      - name: Placeholder frontend
+        working-directory: apps/desktop
+        shell: bash
+        run: mkdir -p dist && [ -f dist/index.html ] || echo '<!doctype html><title>OpenBikeFit</title>' > dist/index.html
+      - name: rustfmt
+        if: runner.os == 'Linux'
+        run: cargo fmt --check
+      - name: clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: test
+        if: ${{ !cancelled() }}
+        run: cargo test --locked
+
+  commits:
+    name: Conventional Commits
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check commit subjects
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 .github/scripts/check_commits.py "$BASE" "$HEAD"
+
+  ci-ok:
+    name: CI ok
+    if: always()
+    needs: [python-lint, python-test, contracts, web, rust, commits]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every required job passed (or was skipped)
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
+              echo "::error::a required job ended with: $r"; exit 1
+            fi
+          done

@@ -1,0 +1,48 @@
+:root {
+  color-scheme: dark;
+  font-family: "Inter", system-ui, sans-serif;
+  background: #0f1215;
+  color: #e8ecef;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+video {
+  width: 100%;
+  flex: 1;
+  background: #080a0c;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+#sent {
+  margin: 0;
+  font-size: 0.9em;
+  color: #9aa4ad;
+}
+
+#status[data-tone="error"],
+#sent[data-tone="error"] {
+  color: #ff7a6b;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 14px;
+  border-radius: 8px;
+  border: 0;
+  background: #c8f03c;
+  color: #0f1215;
+}

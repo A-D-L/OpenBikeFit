@@ -1,0 +1,63 @@
+name: Windows installer (test build)
+
+# Builds the Windows installer as a CI artifact, for testing on a real machine. Nothing is
+# published: no tag, no release. Runs on demand, or on a pull request labelled "installer".
+# The installer carries the Python engine (issue #29): a standalone CPython with the locked
+# dependencies and onnxruntime-directml, which runs on any DirectX 12 GPU and falls back to the
+# CPU. Nothing to install or configure on the user's machine. Test builds only: PyAV ships
+# FFmpeg under the GPL, to settle before a public release (ARCHITECTURE.md §18).
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Build Windows installer
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'installer')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Bundle the engine
+        run: uv run --no-project python apps/desktop/scripts/bundle_engine.py --out apps/desktop/src-tauri/engine
+      - name: Build
+        run: pnpm --filter @openbikefit/desktop tauri build --bundles nsis --config src-tauri/tauri.bundle.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openbikefit-windows-installer
+          path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
+      # Open the installer itself: the engine must sit where the shell looks for it
+      # (<install dir>/engine/python) and start with DirectML available.
+      - name: Check the bundled engine
+        shell: bash
+        run: |
+          installer=$(ls apps/desktop/src-tauri/target/release/bundle/nsis/*.exe)
+          7z x "$installer" -o"$RUNNER_TEMP/installed" -y > /dev/null
+          python="$RUNNER_TEMP/installed/engine/python/python.exe"
+          if [ ! -f "$python" ]; then find "$RUNNER_TEMP/installed" -name python.exe; exit 1; fi
+          "$python" -I -c "import onnxruntime as o; p = o.get_available_providers(); print(p); assert 'DmlExecutionProvider' in p"
+          "$python" -I -c "from openbikefit import bootstrap as b; m = b._find_manifest(); print(m); assert m.is_file()"
+          "$python" -I -m openbikefit.engine --help

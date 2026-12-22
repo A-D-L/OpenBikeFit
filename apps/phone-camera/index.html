@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src wss: ws://localhost:* ws://127.0.0.1:*; media-src 'self' blob: mediastream:; style-src 'self'; img-src 'self' data:"
+    />
+    <title>OpenBikeFit · caméra</title>
+  </head>
+  <body>
+    <main>
+      <video id="preview" autoplay playsinline muted></video>
+      <p id="status" role="status" aria-live="polite">
+        Scannez le QR code affiché par OpenBikeFit sur l'ordinateur.
+      </p>
+      <p id="sent" aria-live="polite"></p>
+      <button id="start" type="button">Démarrer la caméra</button>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

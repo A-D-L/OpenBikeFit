@@ -1,0 +1,466 @@
+"""SQLite session repository with versioned migrations (ARCHITECTURE.md §9).
+
+Migrations are SQL files numbered ``NNNN_name.sql`` and tracked with ``PRAGMA user_version``.
+The database file is copied aside before any migration runs.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import shutil
+import sqlite3
+import threading
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
+from dataclasses import asdict
+from datetime import UTC, datetime
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+from openbikefit.domain.camera import CameraSetup, Distortion, Intrinsics, Scale
+from openbikefit.domain.entities import (
+    AnalysisRecord,
+    Bike,
+    Capture,
+    KeypointTrackRef,
+    Position,
+    PositionKind,
+    PositionRevision,
+    Session,
+    TrackKey,
+    Video,
+    View,
+)
+from openbikefit.domain.errors import NotFoundError
+from openbikefit.domain.symptoms import (
+    BodySide,
+    RecentChange,
+    RedFlag,
+    StrokePhase,
+    Symptom,
+    SymptomKind,
+    SymptomReport,
+    Trigger,
+    Zone,
+)
+
+log = logging.getLogger(__name__)
+
+MIGRATIONS_PACKAGE = "openbikefit.adapters.storage.migrations"
+
+
+def _migrations() -> list[tuple[int, str]]:
+    files = resources.files(MIGRATIONS_PACKAGE)
+    out: list[tuple[int, str]] = []
+    for f in files.iterdir():
+        if f.name.endswith(".sql"):
+            out.append((int(f.name.split("_", 1)[0]), f.read_text(encoding="utf-8")))
+    return sorted(out)
+
+
+def symptoms_to_json(r: SymptomReport) -> str:
+    return json.dumps(
+        {
+            "symptoms": [
+                {
+                    "zone": x.zone.value,
+                    "side": x.side.value,
+                    "kind": x.kind.value,
+                    "intensity": x.intensity,
+                    "onset_minutes": x.onset_minutes,
+                    "triggers": sorted(t.value for t in x.triggers),
+                    "phase": x.phase.value,
+                    "weeks": x.weeks,
+                }
+                for x in r.symptoms
+            ],
+            "red_flags": sorted(f.value for f in r.red_flags),
+            "recent_changes": sorted(c.value for c in r.recent_changes),
+            "no_improvement_after_changes": r.no_improvement_after_changes,
+            "note": r.note,
+        }
+    )
+
+
+def symptoms_from_json(text: str) -> SymptomReport:
+    d: dict[str, Any] = json.loads(text)
+    return SymptomReport(
+        symptoms=tuple(
+            Symptom(
+                zone=Zone(x["zone"]),
+                side=BodySide(x["side"]),
+                kind=SymptomKind(x["kind"]),
+                intensity=int(x["intensity"]),
+                onset_minutes=x.get("onset_minutes"),
+                triggers=frozenset(Trigger(t) for t in x.get("triggers", [])),
+                phase=StrokePhase(x.get("phase", StrokePhase.UNKNOWN.value)),
+                weeks=x.get("weeks"),
+            )
+            for x in d.get("symptoms", [])
+        ),
+        red_flags=frozenset(RedFlag(f) for f in d.get("red_flags", [])),
+        recent_changes=frozenset(RecentChange(c) for c in d.get("recent_changes", [])),
+        no_improvement_after_changes=bool(d.get("no_improvement_after_changes", False)),
+        note=str(d.get("note", "")),
+    )
+
+
+def camera_to_json(c: CameraSetup) -> str:
+    return json.dumps(asdict(c))
+
+
+def camera_from_json(text: str) -> CameraSetup:
+    d: dict[str, Any] = json.loads(text)
+    intr = d.get("intrinsics")
+    scale = d.get("scale")
+    return CameraSetup(
+        device=d["device"],
+        width=d["width"],
+        height=d["height"],
+        fps=d["fps"],
+        intrinsics=Intrinsics(
+            fx=intr["fx"],
+            fy=intr["fy"],
+            cx=intr["cx"],
+            cy=intr["cy"],
+            distortion=Distortion(**intr["distortion"]),
+        )
+        if intr
+        else None,
+        scale=Scale(scale["mm_per_px"]) if scale else None,
+        distance_mm=d.get("distance_mm"),
+        height_mm=d.get("height_mm"),
+    )
+
+
+class SqliteRepository:
+    """Implements :class:`~openbikefit.application.ports.SessionRepository`."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self._db.row_factory = sqlite3.Row
+        self._db.execute("PRAGMA foreign_keys = ON")
+        self._db.execute("PRAGMA journal_mode = WAL")
+        self.migrate()
+
+    @property
+    def schema_version(self) -> int:
+        return int(self._db.execute("PRAGMA user_version").fetchone()[0])
+
+    def migrate(self) -> None:
+        current = self.schema_version
+        pending = [(v, sql) for v, sql in _migrations() if v > current]
+        if not pending:
+            return
+        if current > 0:
+            backup = self._path.with_suffix(f".v{current}.bak")
+            self._db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            shutil.copy2(self._path, backup)
+            log.info("database backed up to %s before migration", backup.name)
+        for version, sql in pending:
+            with self._tx() as db:
+                db.executescript(f"BEGIN;\n{sql}\nPRAGMA user_version = {version};\nCOMMIT;")
+            log.info("database migrated to version %d", version)
+
+    def close(self) -> None:
+        self._db.close()
+
+    @contextmanager
+    def _tx(self) -> Generator[sqlite3.Connection]:
+        with self._lock:
+            yield self._db
+
+    def _one(self, sql: str, *args: object) -> sqlite3.Row:
+        with self._tx() as db:
+            row = db.execute(sql, args).fetchone()
+        if row is None:
+            raise NotFoundError(f"not found: {args[0] if args else sql}")
+        return row
+
+    def _all(self, sql: str, *args: object) -> list[sqlite3.Row]:
+        with self._tx() as db:
+            return db.execute(sql, args).fetchall()
+
+    def _exec(self, sql: str, *args: object) -> int:
+        with self._tx() as db:
+            return db.execute(sql, args).rowcount
+
+    # sessions --------------------------------------------------------------------------------
+
+    def add_session(self, session: Session) -> None:
+        self._exec(
+            "INSERT INTO sessions (id, created_at, revision_id, note) VALUES (?, ?, ?, ?)",
+            session.id,
+            session.created_at.isoformat(),
+            session.revision_id,
+            session.note,
+        )
+
+    @staticmethod
+    def _session(r: sqlite3.Row) -> Session:
+        return Session(
+            r["id"], datetime.fromisoformat(r["created_at"]), r["revision_id"], r["note"]
+        )
+
+    def get_session(self, session_id: str) -> Session:
+        return self._session(self._one("SELECT * FROM sessions WHERE id = ?", session_id))
+
+    def list_sessions(self) -> Sequence[Session]:
+        return [self._session(r) for r in self._all("SELECT * FROM sessions ORDER BY created_at")]
+
+    def delete_session(self, session_id: str) -> None:
+        if self._exec("DELETE FROM sessions WHERE id = ?", session_id) == 0:
+            raise NotFoundError(f"session {session_id} not found")
+
+    def list_sessions_for_revision(self, revision_id: str) -> Sequence[Session]:
+        rows = self._all(
+            "SELECT * FROM sessions WHERE revision_id = ? ORDER BY created_at", revision_id
+        )
+        return [self._session(r) for r in rows]
+
+    # symptoms --------------------------------------------------------------------------------
+
+    def set_symptoms(self, session_id: str, report: SymptomReport) -> None:
+        self.get_session(session_id)  # NotFoundError for an unknown session
+        self._exec(
+            "INSERT INTO symptom_reports (session_id, updated_at, report) VALUES (?, ?, ?)"
+            " ON CONFLICT(session_id) DO UPDATE SET"
+            " updated_at = excluded.updated_at, report = excluded.report",
+            session_id,
+            datetime.now(UTC).isoformat(),
+            symptoms_to_json(report),
+        )
+
+    def get_symptoms(self, session_id: str) -> SymptomReport | None:
+        rows = self._all("SELECT report FROM symptom_reports WHERE session_id = ?", session_id)
+        return symptoms_from_json(rows[0]["report"]) if rows else None
+
+    # bikes, positions, revisions --------------------------------------------------------------
+
+    def add_bike(self, bike: Bike) -> None:
+        self._exec(
+            "INSERT INTO bikes (id, name, created_at) VALUES (?, ?, ?)",
+            bike.id,
+            bike.name,
+            bike.created_at.isoformat(),
+        )
+
+    @staticmethod
+    def _bike(r: sqlite3.Row) -> Bike:
+        return Bike(r["id"], r["name"], datetime.fromisoformat(r["created_at"]))
+
+    def get_bike(self, bike_id: str) -> Bike:
+        return self._bike(self._one("SELECT * FROM bikes WHERE id = ?", bike_id))
+
+    def list_bikes(self) -> Sequence[Bike]:
+        return [self._bike(r) for r in self._all("SELECT * FROM bikes ORDER BY created_at")]
+
+    def rename_bike(self, bike_id: str, name: str) -> None:
+        if self._exec("UPDATE bikes SET name = ? WHERE id = ?", name, bike_id) == 0:
+            raise NotFoundError(f"bike {bike_id} not found")
+
+    def delete_bike(self, bike_id: str) -> None:
+        if self._exec("DELETE FROM bikes WHERE id = ?", bike_id) == 0:
+            raise NotFoundError(f"bike {bike_id} not found")
+
+    def add_position(self, position: Position) -> None:
+        self._exec(
+            "INSERT INTO positions (id, bike_id, name, kind) VALUES (?, ?, ?, ?)",
+            position.id,
+            position.bike_id,
+            position.name,
+            position.kind.value,
+        )
+
+    @staticmethod
+    def _position(r: sqlite3.Row) -> Position:
+        return Position(r["id"], r["bike_id"], r["name"], PositionKind(r["kind"]))
+
+    def get_position(self, position_id: str) -> Position:
+        return self._position(self._one("SELECT * FROM positions WHERE id = ?", position_id))
+
+    def list_positions(self, bike_id: str) -> Sequence[Position]:
+        rows = self._all("SELECT * FROM positions WHERE bike_id = ? ORDER BY rowid", bike_id)
+        return [self._position(r) for r in rows]
+
+    def delete_position(self, position_id: str) -> None:
+        if self._exec("DELETE FROM positions WHERE id = ?", position_id) == 0:
+            raise NotFoundError(f"position {position_id} not found")
+
+    def add_revision(self, revision: PositionRevision) -> None:
+        self._exec(
+            "INSERT INTO position_revisions (id, position_id, created_at, settings, note)"
+            " VALUES (?, ?, ?, ?, ?)",
+            revision.id,
+            revision.position_id,
+            revision.created_at.isoformat(),
+            json.dumps(revision.settings, sort_keys=True),
+            revision.note,
+        )
+
+    @staticmethod
+    def _revision(r: sqlite3.Row) -> PositionRevision:
+        settings: dict[str, float] = json.loads(r["settings"])
+        return PositionRevision(
+            r["id"],
+            r["position_id"],
+            datetime.fromisoformat(r["created_at"]),
+            {k: float(v) for k, v in settings.items()},
+            r["note"],
+        )
+
+    def get_revision(self, revision_id: str) -> PositionRevision:
+        return self._revision(
+            self._one("SELECT * FROM position_revisions WHERE id = ?", revision_id)
+        )
+
+    def list_revisions(self, position_id: str) -> Sequence[PositionRevision]:
+        rows = self._all(
+            "SELECT * FROM position_revisions WHERE position_id = ? ORDER BY created_at",
+            position_id,
+        )
+        return [self._revision(r) for r in rows]
+
+    # captures --------------------------------------------------------------------------------
+
+    def add_capture(self, capture: Capture) -> None:
+        self._exec(
+            "INSERT INTO captures (id, session_id, view, camera, created_at, video_id)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            capture.id,
+            capture.session_id,
+            capture.view.value,
+            camera_to_json(capture.camera),
+            capture.created_at.isoformat(),
+            capture.video_id,
+        )
+
+    @staticmethod
+    def _capture(r: sqlite3.Row) -> Capture:
+        return Capture(
+            id=r["id"],
+            session_id=r["session_id"],
+            view=View(r["view"]),
+            camera=camera_from_json(r["camera"]),
+            created_at=datetime.fromisoformat(r["created_at"]),
+            video_id=r["video_id"],
+        )
+
+    def get_capture(self, capture_id: str) -> Capture:
+        return self._capture(self._one("SELECT * FROM captures WHERE id = ?", capture_id))
+
+    def list_captures(self, session_id: str) -> Sequence[Capture]:
+        rows = self._all(
+            "SELECT * FROM captures WHERE session_id = ? ORDER BY created_at", session_id
+        )
+        return [self._capture(r) for r in rows]
+
+    def set_capture_camera(self, capture_id: str, camera: CameraSetup) -> None:
+        updated = self._exec(
+            "UPDATE captures SET camera = ? WHERE id = ?", camera_to_json(camera), capture_id
+        )
+        if updated == 0:
+            raise NotFoundError(f"capture {capture_id} not found")
+
+    def set_capture_video(self, capture_id: str, video_id: str | None) -> None:
+        if self._exec("UPDATE captures SET video_id = ? WHERE id = ?", video_id, capture_id) == 0:
+            raise NotFoundError(f"capture {capture_id} not found")
+
+    # videos ----------------------------------------------------------------------------------
+
+    def add_video(self, video: Video) -> None:
+        self._exec(
+            "INSERT OR IGNORE INTO videos (id, sha256, filename, size_bytes) VALUES (?, ?, ?, ?)",
+            video.id,
+            video.sha256,
+            video.filename,
+            video.size_bytes,
+        )
+
+    def get_video(self, video_id: str) -> Video:
+        r = self._one("SELECT * FROM videos WHERE id = ?", video_id)
+        return Video(r["id"], r["sha256"], r["filename"], r["size_bytes"])
+
+    def delete_video(self, video_id: str) -> None:
+        self._exec("DELETE FROM videos WHERE id = ?", video_id)
+
+    # tracks ----------------------------------------------------------------------------------
+
+    def add_track(self, track: KeypointTrackRef) -> None:
+        k = track.key
+        self._exec(
+            "INSERT INTO keypoint_tracks (id, capture_id, model_id, model_sha256, provider,"
+            " precision, params_hash, frames, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            track.id,
+            k.capture_id,
+            k.model_id,
+            k.model_sha256,
+            k.provider,
+            k.precision,
+            k.params_hash,
+            track.frames,
+            track.created_at.isoformat(),
+        )
+
+    @staticmethod
+    def _track(r: sqlite3.Row) -> KeypointTrackRef:
+        key = TrackKey(
+            r["capture_id"],
+            r["model_id"],
+            r["model_sha256"],
+            r["provider"],
+            r["precision"],
+            r["params_hash"],
+        )
+        return KeypointTrackRef(r["id"], key, r["frames"], datetime.fromisoformat(r["created_at"]))
+
+    def find_track(self, key: TrackKey) -> KeypointTrackRef | None:
+        rows = self._all(
+            "SELECT * FROM keypoint_tracks WHERE capture_id = ? AND model_sha256 = ?"
+            " AND provider = ? AND precision = ? AND params_hash = ?",
+            key.capture_id,
+            key.model_sha256,
+            key.provider,
+            key.precision,
+            key.params_hash,
+        )
+        return self._track(rows[0]) if rows else None
+
+    def list_tracks(self, capture_id: str) -> Sequence[KeypointTrackRef]:
+        rows = self._all(
+            "SELECT * FROM keypoint_tracks WHERE capture_id = ? ORDER BY created_at", capture_id
+        )
+        return [self._track(r) for r in rows]
+
+    # analyses --------------------------------------------------------------------------------
+
+    def add_analysis(self, analysis: AnalysisRecord) -> None:
+        self._exec(
+            "INSERT INTO analyses (id, track_id, profile_id, algorithm_version, created_at, result)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            analysis.id,
+            analysis.track_id,
+            analysis.profile_id,
+            analysis.algorithm_version,
+            analysis.created_at.isoformat(),
+            analysis.result_json,
+        )
+
+    def list_analyses(self, track_id: str) -> Sequence[AnalysisRecord]:
+        rows = self._all("SELECT * FROM analyses WHERE track_id = ? ORDER BY created_at", track_id)
+        return [
+            AnalysisRecord(
+                r["id"],
+                r["track_id"],
+                r["profile_id"],
+                r["algorithm_version"],
+                datetime.fromisoformat(r["created_at"]),
+                r["result"],
+            )
+            for r in rows
+        ]

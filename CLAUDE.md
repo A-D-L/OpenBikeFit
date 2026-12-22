@@ -15,9 +15,10 @@ Bike fitting open source (MIT) à partir de vidéo. Les choix qui comptent, tir�
 
 - Moteur Python local (onnxruntime, accélérateur choisi selon le matériel, packs téléchargés) ; interface **React + TypeScript dans Tauri v2** ; Windows, Linux, macOS.
 - Le moteur possède toutes les sources vidéo ; l'interface n'a aucune logique métier.
-- Téléphone : QR + WebRTC + relais Cloudflare ; repli « importer le fichier ».
+- Téléphone : QR + WebRTC ; page caméra sur GitHub Pages, signalisation chiffrée par relais publics Nostr (sans compte) ; repli « importer le fichier ».
 - Direct = valeurs indicatives ; recommandations seulement depuis l'enregistrement, en FP32 de référence.
 - Modèles de pose choisis par banc d'essai.
+- Agent IA : serveur MCP local ([docs/AGENT.md](docs/AGENT.md)). **Jamais de vidéo, d'image ni de chemin de fichier vers un fournisseur d'IA** ; un test le vérifie.
 
 ## Décisions ouvertes (ne pas trancher sans l'utilisateur)
 
@@ -32,11 +33,11 @@ engine/               Paquet Python openbikefit
   src/openbikefit/
     domain/           Pur : skeleton, camera, geometry, kinematics, quality, fit, entités
     application/      Cas d'usage, étape de pipeline pure, ports (Protocols)
-    adapters/         api/, inference/, capture/, phone_link/, storage/
+    adapters/         api/, mcp/, inference/, capture/, phone_link/, profiles/, storage/
     bootstrap.py      Seul endroit qui assemble les implémentations concrètes
   tests/              unit/, integration/, golden/
 bench/                Paquet openbikefit_bench (dépend d'engine, jamais l'inverse)
-services/relay/       Cloudflare Worker
+services/relay/       Ancien relais Cloudflare (remplacé, à retirer)
 models/manifest.json  Registre des modèles ; poids jamais commités
 ```
 
@@ -99,3 +100,21 @@ Ports (v1) : `FrameSource`, `PoseFrameProcessor`, `PairingService`, `SessionRepo
 
 - Proposer un plan court avant un changement structurant ; demander avant d'ajouter une dépendance lourde ou de trancher une décision ouverte.
 - Garder les commandes de vérification à jour ici dès qu'elles existent (lint, typage, tests, bench).
+
+## Commandes de vérification
+
+| Quoi | Commande |
+| --- | --- |
+| Tout ce que fait la CI | `just check` |
+| Lint et format Python | `uv run ruff check .` · `uv run ruff format --check .` |
+| Typage Python (strict) | `uv run pyright` |
+| Couches hexagonales | `uv run lint-imports` |
+| Tests du moteur | `uv run pytest engine` (sans modèles : `-m "not models and not gpu and not dml"`) |
+| Contrats d'API | `just gen-contracts` ; la CI échoue si `contracts/` n'est pas à jour |
+| TypeScript (interface, page caméra, relais) | `pnpm -r lint` · `pnpm -r typecheck` · `pnpm -r test` |
+| Coquille Tauri | `cargo fmt --check` · `cargo clippy --all-targets -- -D warnings` · `cargo test` (dans `apps/desktop/src-tauri`) |
+| Données de test de l'interface | `just ui-fixtures` |
+| Moteur sans modèle ni caméra | `uv run python -m openbikefit.engine --simulated` |
+| Serveur MCP (agent IA) | `uv run python -m openbikefit.mcp --data-dir <dossier>` |
+
+Branches : `main` (versions), `dev` (intégration) ; les PR vont vers `dev`. Le job **CI ok** résume toute la CI.

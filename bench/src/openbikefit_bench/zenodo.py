@@ -41,19 +41,40 @@ SCALE_FACTOR = 0.85
 WARMUP_IMAGES = 5
 
 LABEL_TO_KP: dict[str, Kp] = {
-    "left_shoulder": Kp.L_SHOULDER, "right_shoulder": Kp.R_SHOULDER,
-    "left_elbow": Kp.L_ELBOW, "right_elbow": Kp.R_ELBOW,
-    "left_wrist": Kp.L_WRIST, "right_wrist": Kp.R_WRIST,
-    "left_hip": Kp.L_HIP, "right_hip": Kp.R_HIP,
-    "left_knee": Kp.L_KNEE, "right_knee": Kp.R_KNEE,
-    "left_ankle": Kp.L_ANKLE, "right_ankle": Kp.R_ANKLE,
-    "left_foot_index": Kp.L_TOE, "right_foot_index": Kp.R_TOE,
+    "left_shoulder": Kp.L_SHOULDER,
+    "right_shoulder": Kp.R_SHOULDER,
+    "left_elbow": Kp.L_ELBOW,
+    "right_elbow": Kp.R_ELBOW,
+    "left_wrist": Kp.L_WRIST,
+    "right_wrist": Kp.R_WRIST,
+    "left_hip": Kp.L_HIP,
+    "right_hip": Kp.R_HIP,
+    "left_knee": Kp.L_KNEE,
+    "right_knee": Kp.R_KNEE,
+    "left_ankle": Kp.L_ANKLE,
+    "right_ankle": Kp.R_ANKLE,
+    "left_foot_index": Kp.L_TOE,
+    "right_foot_index": Kp.R_TOE,
 }
 SIDE_KPS: dict[str, dict[str, Kp]] = {
-    "left": {"shoulder": Kp.L_SHOULDER, "elbow": Kp.L_ELBOW, "wrist": Kp.L_WRIST, "hip": Kp.L_HIP,
-             "knee": Kp.L_KNEE, "ankle": Kp.L_ANKLE, "toe": Kp.L_TOE},
-    "right": {"shoulder": Kp.R_SHOULDER, "elbow": Kp.R_ELBOW, "wrist": Kp.R_WRIST, "hip": Kp.R_HIP,
-              "knee": Kp.R_KNEE, "ankle": Kp.R_ANKLE, "toe": Kp.R_TOE},
+    "left": {
+        "shoulder": Kp.L_SHOULDER,
+        "elbow": Kp.L_ELBOW,
+        "wrist": Kp.L_WRIST,
+        "hip": Kp.L_HIP,
+        "knee": Kp.L_KNEE,
+        "ankle": Kp.L_ANKLE,
+        "toe": Kp.L_TOE,
+    },
+    "right": {
+        "shoulder": Kp.R_SHOULDER,
+        "elbow": Kp.R_ELBOW,
+        "wrist": Kp.R_WRIST,
+        "hip": Kp.R_HIP,
+        "knee": Kp.R_KNEE,
+        "ankle": Kp.R_ANKLE,
+        "toe": Kp.R_TOE,
+    },
 }
 ANGLES: dict[str, tuple[str, str, str]] = {
     "knee": ("hip", "knee", "ankle"),
@@ -69,8 +90,12 @@ class GtFrame:
     frame: int
     image_path: Path
     xy: NDArray[np.float64] = field(default_factory=lambda: np.full((19, 2), np.nan))
-    manual: NDArray[np.bool_] = field(default_factory=lambda: np.zeros(19, bool))  # visible, reviewed
-    keyframe: NDArray[np.bool_] = field(default_factory=lambda: np.zeros(19, bool))  # placed by hand
+    manual: NDArray[np.bool_] = field(
+        default_factory=lambda: np.zeros(19, bool)
+    )  # visible, reviewed
+    keyframe: NDArray[np.bool_] = field(
+        default_factory=lambda: np.zeros(19, bool)
+    )  # placed by hand
     occluded: NDArray[np.bool_] = field(default_factory=lambda: np.zeros(19, bool))
 
 
@@ -120,7 +145,9 @@ def near_side(frames: list[GtFrame]) -> str:
 
 def angles_of(xy: NDArray[np.float64], side: str) -> dict[str, float]:
     k = SIDE_KPS[side]
-    out = {name: float(joint_angle(xy[k[a]], xy[k[b]], xy[k[c]])) for name, (a, b, c) in ANGLES.items()}
+    out = {
+        name: float(joint_angle(xy[k[a]], xy[k[b]], xy[k[c]])) for name, (a, b, c) in ANGLES.items()
+    }
     out["back"] = float(incline_to_horizontal(xy[k["hip"]], xy[k["shoulder"]]))
     return out
 
@@ -137,7 +164,9 @@ def gt_angle_valid(gt: GtFrame, side: str, name: str) -> bool:
 def shift(image: Image) -> tuple[Image, Callable[[NDArray[np.float64]], NDArray[np.float64]]]:
     dx = round(image.shape[1] * SHIFT_FRACTION)
     m = np.float32([[1, 0, dx], [0, 1, dx]])
-    out = cv2.warpAffine(image, m, (image.shape[1], image.shape[0]), borderMode=cv2.BORDER_REPLICATE)
+    out = cv2.warpAffine(
+        image, m, (image.shape[1], image.shape[0]), borderMode=cv2.BORDER_REPLICATE
+    )
     return out, lambda xy: xy - dx
 
 
@@ -146,17 +175,26 @@ def scale(image: Image) -> tuple[Image, Callable[[NDArray[np.float64]], NDArray[
     return out, lambda xy: xy / SCALE_FACTOR
 
 
-def photometric(fn: Callable[[Image], Image]) -> Callable[[Image], tuple[Image, Callable[[NDArray[np.float64]], NDArray[np.float64]]]]:
+def photometric(
+    fn: Callable[[Image], Image],
+) -> Callable[[Image], tuple[Image, Callable[[NDArray[np.float64]], NDArray[np.float64]]]]:
     return lambda image: (fn(image), lambda xy: xy)
 
 
-PERTURB = {"shift3": shift, "scale85": scale, "jpeg40": photometric(jpeg(40)), "dark40": photometric(darken(0.6))}
+PERTURB = {
+    "shift3": shift,
+    "scale85": scale,
+    "jpeg40": photometric(jpeg(40)),
+    "dark40": photometric(darken(0.6)),
+}
 
 
 # --- evaluation ------------------------------------------------------------------------------
 
 
-def evaluate(model_id: str, device: Device, perturb: bool, limit: int | None, speed: bool = False) -> Path:
+def evaluate(
+    model_id: str, device: Device, perturb: bool, limit: int | None, speed: bool = False
+) -> Path:
     lower_priority()
     gts = load_ground_truth()
     if limit:
@@ -183,10 +221,17 @@ def evaluate(model_id: str, device: Device, perturb: bool, limit: int | None, sp
         side = sides[gt.video]
         k = SIDE_KPS[side]
         thigh = float(np.linalg.norm(gt.xy[k["hip"]] - gt.xy[k["knee"]]))
-        row: dict[str, Any] = {"video": gt.video, "frame": gt.frame, "side": side, "thigh_px": thigh}
+        row: dict[str, Any] = {
+            "video": gt.video,
+            "frame": gt.frame,
+            "side": side,
+            "thigh_px": thigh,
+        }
         for part, kp in k.items():
             ok = gt.manual[kp] and not np.isnan(pose.xy[kp]).any()
-            row[f"err_{part}"] = float(np.linalg.norm(pose.xy[kp] - gt.xy[kp]) / thigh) if ok else None
+            row[f"err_{part}"] = (
+                float(np.linalg.norm(pose.xy[kp] - gt.xy[kp]) / thigh) if ok else None
+            )
             row[f"conf_{part}"] = float(pose.conf[kp])
         pred_angles = angles_of(pose.xy, side)
         gt_angles = angles_of(gt.xy, side)
@@ -218,10 +263,20 @@ def evaluate(model_id: str, device: Device, perturb: bool, limit: int | None, sp
         "model": model_id,
         "hardware": fingerprint(device),
         "mode": "independent images (detector on every image)",
-        "latency_ms": {"median": float(np.median(lat)), "p95": float(np.percentile(lat, 95)),
-                       "fps": float(1000.0 / lat.mean())} if lat.size else None,
-        "latency_pose_only_ms": {"median": float(np.median(po)), "p95": float(np.percentile(po, 95)),
-                                 "fps": float(1000.0 / po.mean())} if po.size else None,
+        "latency_ms": {
+            "median": float(np.median(lat)),
+            "p95": float(np.percentile(lat, 95)),
+            "fps": float(1000.0 / lat.mean()),
+        }
+        if lat.size
+        else None,
+        "latency_pose_only_ms": {
+            "median": float(np.median(po)),
+            "p95": float(np.percentile(po, 95)),
+            "fps": float(1000.0 / po.mean()),
+        }
+        if po.size
+        else None,
         "rows": rows,
     }
     RESULTS.mkdir(parents=True, exist_ok=True)
