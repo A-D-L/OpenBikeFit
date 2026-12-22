@@ -20,6 +20,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
 import onnxruntime as ort
@@ -36,7 +37,13 @@ from openbikefit.adapters.api.preview import (
     SummaryPublisher,
     shrink_for_preview,
 )
-from openbikefit.adapters.api.schemas import AgentOut, EventMessage, ModelOut, VersionInfo
+from openbikefit.adapters.api.schemas import (
+    AccelerationOut,
+    AgentOut,
+    EventMessage,
+    ModelOut,
+    VersionInfo,
+)
 from openbikefit.adapters.api.security import new_secret
 from openbikefit.adapters.capture.frames import read_frame
 from openbikefit.adapters.capture.playback import OpenCvPlaybackEncoder
@@ -48,10 +55,19 @@ from openbikefit.adapters.inference.factory import (
     build_processor,
 )
 from openbikefit.adapters.inference.fake import SimulatedPoseProcessor
+from openbikefit.adapters.inference.onnx import CPU_THREADS
 from openbikefit.adapters.inference.providers import (
-    CPU,
-    auto_providers,
+    AcceleratorMode,
+    live_providers,
+    parse_accelerator_mode,
+    reference_cpu_threads,
+    reference_providers,
     windows_display_adapters,
+)
+from openbikefit.adapters.inference.reference import (
+    CRASH_MARKER_FILE,
+    CrashMarker,
+    ReferenceProcessors,
 )
 from openbikefit.adapters.inference.registry import ModelRegistry
 from openbikefit.adapters.mcp.server import Consultation, create_server
@@ -151,17 +167,35 @@ class LazyProcessor:
             return self._instance
 
 
-ACCELERATOR_ENV = "OBF_ACCELERATOR"  # "auto" (default) or "cpu"
+ACCELERATOR_ENV = "OBF_ACCELERATOR"  # auto (default), live (GPU for live only) or cpu
 
 
-def live_providers() -> tuple[str, ...]:
-    """Live preview on the GPU when there is one (D12: the reference analysis stays on CPU)."""
-    if os.environ.get(ACCELERATOR_ENV, "auto").lower() == "cpu":
-        return (CPU,)
-    available = [str(p) for p in ort.get_available_providers()]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-    chosen = auto_providers(available, windows_display_adapters())
+def accelerator_mode() -> AcceleratorMode:
+    return parse_accelerator_mode(os.environ.get(ACCELERATOR_ENV))
+
+
+def available_providers() -> list[str]:
+    return [str(p) for p in ort.get_available_providers()]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+
+
+@cache
+def display_adapters() -> tuple[str, ...]:
+    """Queried once: it takes a second on Windows and does not change while the engine runs."""
+    return tuple(windows_display_adapters())
+
+
+def live_choice() -> tuple[str, ...]:
+    """The live preview: on the GPU when there is one, FP16 allowed (§13)."""
+    chosen = live_providers(available_providers(), display_adapters(), accelerator_mode())
     log.info("live preview providers: %s", ", ".join(chosen))
     return chosen
+
+
+def reference_choice(model_id: str) -> tuple[str, ...]:
+    """The analysis that produces recommendations: FP32, on a validated GPU or the CPU (D12)."""
+    return reference_providers(
+        available_providers(), display_adapters(), accelerator_mode(), model_id
+    )
 
 
 def build_services(config: Config, secret: str) -> Services:
@@ -175,21 +209,41 @@ def build_services(config: Config, secret: str) -> Services:
     events: Hub[EventMessage] = Hub()
     preview: Hub[bytes] = Hub(PREVIEW_QUEUE_SIZE)
 
-    def make_reference() -> PoseFrameProcessor:
+    def make_reference(providers: tuple[str, ...]) -> PoseFrameProcessor:
         if config.simulated:
             return SimulatedPoseProcessor()
         if registry is None:
             raise NotFoundError("model manifest not found")
-        return build_processor(registry, config.model_id, reference=True, detect_every=1)
+        threads = reference_cpu_threads(os.cpu_count(), CPU_THREADS)
+        log.info("reference analysis on %s, %d CPU thread(s)", ", ".join(providers), threads)
+        return build_processor(
+            registry, config.model_id, providers, detect_every=1, cpu_threads=threads
+        )
 
     def make_live() -> PoseFrameProcessor:
         if config.simulated:
             return SimulatedPoseProcessor()
         if registry is None:
             raise NotFoundError("model manifest not found")
-        return build_processor(registry, config.model_id, preferred=live_providers())
+        return build_processor(registry, config.model_id, preferred=live_choice())
 
-    reference, live = LazyProcessor(make_reference), LazyProcessor(make_live)
+    reference = ReferenceProcessors(
+        make_reference,
+        lambda: reference_choice(config.model_id),
+        CrashMarker(config.data_dir / CRASH_MARKER_FILE, lambda: datetime.now(UTC)),
+    )
+    live = LazyProcessor(make_live)
+
+    def acceleration() -> AccelerationOut:
+        status = reference.status()
+        mode = accelerator_mode()
+        return AccelerationOut(
+            mode=mode,
+            live=list(live_providers(available_providers(), display_adapters(), mode)),
+            analysis=status.provider,
+            degraded=status.degraded,
+            crashed_provider=status.crashed.provider if status.crashed else None,
+        )
 
     pairing: PairingService | None = None
     if config.simulated:
@@ -216,7 +270,16 @@ def build_services(config: Config, secret: str) -> Services:
     )
 
     def prepare_playback() -> PreparePlayback:
-        return PreparePlayback(repo, videos, tracks, VideoFileSource, reference.get, playback)
+        return PreparePlayback(
+            repo,
+            videos,
+            tracks,
+            VideoFileSource,
+            reference.get,
+            playback,
+            fallback=reference.fallback,
+            guard=reference.guard,
+        )
 
     def analyze() -> AnalyzeVideo:
         return AnalyzeVideo(
@@ -229,6 +292,8 @@ def build_services(config: Config, secret: str) -> Services:
             new_id=lambda: uuid.uuid4().hex,
             now=lambda: datetime.now(UTC),
             playback=playback,
+            fallback=reference.fallback,
+            guard=reference.guard,
         )
 
     installer: ModelInstaller | None = None
@@ -328,6 +393,8 @@ def build_services(config: Config, secret: str) -> Services:
         pairing=pairing,
         installer=installer,
         agent=agent_launch(config.data_dir),
+        acceleration=acceleration,
+        retry_gpu=reference.retry,
     )
 
 

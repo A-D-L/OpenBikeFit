@@ -308,6 +308,11 @@
     "ready": "Prêt à filmer",
     "engine": "Moteur {{version}}",
     "acceleration": "Accélération : {{providers}}",
+    "gpuFallback": {
+      "crash": "Le moteur s'est arrêté pendant une analyse sur le GPU : les analyses se font sur le processeur, plus lentement.",
+      "lost": "Le GPU a rencontré une erreur pendant une analyse : elle a repris sur le processeur, comme les suivantes.",
+      "retry": "Réessayer le GPU"
+    },
     "phone": {
       "unavailable": "Téléphone : jumelage non configuré",
       "idle": "Téléphone non jumelé",

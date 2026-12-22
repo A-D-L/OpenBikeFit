@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router";
 
@@ -60,6 +60,33 @@ function LatestCard({ item }: { item: SessionListItem }) {
   );
 }
 
+/** The analysis went back to the CPU after a GPU failure: say so, offer to try the GPU again. */
+function GpuFallbackNotice() {
+  const { t } = useTranslation();
+  const engine = useEngine();
+  const queryClient = useQueryClient();
+  const acceleration = useQuery({ queryKey: ["acceleration"], queryFn: engine.acceleration });
+  const retry = useMutation({
+    mutationFn: engine.retryGpu,
+    onSuccess: (data) => queryClient.setQueryData(["acceleration"], data),
+  });
+  const degraded = acceleration.data?.degraded;
+  if (degraded == null) return null;
+  return (
+    <li data-testid="gpu-fallback">
+      <span className="muted">{t(`home.gpuFallback.${degraded}`)}</span>{" "}
+      <button
+        onClick={() => {
+          retry.mutate();
+        }}
+        disabled={retry.isPending}
+      >
+        {t("home.gpuFallback.retry")}
+      </button>
+    </li>
+  );
+}
+
 function ReadyCard() {
   const { t } = useTranslation();
   const engine = useEngine();
@@ -83,6 +110,7 @@ function ReadyCard() {
             })}
           </span>
         </li>
+        <GpuFallbackNotice />
         <li>
           <span className="muted">{t(`home.phone.${phone}`)}</span>
         </li>

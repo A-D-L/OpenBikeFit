@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { App } from "./App";
 import { parseScale } from "./features/analyze/AnalyzePage";
-import { BIKES, fakeEngine, SESSION } from "./test/fakeEngine";
+import { ACCELERATION, BIKES, fakeEngine, SESSION } from "./test/fakeEngine";
 
 describe("App", () => {
   it("shows the home screen and opens the latest report", async () => {
@@ -29,6 +29,22 @@ describe("App", () => {
     expect(screen.getAllByTestId("bdc-point").length).toBeGreaterThan(2);
     expect(screen.getByTestId("provenance")).toHaveTextContent("modèle simulated (00000000…)");
     expect(screen.getByText(/Hauteur de selle 726 mm/)).toBeInTheDocument();
+  });
+
+  it("says when the analysis fell back to the CPU and tries the GPU again", async () => {
+    const { client, calls } = fakeEngine({
+      "GET /acceleration": () => ({
+        status: 200,
+        body: { ...ACCELERATION, degraded: "crash", crashed_provider: "DmlExecutionProvider" },
+      }),
+      "POST /acceleration/retry": () => ({ status: 200, body: ACCELERATION }),
+    });
+    render(<App client={client} />);
+    const notice = await screen.findByTestId("gpu-fallback");
+    expect(notice).toHaveTextContent("les analyses se font sur le processeur");
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer le GPU" }));
+    await waitFor(() => expect(screen.queryByTestId("gpu-fallback")).not.toBeInTheDocument());
+    expect(calls.some((c) => c.method === "POST" && c.path === "/acceleration/retry")).toBe(true);
   });
 
   it("explains why there is no advice when the measure is unreliable", async () => {

@@ -1,6 +1,69 @@
 {
   "components": {
     "schemas": {
+      "AccelerationOut": {
+        "additionalProperties": false,
+        "description": "Where pose inference runs (ARCHITECTURE.md §13): the live preview and the analysis.",
+        "properties": {
+          "analysis": {
+            "description": "Provider the next analysis starts on (FP32)",
+            "title": "Analysis",
+            "type": "string"
+          },
+          "crashed_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crashed Provider"
+          },
+          "degraded": {
+            "anyOf": [
+              {
+                "enum": [
+                  "crash",
+                  "lost"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the analysis is on the CPU although a GPU was chosen: the engine stopped during a GPU run (crash), or the GPU failed during one (lost)",
+            "title": "Degraded"
+          },
+          "live": {
+            "description": "Providers of the live preview, preferred first",
+            "items": {
+              "type": "string"
+            },
+            "title": "Live",
+            "type": "array"
+          },
+          "mode": {
+            "description": "OBF_ACCELERATOR: auto, live (GPU for the live preview only) or cpu",
+            "enum": [
+              "auto",
+              "live",
+              "cpu"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "live",
+          "analysis"
+        ],
+        "title": "AccelerationOut",
+        "type": "object"
+      },
       "Adjust": {
         "enum": [
           "saddle_up",
@@ -3655,6 +3718,139 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/acceleration": {
+      "get": {
+        "operationId": "acceleration_acceleration_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccelerationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acceleration"
+      }
+    },
+    "/acceleration/retry": {
+      "post": {
+        "description": "After a GPU failure: start the next analysis on the GPU again.",
+        "operationId": "retry_gpu_acceleration_retry_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccelerationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Gpu"
+      }
+    },
     "/agent": {
       "get": {
         "operationId": "agent_agent_get",

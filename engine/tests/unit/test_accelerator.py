@@ -66,7 +66,7 @@ def test_display_adapters_elsewhere(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_failing_accelerator_falls_back_to_the_cpu(monkeypatch: pytest.MonkeyPatch) -> None:
     tried: list[list[str]] = []
 
-    def session(path: Path, providers: list[str]) -> str:
+    def session(path: Path, providers: list[str], *_: Any) -> str:
         tried.append(providers)
         if providers != [CPU]:
             raise RuntimeError("no DirectX 12 device")
@@ -78,7 +78,7 @@ def test_a_failing_accelerator_falls_back_to_the_cpu(monkeypatch: pytest.MonkeyP
 
 
 def test_a_failing_cpu_session_is_not_hidden(monkeypatch: pytest.MonkeyPatch) -> None:
-    def session(path: Path, providers: list[str]) -> str:
+    def session(path: Path, providers: list[str], *_: Any) -> str:
         raise RuntimeError("corrupt model")
 
     monkeypatch.setattr(onnx, "_session", session)

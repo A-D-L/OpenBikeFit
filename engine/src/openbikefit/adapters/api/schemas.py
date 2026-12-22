@@ -51,6 +51,22 @@ class AgentOut(Model):
     args: list[str]
 
 
+class AccelerationOut(Model):
+    """Where pose inference runs (ARCHITECTURE.md §13): the live preview and the analysis."""
+
+    mode: Literal["auto", "live", "cpu"] = Field(
+        description="OBF_ACCELERATOR: auto, live (GPU for the live preview only) or cpu"
+    )
+    live: list[str] = Field(description="Providers of the live preview, preferred first")
+    analysis: str = Field(description="Provider the next analysis starts on (FP32)")
+    degraded: Literal["crash", "lost"] | None = Field(
+        default=None,
+        description="Why the analysis is on the CPU although a GPU was chosen: the engine "
+        "stopped during a GPU run (crash), or the GPU failed during one (lost)",
+    )
+    crashed_provider: str | None = None
+
+
 class VersionInfo(Model):
     engine: str
     protocol: int

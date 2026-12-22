@@ -9,8 +9,10 @@ the ones validated by spike S7 (docs/spikes/S7-modeles-de-pose.md).
 from __future__ import annotations
 
 import hashlib
+import importlib
 import logging
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -20,8 +22,8 @@ import onnxruntime as ort
 from numpy.typing import NDArray
 
 from openbikefit.adapters.inference.mappings import MAPPINGS
-from openbikefit.adapters.inference.providers import CPU, select_providers
-from openbikefit.application.ports import Frame, ProcessorInfo
+from openbikefit.adapters.inference.providers import CPU, DIRECTML, select_providers
+from openbikefit.application.ports import AcceleratorLostError, Frame, ProcessorInfo
 from openbikefit.domain.skeleton import Kp, Pose, SkeletonCapabilities, to_canonical
 
 log = logging.getLogger(__name__)
@@ -49,30 +51,76 @@ def file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def make_session(path: Path, providers: list[str]) -> ort.InferenceSession:
+# onnxruntime's own exceptions (Fail, EPFail, DeviceReset…) derive from Exception, not from
+# RuntimeError: they are listed by name, those missing from this version skipped.
+ORT_ERROR_NAMES = (
+    "Fail",
+    "RuntimeException",
+    "EPFail",
+    "EngineError",
+    "DeviceReset",
+    "InvalidArgument",
+    "InvalidGraph",
+    "NotImplemented",
+    "ModelLoadCanceled",
+)
+ort_state = importlib.import_module("onnxruntime.capi.onnxruntime_pybind11_state")
+ORT_ERRORS: tuple[type[Exception], ...] = (
+    RuntimeError,
+    *(
+        error
+        for name in ORT_ERROR_NAMES
+        if isinstance(error := getattr(ort_state, name, None), type)
+        and issubclass(error, Exception)
+    ),
+)
+
+SessionMaker = Callable[[Path, list[str]], Any]  # (model, providers) → InferenceSession
+
+
+def make_session(
+    path: Path, providers: list[str], threads: int = CPU_THREADS
+) -> ort.InferenceSession:
     """A session on the preferred providers; back to the CPU if the accelerator fails."""
     try:
-        return _session(path, providers)
-    except RuntimeError as e:  # onnxruntime's errors (a broken driver, no device) derive from it
+        session = _session(path, providers, threads)
+    except ORT_ERRORS as e:  # a broken driver, no device, not enough video memory
         if providers == [CPU]:
             raise
         log.warning("accelerator %s failed (%s): falling back to the CPU", providers[0], e)
-        return _session(path, [CPU])
+        return _session(path, [CPU], threads)
+    log.info("%s on %s", path.name, session.get_providers()[0])
+    return session
 
 
-def _session(path: Path, providers: list[str]) -> ort.InferenceSession:
+def _session(path: Path, providers: list[str], threads: int) -> ort.InferenceSession:
     options = ort.SessionOptions()
-    options.intra_op_num_threads = CPU_THREADS
+    options.intra_op_num_threads = threads
     options.inter_op_num_threads = 1
     options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-    if "DmlExecutionProvider" in providers:
+    if DIRECTML in providers:
         options.enable_mem_pattern = False
         options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
     return ort.InferenceSession(str(path), sess_options=options, providers=providers)
 
 
-def default_providers(preferred: tuple[str, ...] = (CPU,), reference: bool = False) -> list[str]:
-    return select_providers(preferred, ort.get_available_providers(), reference)
+def run_session(session: Any, feeds: dict[str, Any]) -> list[Any]:
+    """``session.run``; a failure of an accelerator becomes ``AcceleratorLostError``.
+
+    A device removed or reset (driver restart, video memory exhausted) fails every later run
+    too: the caller restarts the work on the CPU. Errors on the CPU are raised unchanged.
+    """
+    try:
+        return list(session.run(None, feeds))
+    except ORT_ERRORS as e:
+        provider = str(session.get_providers()[0])
+        if provider == CPU:
+            raise
+        raise AcceleratorLostError(provider, f"{type(e).__name__}: {e}") from e
+
+
+def default_providers(preferred: tuple[str, ...] = (CPU,)) -> list[str]:
+    return select_providers(preferred, ort.get_available_providers())
 
 
 def letterbox(image: Image, size: tuple[int, int]) -> tuple[F32, float]:
@@ -135,14 +183,24 @@ def decode_simcc(
 class YoloxDetector:
     """YOLOX end-to-end export (dets [1, N, 5], labels [1, N]); person class only."""
 
-    def __init__(self, path: Path, providers: list[str], input_size: tuple[int, int] = (640, 640)):
-        self._sess = make_session(path, providers)
+    def __init__(
+        self,
+        path: Path,
+        providers: list[str],
+        input_size: tuple[int, int] = (640, 640),
+        session_maker: SessionMaker = make_session,
+    ):
+        self._sess = session_maker(path, providers)
         self._input = self._sess.get_inputs()[0].name
         self._size = input_size
 
+    @property
+    def provider(self) -> str:
+        return str(self._sess.get_providers()[0])
+
     def __call__(self, image: Image) -> Box | None:
         blob, ratio = letterbox(image, self._size)
-        outputs = self._sess.run(None, {self._input: blob})
+        outputs = run_session(self._sess, {self._input: blob})
         dets = np.asarray(outputs[0])[0]
         labels = np.asarray(outputs[1])[0] if len(outputs) > 1 else np.zeros(len(dets))
         keep = (dets[:, 4] >= DET_SCORE_MIN) & (labels == 0)
@@ -160,9 +218,10 @@ class RTMPoseProcessor:
     simcc_split: float = 2.0
     detect_every: int = DETECT_EVERY
     precision: str = "fp32"
+    session_maker: SessionMaker = field(default=make_session, repr=False)
 
     def __post_init__(self) -> None:
-        self._sess = make_session(self.pose_path, self.providers)
+        self._sess = self.session_maker(self.pose_path, self.providers)
         self._input = self._sess.get_inputs()[0].name
         self._sha = file_sha256(self.pose_path)
         self._mapping = MAPPINGS[self.schema]
@@ -174,10 +233,14 @@ class RTMPoseProcessor:
         return frozenset(self._mapping)
 
     @property
+    def session_providers(self) -> tuple[str, ...]:
+        """The provider each session actually runs on: detector, then pose model."""
+        return (self.detector.provider, str(self._sess.get_providers()[0]))
+
+    @property
     def info(self) -> ProcessorInfo:
-        return ProcessorInfo(
-            self.model_id, self._sha, self._sess.get_providers()[0], self.precision
-        )
+        # The factory rebuilds on the CPU when the two differ: either names both.
+        return ProcessorInfo(self.model_id, self._sha, self.session_providers[1], self.precision)
 
     def reset(self) -> None:
         self._frames = 0
@@ -193,7 +256,7 @@ class RTMPoseProcessor:
         crop, center, scale = affine_crop(image, self._box, self.input_size)
         rgb = crop[:, :, ::-1].astype(np.float32)
         blob = ((rgb - IMAGENET_MEAN) / IMAGENET_STD).transpose(2, 0, 1)[None]
-        simcc_x, simcc_y = self._sess.run(None, {self._input: blob})
+        simcc_x, simcc_y = run_session(self._sess, {self._input: blob})
         pts, score = decode_simcc(
             np.asarray(simcc_x)[0],
             np.asarray(simcc_y)[0],
@@ -217,9 +280,10 @@ class RTMOProcessor:
     schema: str = "coco17"
     input_size: tuple[int, int] = (640, 640)
     precision: str = "fp32"
+    session_maker: SessionMaker = field(default=make_session, repr=False)
 
     def __post_init__(self) -> None:
-        self._sess = make_session(self.path, self.providers)
+        self._sess = self.session_maker(self.path, self.providers)
         self._input = self._sess.get_inputs()[0].name
         self._sha = file_sha256(self.path)
         self._mapping: dict[Kp, int] = MAPPINGS[self.schema]
@@ -229,17 +293,19 @@ class RTMOProcessor:
         return frozenset(self._mapping)
 
     @property
+    def session_providers(self) -> tuple[str, ...]:
+        return (str(self._sess.get_providers()[0]),)
+
+    @property
     def info(self) -> ProcessorInfo:
-        return ProcessorInfo(
-            self.model_id, self._sha, self._sess.get_providers()[0], self.precision
-        )
+        return ProcessorInfo(self.model_id, self._sha, self.session_providers[0], self.precision)
 
     def reset(self) -> None:
         return None
 
     def process(self, frame: Frame) -> Pose | None:
         blob, ratio = letterbox(frame.image, self.input_size)
-        dets, kpts = self._sess.run(None, {self._input: blob})
+        dets, kpts = run_session(self._sess, {self._input: blob})
         dets, kpts = np.asarray(dets)[0], np.asarray(kpts)[0]
         keep = dets[:, 4] >= DET_SCORE_MIN
         if not keep.any():

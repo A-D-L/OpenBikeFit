@@ -6,7 +6,7 @@
 
 | Exigence | Conséquence sur l'architecture |
 |---|---|
-| Précision et **répétabilité** (argument n°1) | Pistes de points immuables et versionnées ; analyse finale en **FP32 de référence** ; modèle de caméra et correction de distorsion |
+| Précision et **répétabilité** (argument n°1) | Pistes de points immuables et versionnées ; analyse finale en **FP32 de référence** (sur un GPU validé s'il y en a un, écart GPU/CPU mesuré et borné) ; modèle de caméra et correction de distorsion |
 | **Temps réel** ≥ 15 fps sans trop réduire l'image | Pose sur recadrage en pleine résolution ; accélérateur adapté au matériel |
 | **Vie privée** | Tout le calcul est local ; les relais publics ne voient que des messages de connexion chiffrés, jamais la vidéo |
 | Téléphone comme caméra | Appairage par QR, WebRTC sur le réseau local, repli « enregistrer puis importer » |
@@ -239,7 +239,7 @@ sequenceDiagram
 - **Deux canaux** : l'aperçu peut sauter des images (une file bornée par client) ; les événements et métriques ne sont **jamais** perdus.
 - **Temps** : chaque image garde `ts_source` et `ts_arrival`. La cinématique utilise uniquement `ts_source`, jamais l'indice de l'image ni un fps supposé (les vidéos de téléphone ont souvent une cadence variable).
 - **Concurrence** : threads en v1. Le décodage vidéo d'aiortc, l'encodage JPEG et numpy se disputent le GIL. Le **spike S5** le mesure. Si le seuil n'est pas tenu, l'exécuteur passe dans un **processus séparé** avec un tampon circulaire en mémoire partagée. L'interface `PipelineHost` isole ce choix.
-- **Direct = valeurs indicatives** (D11) ; les **recommandations** ne viennent que du mode enregistrement : 60 fps, chaque image analysée, en **FP32 de référence** (D12).
+- **Direct = valeurs indicatives** (D11) ; les **recommandations** ne viennent que du mode enregistrement : 60 fps, chaque image analysée, en **FP32 de référence** (D12), sur un GPU validé quand il y en a un, sinon sur le CPU.
 - **Enregistrement de référence depuis le direct** : un **délai de départ** configurable (10 s par défaut, 0 à 60 s, état `countdown`) laisse le temps de s'installer sur le vélo. Il est compté sur l'horloge de la source, en additionnant les écarts entre images (un écart négatif ou de plus de 1 s, après une reconnexion du téléphone, ne compte pas ou est plafonné). Ensuite l'enregistrement attend 5 s de cadence stable (la cadence est déjà suivie pendant le délai) ou démarre aussitôt.
 
 ## 8. Caméra, calibration et multi-vues
@@ -340,9 +340,13 @@ sequenceDiagram
 | macOS | aucun (inclus) | CoreML → CPU |
 | Linux ARM64, autres | aucun | CPU |
 
-- **Choix automatique** (`auto_providers`) : le direct prend CUDA si son pack est installé, sinon DirectML s'il y a un vrai GPU (les cartes d'affichage logicielles, « Microsoft Basic Display », Bureau à distance, sont écartées), sinon CoreML, sinon le CPU. Si l'accélérateur échoue à l'ouverture du modèle (pilote absent ou trop ancien), le moteur repasse sur le CPU et le note dans le journal. `OBF_ACCELERATOR=cpu` force le CPU.
+- **Choix automatique** (`auto_providers`) : le direct prend CUDA si son pack est installé, sinon DirectML s'il y a un vrai GPU (les cartes d'affichage logicielles, « Microsoft Basic Display », Bureau à distance, sont écartées), sinon CoreML, sinon le CPU. Si l'accélérateur échoue à l'ouverture du modèle (pilote absent ou trop ancien), le moteur repasse sur le CPU et le note dans le journal.
 - La **politique est une donnée** (table versionnée), testable sans GPU. Si plusieurs lignes correspondent (CPU Intel + GPU NVIDIA), la première dans l'ordre de la table l'emporte. Un réglage manuel est possible.
-- **Précision** : le direct utilise l'accélérateur le plus rapide (FP16 permis) ; l'analyse qui produit les recommandations repasse en **FP32 de référence**. Le banc d'essai mesure l'écart entre accélérateurs.
+- **Précision** : le direct utilise l'accélérateur le plus rapide (FP16 permis). L'analyse qui produit les recommandations reste en **FP32**, sur le GPU ou sur le CPU (D12, révisée 2026-12, issue #47).
+- **Analyse de référence sur GPU** (`reference_providers`) : même choix que le direct, restreint aux accélérateurs qui calculent en FP32 (CUDA, TF32 désactivé par défaut ; DirectML) **et** validés pour le modèle : un couple (accélérateur, modèle) n'entre dans `REFERENCE_VALIDATED` qu'avec un résultat réussi du banc `parity` commité dans `bench/results/` (un test le vérifie). TensorRT et CoreML en sont exclus, car ils peuvent calculer en FP16. Le banc compare, avec les processeurs du moteur, le GPU au CPU : détection identique sur ≥ 99,5 % des images, points ≤ 0,02 longueur de cuisse (99ᵉ centile), angles par image ≤ 0,3° (95ᵉ c.) et ≤ 1° (99ᵉ c.), métriques de l'analyse ≤ 0,3° ou 1 mm ; un seuil n'est jamais sous deux fois le bruit de fond du CPU (2 threads contre le nombre de threads de l'analyse). **Portée validée** : le seul matériel mesuré est celui où le banc a tourné (une GTX 970 sous DirectML, pilote noté dans le résultat). Un pilote AMD ou Intel n'est pas couvert ; une vérification au premier usage, par appareil, reste à faire.
+- **Un seul accélérateur par piste** : le détecteur et le modèle de pose tournent toujours sur le même ; s'ils diffèrent à l'ouverture, tout repasse sur le CPU. Si le GPU échoue pendant une analyse (appareil retiré, pilote réinitialisé, mémoire insuffisante), l'analyse **reprend depuis la première image sur le CPU** : une piste ne mélange jamais deux accélérateurs, et sa provenance note celui qui l'a vraiment produite. Les analyses suivantes restent sur le CPU jusqu'au redémarrage du moteur, ou jusqu'à ce que l'utilisateur demande de réessayer le GPU (accueil).
+- **Plantage du pilote** : un plantage natif du GPU peut tuer le moteur sans exception Python. Un fichier témoin (`accelerator-run.json`, dans le dossier de données) est écrit avant chaque passage de l'analyse sur le GPU et effacé à la fin ; retrouvé au démarrage, il met l'analyse sur le CPU, le note dans le journal et l'affiche à l'accueil, avec un bouton « Réessayer le GPU » (`GET /acceleration`, `POST /acceleration/retry`) ; il reste en place tant qu'on n'a pas réessayé.
+- **Réglage** : `OBF_ACCELERATOR=auto` (défaut : GPU pour le direct et, s'il est validé, pour l'analyse), `live` (GPU pour le direct seulement) ou `cpu` (tout sur le CPU). Sur le CPU, l'analyse de référence prend tous les cœurs logiques moins deux (entre 2 et 8) ; le direct garde 2 threads.
 - **Build** : CI GitHub Actions avec une matrice Windows x64, Linux x64/ARM64 et macOS ARM64/x64 ; installateurs `.msi`, `.AppImage`, `.deb` et `.dmg`. Sur macOS, l'app déclare `NSCameraUsageDescription` et le droit d'accès à la caméra. **v1 non signée** (D14).
 
 ## 14. Spikes à faire avant les fonctionnalités (M0)
@@ -395,7 +399,7 @@ Chaque algorithme est versionné ; la version est enregistrée dans `ANALYSIS`.
 | D9 | Contrats générés depuis pydantic (REST, WebSocket, data channel) | Prise |
 | D10 | Vidéos gardées par défaut, supprimables | Prise |
 | D11 | Direct = valeurs indicatives ; recommandations seulement depuis l'enregistrement | Prise |
-| D12 | Analyse finale en FP32 de référence | Prise |
+| D12 | Analyse finale en FP32 de référence, sur un GPU validé par le banc `parity` (CUDA, DirectML) s'il y en a un, sinon sur le CPU | Prise (révisée 2026-12, #47) ; aucun GPU validé tant qu'aucun résultat `parity` n'est commité |
 | D13 | Multi-vues séquentielles et simultanées ; synchronisation par phase de pédalage | Prise |
 | D14 | v1 non signée ; SignPath (Windows) et compte Apple plus tard | Prise |
 | D15 | Cibles : Windows x64, Linux x64/ARM64, macOS ARM64/x64 | Prise, disponibilité d'onnxruntime à vérifier en S1 |
@@ -418,7 +422,7 @@ Chaque algorithme est versionné ; la version est enregistrée dans `ANALYSIS`.
 | Précision des modèles sur vélo (occlusions, jambe opposée) | Élevé | S7 avec vérité terrain ; indice de confiance obligatoire |
 | Contention du GIL en direct avec le téléphone | Moyen | S5 ; repli vers un processus séparé déjà prévu |
 | WebRTC bloqué sur certains réseaux | Moyen | Diagnostic clair, repli « importer le fichier » |
-| Écarts de mesure entre accélérateurs | Moyen | FP32 de référence pour les recommandations ; écart mesuré par le banc d'essai |
+| Écarts de mesure entre accélérateurs | Moyen | FP32 pour les recommandations sur tout accélérateur ; GPU admis pour l'analyse seulement avec un résultat `parity` réussi par (accélérateur, modèle) ; pilotes non mesurés (AMD, Intel) non couverts |
 | Dérive des versions entre la page caméra, le moteur et l'interface | Moyen | URL versionnée dans le QR, politique N/N-1 |
 
 ## 20. Qualité et CI

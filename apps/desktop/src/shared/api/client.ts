@@ -1,5 +1,6 @@
 import type { EngineInfo } from "./engine";
 import type {
+  AccelerationOut,
   AgentOut,
   AdviceOut,
   AnalysisOut,
@@ -102,6 +103,10 @@ export class EngineClient {
   job = (id: string) => this.request<JobOut>("GET", `/jobs/${enc(id)}`);
   storage = () => this.request<StorageOut>("GET", "/storage");
   agent = () => this.request<AgentOut>("GET", "/agent");
+  /** Where inference runs, and whether the analysis fell back to the CPU (issue #47). */
+  acceleration = () => this.request<AccelerationOut>("GET", "/acceleration");
+  /** After a GPU failure: start the next analysis on the GPU again. */
+  retryGpu = () => this.request<AccelerationOut>("POST", "/acceleration/retry");
   /** Frame rate and source time of each frame of a capture's playback copy (issue #42). */
   playback = (captureId: string) =>
     this.request<PlaybackOut>("GET", `/captures/${enc(captureId)}/playback`);

@@ -33,6 +33,7 @@ from openbikefit.application.ports import (
     TrackStore,
     VideoStore,
 )
+from openbikefit.application.use_cases.fallback import ProcessorChoice, RunGuard, no_guard
 from openbikefit.domain.entities import Capture, Playback
 from openbikefit.domain.errors import ConflictError, InsufficientDataError, NotFoundError
 from openbikefit.domain.kinematics import Track
@@ -226,12 +227,14 @@ class PreparePlayback:
         processor: Callable[[], PoseFrameProcessor],
         maker: PlaybackMaker,
         clock: Callable[[], float] = time.monotonic,
+        fallback: Callable[[], PoseFrameProcessor] | None = None,
+        guard: RunGuard = no_guard,
     ) -> None:
         self._repo = repository
         self._videos = videos
         self._tracks = tracks
         self._open_source = open_source
-        self._processor = processor
+        self._choice = ProcessorChoice(processor, fallback, guard)
         self._maker = maker
         self._clock = clock
 
@@ -277,7 +280,12 @@ class PreparePlayback:
 
     def _detect(self, path: Path, find_turns: bool) -> _Detections:
         """Every frame's file timestamp; with ``find_turns``, the first frames detected again."""
-        step = PipelineStep(self._processor(), live_filter=False) if find_turns else None
+        if not find_turns:
+            return self._detect_with(path, None)
+        return self._choice.run(lambda processor: self._detect_with(path, processor))
+
+    def _detect_with(self, path: Path, processor: PoseFrameProcessor | None) -> _Detections:
+        step = PipelineStep(processor, live_filter=False) if processor is not None else None
         if step is not None:
             step.reset()
         file_ts: list[float] = []
