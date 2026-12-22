@@ -8,20 +8,11 @@ import type {
   RecommendationOut,
 } from "../../shared/api/types";
 import { formatNumber } from "../../shared/format";
+import { Badge } from "../../shared/ui/Badge";
 import { RangeBar } from "../../shared/ui/RangeBar";
-import { adviceHeadline, findingTone, qualityTone, type Tone } from "./advice";
+import { adviceHeadline, findingTone, qualityTone } from "./advice";
 
-const ICON: Record<Tone, string> = { ok: "✓", warn: "▲", bad: "⊘" };
 const QUALITY_COMPONENTS = ["keypoints", "repeatability", "strokes", "framing"] as const;
-
-export function Badge({ tone, label }: { tone: Tone; label: string }) {
-  return (
-    <span className={`badge ${tone}`}>
-      <span aria-hidden="true">{ICON[tone]}</span>
-      {label}
-    </span>
-  );
-}
 
 /** "Pourquoi ?" (CHARTE.md, principle 4): what the measure means and why its range matters. */
 export function Why({ metric }: { metric: string }) {

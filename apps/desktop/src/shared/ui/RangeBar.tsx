@@ -1,5 +1,4 @@
-import { barBounds } from "../../features/session/advice";
-import { percentOn } from "../format";
+import { barBounds, percentOn } from "../format";
 
 /** A value against its target range (the band); purely visual, the text says the same. */
 export function RangeBar({

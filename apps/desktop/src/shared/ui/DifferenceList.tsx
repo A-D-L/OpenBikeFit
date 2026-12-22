@@ -1,9 +1,8 @@
 import { useTranslation } from "react-i18next";
 
-import type { DifferenceOut } from "../../shared/api/types";
-import { formatNumber } from "../../shared/format";
-import { signed } from "../bikes/settings";
-import { Badge } from "./AnalysisPanel";
+import type { DifferenceOut } from "../api/types";
+import { formatNumber, signed } from "../format";
+import { Badge } from "./Badge";
 
 /** Before/after or left/right differences, with whether each one is beyond measurement noise. */
 export function DifferenceList({

@@ -63,3 +63,17 @@ export function percentOn(value: number, min: number, max: number): number {
   if (max <= min) return 0;
   return Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
 }
+
+/** Bounds of the bar that shows a value against its target range, with some margin. */
+export function barBounds(low: number, high: number, value: number | null): [number, number] {
+  const margin = Math.max(5, (high - low) * 0.75);
+  const min = Math.min(low - margin, value ?? low);
+  const max = Math.max(high + margin, value ?? high);
+  return [Math.floor(min), Math.ceil(max)];
+}
+
+/** "+6" / "-4" / "0": a signed change for display. */
+export function signed(value: number, digits = 0): string {
+  const rounded = value.toFixed(digits);
+  return value > 0 ? `+${rounded}` : rounded;
+}

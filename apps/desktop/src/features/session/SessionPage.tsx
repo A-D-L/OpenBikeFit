@@ -3,9 +3,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 
+import { useAnalysisTitle } from "../../shared/analysisTitle";
 import { useEngine } from "../../shared/api/context";
 import type { CaptureOut, ProvenanceOut, SessionDetailOut } from "../../shared/api/types";
 import { formatDate, formatSetting, formatStamp } from "../../shared/format";
+import { DifferenceList } from "../../shared/ui/DifferenceList";
 import { QueryState } from "../../shared/ui/QueryState";
 import { BikeSelect } from "../bikes/BikeSelect";
 import { ComparisonView, useSettingUnits } from "../bikes/ComparisonView";
@@ -13,9 +15,7 @@ import { SettingsForm } from "../bikes/SettingsForm";
 import { CalibrationPanel } from "../calibration/CalibrationPanel";
 import { FitReview } from "../fit/FitReview";
 import { AnalysisPanel } from "./AnalysisPanel";
-import { DifferenceList } from "./DifferenceList";
 import { KneeChart } from "./KneeChart";
-import { useAnalysisTitle } from "./title";
 import { VideoOverlay } from "./VideoOverlay";
 
 const SHORT_SHA = 8;
