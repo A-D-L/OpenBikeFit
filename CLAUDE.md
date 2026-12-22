@@ -116,5 +116,6 @@ Ports (v1) : `FrameSource`, `PoseFrameProcessor`, `PairingService`, `SessionRepo
 | Données de test de l'interface | `just ui-fixtures` |
 | Moteur sans modèle ni caméra | `uv run python -m openbikefit.engine --simulated` |
 | Serveur MCP (agent IA) | `uv run python -m openbikefit.mcp --data-dir <dossier>` |
+| Parité GPU/CPU de l'analyse (Zwift fermé) | `$env:PYTHONPATH = "engine\src"; bench\.venv-dml\Scripts\python -m openbikefit_bench.parity --device dml` (voir `bench/README.md`) |
 
 Branches : `main` (versions), `dev` (intégration) ; les PR vont vers `dev`. Le job **CI ok** résume toute la CI.

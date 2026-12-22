@@ -61,6 +61,26 @@ Sur une vidéo continue (tremblement, coups de pédale) :
 - Une mesure GPU (`--device dml` ou `cuda`) est refusée tant que Zwift est ouvert.
 - Modèles disponibles : `models/manifest.json` (licence, URL, empreinte de chaque modèle).
 
+## Parité GPU/CPU de l'analyse de référence (issue #47)
+
+L'analyse qui produit les recommandations ne passe sur un GPU que pour un couple (accélérateur, modèle) mesuré par ce banc, avec un résultat réussi commité dans `results/`. Le banc fait tourner **les processeurs du moteur** (`engine/src`) sur les images publiques Zenodo, en FP32, le détecteur sur chaque image :
+
+- le CPU avec 2 threads (référence), puis avec le nombre de threads de l'analyse : leur écart est le **bruit de fond** du CPU ;
+- le GPU, deux fois (déterminisme).
+
+Il compare la détection du cycliste, les points (en fraction de la longueur de cuisse, seulement ceux de confiance ≥ 0,5 des deux côtés) et les angles image par image (genou, hanche, dos, coude, cheville). Seuils : détection identique sur ≥ 99,5 % des images, points ≤ 0,02 cuisse au 99ᵉ centile, angles ≤ 0,3° au 95ᵉ centile et ≤ 1° au 99ᵉ ; un seuil n'est jamais sous deux fois le bruit de fond du CPU. Le résultat donne aussi les temps par étape (décodage, détecteur, modèle de pose, pré- et post-traitement), l'accélération obtenue et la mémoire vidéo utilisée.
+
+**Zwift fermé**, depuis la racine du dépôt, dans PowerShell (environ 10 minutes) :
+
+```powershell
+$env:PYTHONPATH = "engine\src"; bench\.venv-dml\Scripts\python -m openbikefit_bench.parity --device dml
+```
+
+- Il écrit `bench/results/parity__rtmpose-m-halpe26__dml.json` et affiche « ÉQUIVALENT » ou « ÉCART TROP GRAND ».
+- S'il est équivalent : commiter ce fichier et ajouter `(DIRECTML, "rtmpose-m-halpe26")` à `REFERENCE_VALIDATED` dans `engine/src/openbikefit/adapters/inference/providers.py` ; un test refuse tout couple sans résultat réussi.
+- Avec `--video <votre vidéo>`, il compare aussi l'analyse complète (métriques et conseils). La vidéo reste sur l'ordinateur ; le résultat (`…__video.json`) ne garde que son empreinte, pas son nom.
+- Ce résultat vaut pour ce GPU, ce pilote et cette version d'onnxruntime-directml (1.24.4, celle de l'installateur) : il ne dit rien des pilotes AMD ou Intel.
+
 ## Données utilisées
 
 - *Cycling Pose Estimation Dataset*, M. Vella et K. Guillaumier, Université de Malte, 2026, DOI [10.5281/zenodo.20800829](https://doi.org/10.5281/zenodo.20800829), CC BY 4.0. Les fichiers de `results/` contiennent des angles et des erreurs calculés à partir de ses annotations, aucune image.
