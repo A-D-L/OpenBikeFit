@@ -36,6 +36,17 @@ jobs:
         run: uv run pyright
       - name: import-linter (hexagonal layers)
         run: uv run lint-imports
+      # Windows PowerShell 5.1 reads a .ps1 without a BOM as ANSI: French messages come out garbled.
+      # (installer.yml also checks that the scripts parse under 5.1.)
+      - name: PowerShell scripts keep their UTF-8 BOM
+        run: |
+          status=0
+          for f in scripts/*.ps1; do
+            if LC_ALL=C grep -q '[^[:print:][:space:]]' "$f" && [ "$(head -c 3 "$f" | od -An -tx1 | tr -d ' ')" != "efbbbf" ]; then
+              echo "::error file=$f::needs a UTF-8 BOM for Windows PowerShell 5.1"; status=1
+            fi
+          done
+          exit $status
 
   python-test:
     name: Python · tests (${{ matrix.os }})

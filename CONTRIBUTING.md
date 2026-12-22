@@ -39,9 +39,25 @@ OBF_PAIRING_RELAYS=wss://relais-a.exemple,wss://relais-b.exemple
 
 La page doit être servie en HTTPS pour que le téléphone accepte d'ouvrir la caméra. En mode simulé, un faux téléphone se connecte sans relais.
 
-## Tester l'installateur Windows
+## Tester l'application Windows (sans installer)
 
-Sans Node ni Rust sur sa machine : la CI construit l'installateur. Lancez le workflow « Windows installer (test build) » (onglet *Actions*), ou ajoutez l'étiquette `installer` à une pull request. Le fichier `openbikefit-windows-installer` se télécharge depuis la page du run. Rien n'est publié.
+Sans Node ni Rust sur sa machine : la CI construit l'application. Chaque build de test (workflow « Windows installer (test build) ») publie l'installateur et une **copie portable** : les mêmes fichiers, dépaquetés, que la CI a démarrés une fois pour vérifier que le moteur embarqué répond. Pour lancer la dernière copie de la branche courante, sans rien installer, depuis la racine du dépôt :
+
+```
+.\scripts\try-latest.cmd                  # ou double-clic sur scripts\try-latest.cmd
+.\scripts\try-latest.cmd -Branch dev
+.\scripts\try-latest.cmd -Wait            # attend le build en cours du dernier commit
+```
+
+Passez par le `.cmd` : il contourne la stratégie d'exécution de PowerShell pour ce seul lancement, sans rien changer à vos réglages (taper `scripts\try-latest` dans PowerShell ouvrirait le `.ps1`, refusé par défaut). Il faut [GitHub CLI](https://cli.github.com) connecté (`gh auth login`).
+
+- La copie est téléchargée dans `%LOCALAPPDATA%\OpenBikeFit-try` ; une seule est gardée, et la relancer ne retélécharge rien. Supprimez ce dossier pour tout enlever.
+- Téléchargée par `gh`, elle ne porte pas la marque « fichier venu d'Internet » : pas d'avertissement SmartScreen, contrairement à l'installateur téléchargé par le navigateur.
+- Elle utilise le **même dossier de données** que l'application installée : séances et réglages sont conservés. Fermez l'application installée avant de lancer une copie (le script refuse sinon).
+- Une branche qui ajoute une migration met la base à jour (une copie de sauvegarde `.vN.bak` est gardée à côté) : une version installée plus ancienne pourrait ne plus la lire.
+- Si le dernier commit n'a pas encore de build, le script le dit et lance le précédent. Un build est lancé à chaque push d'une pull request étiquetée `installer`, ou à la demande : `gh workflow run installer.yml --ref <branche>`. Les copies expirent après 14 jours.
+
+Pour installer pour de bon : lancez le workflow (onglet *Actions*) ou ajoutez l'étiquette `installer` à une pull request ; le fichier `openbikefit-windows-installer` se télécharge depuis la page du run. Rien n'est publié.
 
 L'installateur embarque le moteur Python et `onnxruntime-directml` : rien d'autre à installer. Le direct tourne sur le GPU s'il y en a un (DirectX 12), sinon sur le CPU ; l'écran d'accueil indique l'accélérateur utilisé.
 
