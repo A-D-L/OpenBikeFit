@@ -87,3 +87,43 @@ forbidden_modules = [
 name = "Hexagonal layers"
 type = "layers"
 layers = ["openbikefit.bootstrap", "openbikefit.adapters", "openbikefit.application", "openbikefit.domain"]
+
+# Each adapter is its own world: a link between two of them is declared here, on purpose.
+[[tool.importlinter.contracts]]
+name = "Adapters are independent, except for the declared links"
+type = "independence"
+modules = [
+    "openbikefit.adapters.api", "openbikefit.adapters.capture", "openbikefit.adapters.inference",
+    "openbikefit.adapters.mcp", "openbikefit.adapters.phone_link", "openbikefit.adapters.profiles",
+    "openbikefit.adapters.storage",
+]
+ignored_imports = [
+    # The HTTP API reports capture devices, accelerators and the profile catalogue.
+    "openbikefit.adapters.api.** -> openbikefit.adapters.capture.**",
+    "openbikefit.adapters.api.** -> openbikefit.adapters.inference.**",
+    "openbikefit.adapters.api.** -> openbikefit.adapters.profiles.**",
+    # The MCP server reuses the API's response shapes (numbers only).
+    "openbikefit.adapters.mcp.** -> openbikefit.adapters.api.schemas",
+    "openbikefit.adapters.mcp.** -> openbikefit.adapters.api.convert",
+    # The phone is a frame source.
+    "openbikefit.adapters.phone_link.** -> openbikefit.adapters.capture.**",
+]
+
+# No video, image or file path ever reaches an AI provider (docs/AGENT.md): the MCP server cannot
+# even import the code that reads frames or video files.
+[[tool.importlinter.contracts]]
+name = "The MCP server never reaches video"
+type = "forbidden"
+source_modules = ["openbikefit.adapters.mcp"]
+forbidden_modules = [
+    "openbikefit.adapters.capture", "openbikefit.adapters.inference",
+    "openbikefit.adapters.phone_link", "openbikefit.adapters.storage.files",
+    "cv2", "onnxruntime", "av",
+]
+
+# The bench depends on the engine, never the reverse.
+[[tool.importlinter.contracts]]
+name = "The engine never imports the bench"
+type = "forbidden"
+source_modules = ["openbikefit"]
+forbidden_modules = ["openbikefit_bench"]
