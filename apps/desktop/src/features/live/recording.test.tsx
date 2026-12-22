@@ -1,11 +1,18 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { vi } from "vitest";
 
 import "../../i18n";
 import type { JobOut, RecordingOut } from "../../shared/api/types";
 import { BikeMode } from "./BikeMode";
-import { clock, isActive } from "./recording";
+import {
+  clock,
+  countdownSeconds,
+  isActive,
+  loadStartDelay,
+  saveStartDelay,
+  START_DELAY_S,
+} from "./recording";
 import { RecordingPanel, type RecordingActions } from "./RecordingPanel";
 
 const base: RecordingOut = {
@@ -13,6 +20,8 @@ const base: RecordingOut = {
   auto_start: true,
   duration_s: 30,
   elapsed_s: 0,
+  delay_s: 10,
+  starts_in_s: null,
   frames: 0,
   cadence_rpm: 88,
   job_id: null,
@@ -29,11 +38,11 @@ function actions(): RecordingActions {
   };
 }
 
-function show(recording: RecordingOut | null, job: JobOut | null = null) {
+function show(recording: RecordingOut | null, job: JobOut | null = null, startDelay = 10) {
   const a = actions();
   render(
     <MemoryRouter>
-      <RecordingPanel recording={recording} job={job} actions={a} />
+      <RecordingPanel recording={recording} job={job} actions={a} startDelay={startDelay} />
     </MemoryRouter>,
   );
   return a;
@@ -45,12 +54,58 @@ describe("reference recording", () => {
     expect(clock(75)).toBe("1:15");
     expect(isActive("armed")).toBe(true);
     expect(isActive("submitted")).toBe(false);
+    expect(isActive("countdown")).toBe(true);
+  });
+
+  it("rounds the start delay up, never showing 0 while counting", () => {
+    expect(countdownSeconds(6.2)).toBe(7);
+    expect(countdownSeconds(7)).toBe(7);
+    expect(countdownSeconds(0.3)).toBe(1);
+    expect(countdownSeconds(0)).toBe(1);
+    expect(countdownSeconds(null)).toBe(1);
+  });
+
+  it("remembers the start delay, 10 s by default", () => {
+    window.localStorage.clear();
+    expect(loadStartDelay()).toBe(START_DELAY_S);
+    saveStartDelay(5);
+    expect(loadStartDelay()).toBe(5);
+    saveStartDelay(0);
+    expect(loadStartDelay()).toBe(0);
+    for (const stored of ["abc", "7", ""]) {
+      window.localStorage.setItem("obf.recordDelay", stored);
+      expect(loadStartDelay()).toBe(START_DELAY_S);
+    }
+    window.localStorage.clear();
   });
 
   it("arms, then waits for a steady cadence", () => {
     const a = show(null);
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer la mesure de référence (30 s)" }));
     expect(a.onArm).toHaveBeenCalledOnce();
+    expect(screen.getByText("Départ après 10 s pour vous installer · Espace")).toBeInTheDocument();
+  });
+
+  it("offers Space when there is no start delay", () => {
+    show(null, null, 0);
+    expect(screen.getByText("Espace : enregistrer la mesure de référence")).toBeInTheDocument();
+  });
+
+  it("counts down the start delay, then waits for the cadence", () => {
+    const a = show({ ...base, state: "countdown", starts_in_s: 6.2 });
+    expect(screen.getByRole("heading", { name: "Installez-vous sur le vélo" })).toBeInTheDocument();
+    expect(screen.getByTestId("countdown")).toHaveTextContent("7");
+    expect(screen.getByText(/démarre seul après 5 s de cadence stable/)).toBeInTheDocument();
+    expect(screen.getByText("Espace : annuler")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Démarrer maintenant" }));
+    expect(a.onStartNow).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(a.onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("says a manual start follows the start delay at once", () => {
+    show({ ...base, state: "countdown", auto_start: false, starts_in_s: 2 });
+    expect(screen.getByText("Ensuite, l'enregistrement démarre aussitôt.")).toBeInTheDocument();
   });
 
   it("shows the waiting state with a manual start", () => {
@@ -98,5 +153,29 @@ describe("reference recording", () => {
       />,
     );
     expect(screen.getByTestId("bike-recording")).toHaveTextContent("REC 0:05 / 0:30");
+  });
+
+  it("counts down the start delay in bike mode", () => {
+    const onCancel = vi.fn();
+    render(
+      <BikeMode
+        summary={null}
+        recording={{ ...base, state: "countdown", starts_in_s: 6.2 }}
+        onExit={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+    const band = screen.getByTestId("bike-countdown");
+    expect(within(band).getByText("Départ dans")).toBeInTheDocument();
+    expect(within(band).getByRole("timer")).toHaveTextContent("7");
+    expect(screen.getByTestId("bike-recording")).toHaveTextContent("Départ dans 7 s");
+    fireEvent.click(screen.getByRole("button", { name: "Annuler le départ" }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a band in bike mode while waiting for the cadence", () => {
+    render(<BikeMode summary={null} recording={{ ...base, state: "armed" }} onExit={vi.fn()} />);
+    expect(screen.getByTestId("bike-countdown")).toHaveTextContent("Pédalez régulièrement");
+    expect(screen.queryByRole("button", { name: "Annuler le départ" })).not.toBeInTheDocument();
   });
 });

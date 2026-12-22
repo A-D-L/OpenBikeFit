@@ -6,12 +6,40 @@ import type { LiveRecordRequest, LiveStatusOut, RecordingOut } from "../../share
 
 const POLL_MS = 500;
 export const RECORD_DURATION_S = 30;
+/** Time to get on the bike before recording (issue #43); the engine counts it down. */
+export const START_DELAY_S = 10;
+export const START_DELAY_OPTIONS = [0, 5, 10, 15, 20, 30] as const;
+const DELAY_KEY = "obf.recordDelay";
 
 export type RecordingState = RecordingOut["state"];
 
 /** States in which the rider is on the bike and the screen follows closely. */
 export function isActive(state: RecordingState | undefined): boolean {
-  return state === "armed" || state === "recording";
+  return state === "countdown" || state === "armed" || state === "recording";
+}
+
+/** Whole seconds left in the start delay; never 0 while still counting (polling lags). */
+export function countdownSeconds(startsIn: number | null): number {
+  return Math.max(1, Math.ceil(startsIn ?? 0));
+}
+
+/** The rider's start delay, kept between launches; one of START_DELAY_OPTIONS. */
+export function loadStartDelay(): number {
+  try {
+    const raw = window.localStorage.getItem(DELAY_KEY);
+    const value = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
+    return START_DELAY_OPTIONS.find((option) => option === value) ?? START_DELAY_S;
+  } catch {
+    return START_DELAY_S; // storage refused: the default delay is safe
+  }
+}
+
+export function saveStartDelay(seconds: number): void {
+  try {
+    window.localStorage.setItem(DELAY_KEY, String(seconds));
+  } catch {
+    // Nothing to do: the default delay comes back next time.
+  }
 }
 
 /** "0:19" */

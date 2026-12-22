@@ -207,6 +207,8 @@ def _live_out(st: LiveStatus) -> s.LiveStatusOut:
             auto_start=r.auto_start,
             duration_s=r.duration_s,
             elapsed_s=r.elapsed_s,
+            delay_s=r.delay_s,
+            starts_in_s=num(r.starts_in_s) if r.starts_in_s is not None else None,
             frames=r.frames,
             cadence_rpm=num(r.cadence_rpm) if r.cadence_rpm is not None else None,
             job_id=r.job_id,
@@ -522,8 +524,9 @@ def create_app(svc: Services) -> FastAPI:
 
     @app.post("/live/record", response_model=s.LiveStatusOut, dependencies=protected)
     def live_record(body: s.LiveRecordRequest) -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]
-        """Arms a reference recording: it starts on a steady cadence (or at once), lasts
-        ``duration_s``, then goes to the reference analysis (``recording.job_id``)."""
+        """Arms a reference recording: after ``delay_s`` (time to get on the bike, state
+        ``countdown``) it starts on a steady cadence (or at once), lasts ``duration_s``, then goes
+        to the reference analysis (``recording.job_id``)."""
         svc.profiles.get(body.profile_id)
         analysis = AnalyzeVideoRequest(
             video_path=Path(),
@@ -535,9 +538,13 @@ def create_app(svc: Services) -> FastAPI:
             session_id=body.session_id,
             revision_id=_revision_for(body.revision_id, body.position_id),
         )
-        return _live_out(
-            svc.live.record(RecordingRequest(body.auto_start, body.duration_s, analysis))
+        request = RecordingRequest(
+            auto_start=body.auto_start,
+            duration_s=body.duration_s,
+            delay_s=body.delay_s,
+            analysis=analysis,
         )
+        return _live_out(svc.live.record(request))
 
     @app.post("/live/record/stop", response_model=s.LiveStatusOut, dependencies=protected)
     def live_record_stop() -> s.LiveStatusOut:  # pyright: ignore[reportUnusedFunction]

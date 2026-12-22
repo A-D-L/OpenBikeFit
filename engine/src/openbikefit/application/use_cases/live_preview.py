@@ -133,6 +133,8 @@ class LivePreview:
 
         def sink(frame: Frame, result: FrameResult) -> None:
             preview(frame, result)
+            # Frame time first, then the summary of that same frame: the recorder leaves its
+            # start delay in on_frame, so a summary on that frame can already start recording.
             if recorder is not None:
                 recorder.on_frame(result.ts_source)
             summary = summariser.push(result)

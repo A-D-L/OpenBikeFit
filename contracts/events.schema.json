@@ -655,6 +655,10 @@
           ],
           "title": "Cadence Rpm"
         },
+        "delay_s": {
+          "title": "Delay S",
+          "type": "number"
+        },
         "duration_s": {
           "title": "Duration S",
           "type": "number"
@@ -689,9 +693,21 @@
           ],
           "title": "Job Id"
         },
+        "starts_in_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Starts In S"
+        },
         "state": {
           "enum": [
             "idle",
+            "countdown",
             "armed",
             "recording",
             "submitted",
@@ -706,6 +722,8 @@
         "auto_start",
         "duration_s",
         "elapsed_s",
+        "delay_s",
+        "starts_in_s",
         "frames",
         "cadence_rpm",
         "job_id",

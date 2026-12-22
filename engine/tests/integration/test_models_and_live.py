@@ -111,7 +111,8 @@ def test_live_summary_events(client: TestClient) -> None:
 def test_recording_from_live_mode(client: TestClient) -> None:
     assert client.post("/live/record", headers=AUTH, json={}).status_code == 503  # not live
     client.post("/live/start", headers=AUTH, json={"source": "synthetic"})
-    r = client.post("/live/record", headers=AUTH, json={"duration_s": 10, "view": "left"})
+    body = {"duration_s": 10, "view": "left", "delay_s": 0}
+    r = client.post("/live/record", headers=AUTH, json=body)
     assert r.status_code == 200
     assert r.json()["recording"]["state"] == "armed"
     deadline = time.monotonic() + 40
@@ -140,3 +141,25 @@ def test_recording_from_live_mode(client: TestClient) -> None:
     analysis = capture["analysis"]
     assert analysis["duration_s"] == pytest.approx(10.0, abs=0.5)
     assert analysis["cadence_rpm"] == pytest.approx(90.0, rel=0.05)
+
+
+def test_recording_start_delay(client: TestClient) -> None:
+    client.post("/live/start", headers=AUTH, json={"source": "synthetic"})
+    try:
+        too_long = {"delay_s": 61, "auto_start": False}
+        assert client.post("/live/record", headers=AUTH, json=too_long).status_code == 422
+        body = {"delay_s": 2, "auto_start": False, "duration_s": 10}
+        recording = client.post("/live/record", headers=AUTH, json=body).json()["recording"]
+        assert recording["state"] == "countdown"
+        assert recording["delay_s"] == 2
+        assert recording["starts_in_s"] == pytest.approx(2.0)
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline and recording["state"] == "countdown":
+            time.sleep(0.2)
+            recording = client.get("/live", headers=AUTH).json()["recording"]
+        assert recording["state"] == "recording", recording
+        assert recording["starts_in_s"] is None
+        cancelled = client.delete("/live/record", headers=AUTH).json()["recording"]
+        assert cancelled["state"] == "idle"
+    finally:
+        client.post("/live/stop", headers=AUTH)

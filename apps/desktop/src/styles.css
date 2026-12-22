@@ -673,6 +673,22 @@ a {
   color: var(--ink);
 }
 
+/* Start delay (issue #43): the number is the dominant element, readable from the saddle. */
+.bike-countdown {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 20px 28px;
+  border-radius: 14px;
+  background: #0f1215;
+  border: 3px solid var(--warn);
+}
+
+.bike-countdown.waiting {
+  border-color: var(--accent);
+}
+
 .bike-status {
   font-size: 34px;
   font-weight: 700;
@@ -774,4 +790,12 @@ blockquote {
   padding-left: 0.75rem;
   border-left: 3px solid var(--accent);
   color: var(--ink-muted);
+}
+
+.countdown-number {
+  margin: 0;
+  font-family: var(--font-metric);
+  font-variant-numeric: tabular-nums;
+  font-size: 96px;
+  line-height: 1;
 }
