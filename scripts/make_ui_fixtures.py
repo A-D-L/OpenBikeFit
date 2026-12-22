@@ -57,26 +57,20 @@ def main() -> None:
             return job
 
         bike = client.post("/bikes", headers=auth, json={"name": "Route"}).json()
-        position = bike["positions"][0]["id"]
-        for height in (720, 726):
-            client.post(
-                f"/positions/{position}/revisions",
-                headers=auth,
-                json={"settings": {"saddle_height": height, "crank_length": 172.5}},
-            )
-            job = analyse(position_id=position)
+        for height in (720, 726):  # the saddle went up 6 mm between the two analyses
+            job = analyse(bike_id=bike["id"])
+            settings = {"settings": {"saddle_height": height, "crank_length": 172.5}}
+            client.put(f"/sessions/{job['session_id']}/settings", headers=auth, json=settings)
         detail = client.get(f"/sessions/{job['session_id']}", headers=auth).json()
         profiles = client.get("/profiles", headers=auth).json()
         bikes = client.get("/bikes", headers=auth).json()
-        history = client.get(f"/positions/{position}/history", headers=auth).json()
+        history = client.get(f"/bikes/{bike['id']}/analyses", headers=auth).json()
         settings = client.get("/bike-settings", headers=auth).json()
         sessions = client.get("/sessions", headers=auth).json()
         capture_id = detail["captures"][0]["id"]
         angles = client.get(f"/captures/{capture_id}/angles", headers=auth).json()
 
-    analyses = [c["analysis"] for c in detail["captures"]]
-    analyses += [s["analysis"] for e in history["entries"] for s in e["sessions"]]
-    for analysis in analyses:
+    for analysis in (c["analysis"] for c in detail["captures"]):
         analysis["bdc_indices"] = analysis["bdc_indices"][:KEEP_VALUES]
         for metric in analysis["metrics"].values():
             metric["values"] = metric["values"][:KEEP_VALUES]
@@ -90,7 +84,7 @@ def main() -> None:
         "session.json": detail,
         "profiles.json": profiles,
         "bikes.json": bikes,
-        "history.json": history,
+        "bike-history.json": history,
         "bike-settings.json": settings,
         "sessions.json": sessions,
         "angles.json": angles,

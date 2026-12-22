@@ -29,7 +29,7 @@ export function DifferenceList({
                     change: signed(d.change ?? 0),
                     threshold: formatNumber(d.threshold),
                   })
-                : t("history.change", {
+                : t("analysis.change", {
                     before: formatNumber(d.before),
                     after: formatNumber(d.after),
                     change: signed(d.change ?? 0),

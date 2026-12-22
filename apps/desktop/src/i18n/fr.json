@@ -14,8 +14,8 @@
     "bikes": "Vélos"
   },
   "sessions": {
-    "title": "Séances",
-    "empty": "Aucune séance pour l'instant. Analysez une vidéo de profil pour commencer.",
+    "title": "Analyses",
+    "empty": "Aucune analyse pour l'instant. Analysez une vidéo de profil pour commencer.",
     "new": "Analyser une vidéo",
     "open": "Ouvrir"
   },
@@ -35,26 +35,21 @@
     "start": "Lancer l'analyse",
     "running": "Analyse en cours… {{percent}} %",
     "failed": "L'analyse a échoué : {{error}}",
-    "position": "Vélo et position (facultatif)",
-    "noPosition": "Aucune",
-    "positionHelp": "La séance est rattachée aux derniers réglages enregistrés pour cette position.",
     "calibrate": "Calibrer à partir de la vidéo",
-    "addingTo": "Ajout d'une vue à la séance existante."
+    "addingTo": "Ajout d'une vue à l'analyse existante."
   },
   "session": {
-    "title": "Séance du {{date}}",
+    "title": "Analyse du {{date}}",
     "noAnalysis": "Cette capture n'a pas encore d'analyse.",
     "noVideo": "Vidéo supprimée : les mesures restent disponibles.",
     "deleteVideo": "Supprimer la vidéo",
-    "deleteSession": "Supprimer la séance",
-    "confirmDelete": "Supprimer définitivement cette séance et ses mesures ?",
+    "deleteSession": "Supprimer l'analyse",
+    "confirmDelete": "Supprimer définitivement cette analyse et ses mesures ?",
     "strokes": "{{count}} coups de pédale",
     "cadence": "{{rpm}} tr/min",
     "side": "Côté {{side}}",
     "addSide": "Ajouter l'autre côté",
     "export": "Exporter (JSON)",
-    "settingsTitle": "Réglages du vélo pendant cette séance",
-    "noSettings": "Aucun réglage enregistré.",
     "recalibrate": "Calibrer l'échelle",
     "changeProfile": "Profil de fit",
     "reanalyzing": "Nouvelle analyse…",
@@ -180,7 +175,8 @@
     "deg": "°",
     "error": "Erreur : {{message}}",
     "loading": "Chargement…",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "save": "Enregistrer"
   },
   "asymmetry": {
     "title": "Asymétrie gauche / droite",
@@ -191,37 +187,41 @@
   },
   "bikes": {
     "title": "Vélos",
-    "intro": "Enregistrez vos réglages à chaque changement : l'historique montre l'effet de chaque ajustement sur vos mesures.",
+    "intro": "Chaque analyse faite avec un vélo s'y ajoute. Notez vos réglages dans l'analyse pour suivre l'effet de chaque changement.",
     "empty": "Aucun vélo pour l'instant.",
     "name": "Nom du vélo",
     "add": "Ajouter le vélo",
-    "addPosition": "Ajouter une position",
-    "positionName": "Nom de la position",
-    "kind": "Type",
-    "kinds": {
-      "hoods": "Cocottes",
-      "drops": "Bas du cintre",
-      "aero": "Prolongateurs",
-      "tops": "Haut du cintre"
-    },
-    "history": "Historique",
     "delete": "Supprimer le vélo",
-    "confirmDelete": "Supprimer ce vélo, ses positions et l'historique de ses réglages ? Les séances sont conservées."
+    "confirmDelete": "Supprimer ce vélo ? Ses analyses sont conservées, sans vélo.",
+    "count_one": "{{count}} analyse",
+    "count_other": "{{count}} analyses",
+    "latest": "dernière le {{date}}",
+    "open": "Voir les analyses"
   },
-  "history": {
-    "title": "{{bike}} · {{position}}",
-    "empty": "Aucun réglage enregistré pour cette position.",
-    "newRevision": "Enregistrer de nouveaux réglages",
-    "note": "Note (facultatif)",
-    "save": "Enregistrer",
-    "measure": "Mesurer avec ces réglages",
-    "revision": "Réglages du {{date}}",
-    "changed": "Modifié depuis la fois précédente",
-    "unchanged": "Aucun réglage modifié.",
-    "sessions": "Séances",
-    "noSession": "Pas encore de mesure avec ces réglages.",
+  "bike": {
+    "empty": "Aucune analyse avec ce vélo pour l'instant.",
+    "analyze": "Analyser une vidéo",
+    "live": "Direct"
+  },
+  "analysis": {
+    "defaultTitle": "Analyse {{date}}",
+    "rename": "Renommer",
+    "titleLabel": "Titre de l'analyse",
+    "titleHelp": "Laissez vide pour revenir au titre par défaut (la date).",
+    "bikeAndSettings": "Vélo et réglages",
+    "bike": "Vélo (facultatif)",
+    "noBike": "Aucun vélo",
+    "bikeHelp": "L'analyse s'ajoute à ce vélo, avec ses derniers réglages notés ; vous pourrez la renommer et corriger les réglages ensuite.",
+    "editSettings": "Modifier les réglages",
+    "settingsHelp": "Repris de l'analyse précédente de ce vélo : corrigez-les si vous avez changé un réglage.",
+    "noSettings": "Aucun réglage noté.",
+    "since": "Depuis l'analyse précédente :",
+    "bikeAnalyses": "Toutes les analyses de ce vélo",
+    "changed": "Réglages modifiés",
+    "unchanged": "Aucun changement de réglage noté.",
     "effects": "Effet sur les mesures",
-    "effectsHelp": "Comparé à la dernière mesure des réglages précédents, même côté filmé.",
+    "effectsHelp": "Comparé à l'analyse précédente de ce vélo, même côté filmé et même profil de fit.",
+    "first": "Première analyse de ce vélo avec ce côté et ce profil : rien à comparer pour l'instant.",
     "change": "{{before}}° → {{after}}° ({{change}}°)"
   },
   "settingKeys": {
@@ -304,7 +304,7 @@
     "live": "Direct",
     "latest": "Dernière analyse",
     "openReport": "Voir le rapport →",
-    "noRecommendation": "Fiabilité insuffisante : pas de recommandation pour cette séance.",
+    "noRecommendation": "Fiabilité insuffisante : pas de recommandation pour cette analyse.",
     "ready": "Prêt à filmer",
     "engine": "Moteur {{version}}",
     "acceleration": "Accélération : {{providers}}",
@@ -323,7 +323,7 @@
     "noBike": "Aucun vélo : ajoutez-en un pour suivre vos réglages.",
     "lastMeasure": "Dernière mesure : {{date}}",
     "never": "jamais",
-    "sessions": "Séances",
+    "sessions": "Analyses",
     "noContext": "Sans vélo",
     "views": {
       "left": "G",
@@ -334,7 +334,6 @@
     "viewsLabel": "Vues filmées : {{views}}"
   },
   "report": {
-    "title": "Rapport d'analyse",
     "score": "Fiabilité de la mesure",
     "threshold": "Seuil de recommandation : {{percent}} %",
     "component": {
@@ -385,7 +384,7 @@
     "steps": {
       "bike": {
         "title": "Décrire le vélo",
-        "detail": "Nom, position des mains et réglages actuels. Deux minutes."
+        "detail": "Son nom suffit ; vous noterez ses réglages dans l'analyse. Une minute."
       },
       "camera": {
         "title": "Placer la caméra",
@@ -614,7 +613,7 @@
     "intro": "Un agent IA (Claude, ChatGPT, un autre) peut lire vos mesures et vos réponses pour mener une consultation de bike fitting avec vous, comme un fitter : il pose les questions, explique les hypothèses selon l'approche choisie et propose un changement à la fois. Il s'appuie sur la littérature et sur les règles du moteur.",
     "sharedTitle": "Ce que l'agent peut lire",
     "shared": {
-      "sessions": "Vos séances : date, vélo, position, vues filmées",
+      "sessions": "Vos analyses : date, titre, vélo, réglages, vues filmées",
       "angles": "Les angles mesurés et leur fiabilité",
       "symptoms": "Le questionnaire (il peut aussi l'enregistrer)",
       "advice": "Les approches de fit et le conseil du moteur"

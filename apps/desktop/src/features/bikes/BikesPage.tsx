@@ -4,69 +4,22 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import { useEngine } from "../../shared/api/context";
-import type { BikeOut, PositionIn } from "../../shared/api/types";
+import type { BikeOut, SessionListItem } from "../../shared/api/types";
+import { formatDate } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
 
-const KINDS = ["hoods", "drops", "aero", "tops"] as const;
-
-function AddPosition({ bike }: { bike: BikeOut }) {
-  const { t } = useTranslation();
-  const engine = useEngine();
-  const queryClient = useQueryClient();
-  const [name, setName] = useState("");
-  const [kind, setKind] = useState<PositionIn["kind"]>("drops");
-  const add = useMutation({
-    mutationFn: () => engine.addPosition(bike.id, { name, kind }),
-    onSuccess: async () => {
-      setName("");
-      await queryClient.invalidateQueries({ queryKey: ["bikes"] });
-    },
-  });
-  return (
-    <form
-      className="row"
-      onSubmit={(e) => {
-        e.preventDefault();
-        add.mutate();
-      }}
-    >
-      <input
-        aria-label={t("bikes.positionName")}
-        placeholder={t("bikes.positionName")}
-        value={name}
-        onChange={(e) => {
-          setName(e.target.value);
-        }}
-        required
-      />
-      <select
-        aria-label={t("bikes.kind")}
-        value={kind}
-        onChange={(e) => {
-          setKind(e.target.value as PositionIn["kind"]);
-        }}
-      >
-        {KINDS.map((k) => (
-          <option key={k} value={k}>
-            {t(`bikes.kinds.${k}`)}
-          </option>
-        ))}
-      </select>
-      <button type="submit" disabled={name.trim() === ""}>
-        {t("bikes.addPosition")}
-      </button>
-    </form>
-  );
-}
-
-function BikeCard({ bike }: { bike: BikeOut }) {
+function BikeCard({ bike, analyses }: { bike: BikeOut; analyses: SessionListItem[] }) {
   const { t } = useTranslation();
   const engine = useEngine();
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: () => engine.deleteBike(bike.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["bikes"] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["bikes"] });
+      await queryClient.invalidateQueries({ queryKey: ["sessions"] });
+    },
   });
+  const latest = analyses[0]; // newest first
   return (
     <section className="card stack" data-testid={`bike-${bike.id}`}>
       <div className="row" style={{ justifyContent: "space-between" }}>
@@ -80,17 +33,13 @@ function BikeCard({ bike }: { bike: BikeOut }) {
           {t("bikes.delete")}
         </button>
       </div>
-      <ul className="plain">
-        {bike.positions.map((p) => (
-          <li key={p.id} className="row" style={{ justifyContent: "space-between" }}>
-            <span>
-              {p.name} <span className="muted">· {t(`bikes.kinds.${p.kind}`)}</span>
-            </span>
-            <Link to={`/positions/${p.id}`}>{t("bikes.history")}</Link>
-          </li>
-        ))}
-      </ul>
-      <AddPosition bike={bike} />
+      <p className="muted">
+        {t("bikes.count", { count: analyses.length })}
+        {latest && ` · ${t("bikes.latest", { date: formatDate(latest.session.created_at) })}`}
+      </p>
+      <div>
+        <Link to={`/bikes/${bike.id}`}>{t("bikes.open")}</Link>
+      </div>
     </section>
   );
 }
@@ -100,6 +49,7 @@ export function BikesPage() {
   const engine = useEngine();
   const queryClient = useQueryClient();
   const bikes = useQuery({ queryKey: ["bikes"], queryFn: engine.bikes });
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: engine.sessions });
   const [name, setName] = useState("");
   const create = useMutation({
     mutationFn: () => engine.createBike(name),
@@ -145,7 +95,11 @@ export function BikesPage() {
           ) : (
             <div className="stack">
               {list.map((bike) => (
-                <BikeCard key={bike.id} bike={bike} />
+                <BikeCard
+                  key={bike.id}
+                  bike={bike}
+                  analyses={(sessions.data ?? []).filter((s) => s.bike?.id === bike.id)}
+                />
               ))}
             </div>
           )

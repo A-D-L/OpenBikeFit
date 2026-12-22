@@ -4,14 +4,18 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 
 import { useEngine } from "../../shared/api/context";
-import type { CaptureOut, ProvenanceOut, RevisionOut } from "../../shared/api/types";
-import { formatDate, formatSetting } from "../../shared/format";
+import type { CaptureOut, ProvenanceOut, SessionDetailOut } from "../../shared/api/types";
+import { formatDate, formatSetting, formatStamp } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
+import { BikeSelect } from "../bikes/BikeSelect";
+import { ComparisonView, useSettingUnits } from "../bikes/ComparisonView";
+import { SettingsForm } from "../bikes/SettingsForm";
 import { CalibrationPanel } from "../calibration/CalibrationPanel";
 import { FitReview } from "../fit/FitReview";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { DifferenceList } from "./DifferenceList";
 import { KneeChart } from "./KneeChart";
+import { useAnalysisTitle } from "./title";
 import { VideoOverlay } from "./VideoOverlay";
 
 const SHORT_SHA = 8;
@@ -29,25 +33,182 @@ export function downloadJson(filename: string, data: unknown): void {
   }, 0);
 }
 
-function RevisionCard({ revision }: { revision: RevisionOut }) {
+/** Refresh everything that shows an analysis after the rider changed it. */
+function useRefreshAnalysis(detail: SessionDetailOut) {
+  const queryClient = useQueryClient();
+  return async () => {
+    await queryClient.invalidateQueries({ queryKey: ["session", detail.session.id] });
+    await queryClient.invalidateQueries({ queryKey: ["sessions"] });
+    await queryClient.invalidateQueries({ queryKey: ["bike-analyses"] });
+  };
+}
+
+/** The title of the analysis, renamable; blank brings the default title back. */
+function TitleHeader({ detail }: { detail: SessionDetailOut }) {
   const { t } = useTranslation();
   const engine = useEngine();
-  const keys = useQuery({ queryKey: ["bike-settings"], queryFn: engine.bikeSettings });
-  const units = Object.fromEntries((keys.data ?? []).map((k) => [k.key, k.unit]));
-  const settings = Object.entries(revision.settings);
+  const title = useAnalysisTitle();
+  const refresh = useRefreshAnalysis(detail);
+  const shown = title(detail.session);
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(shown);
+  const rename = useMutation({
+    mutationFn: () => {
+      const cleaned = text.trim();
+      const fallback = t("analysis.defaultTitle", {
+        date: formatStamp(detail.session.created_at),
+      });
+      return engine.setSessionTitle(
+        detail.session.id,
+        cleaned === "" || cleaned === fallback ? null : cleaned,
+      );
+    },
+    onSuccess: async () => {
+      setEditing(false);
+      await refresh();
+    },
+  });
+  if (!editing) {
+    return (
+      <div className="row">
+        <h1>{shown}</h1>
+        <button
+          onClick={() => {
+            setText(shown);
+            setEditing(true);
+          }}
+        >
+          {t("analysis.rename")}
+        </button>
+      </div>
+    );
+  }
   return (
-    <section className="card">
-      <h2>{t("session.settingsTitle")}</h2>
-      {settings.length === 0 ? (
-        <p className="muted">{t("session.noSettings")}</p>
-      ) : (
-        <p>
-          {settings
-            .map(([k, v]) => `${t(`settingKeys.${k}`)} ${formatSetting(v, units[k])}`)
-            .join(" · ")}
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        rename.mutate();
+      }}
+    >
+      <label>
+        {t("analysis.titleLabel")}
+        <input
+          value={text}
+          maxLength={80}
+          onChange={(e) => {
+            setText(e.target.value);
+          }}
+        />
+        <span className="muted">{t("analysis.titleHelp")}</span>
+      </label>
+      {rename.error && (
+        <p className="error" role="alert">
+          {t("common.error", { message: rename.error.message })}
         </p>
       )}
-      <Link to={`/positions/${revision.position_id}`}>{t("bikes.history")}</Link>
+      <div className="row">
+        <button className="primary" type="submit" disabled={rename.isPending}>
+          {t("common.save")}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(false);
+          }}
+        >
+          {t("common.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Which bike the analysis was made with, its settings that day, and its before / after. */
+function BikeCard({ detail }: { detail: SessionDetailOut }) {
+  const { t } = useTranslation();
+  const engine = useEngine();
+  const title = useAnalysisTitle();
+  const refresh = useRefreshAnalysis(detail);
+  const bikes = useQuery({ queryKey: ["bikes"], queryFn: engine.bikes });
+  const keys = useQuery({ queryKey: ["bike-settings"], queryFn: engine.bikeSettings });
+  const units = useSettingUnits();
+  const [editing, setEditing] = useState(false);
+  const { session } = detail;
+  const assign = useMutation({
+    mutationFn: (bikeId: string) =>
+      engine.setSessionBike(session.id, bikeId === "" ? null : bikeId),
+    onSuccess: refresh,
+  });
+  const settings = Object.entries(session.settings);
+  const comparison = detail.comparison;
+  return (
+    <section className="card stack" data-testid="bike-settings">
+      <h2>{t("analysis.bikeAndSettings")}</h2>
+      <label>
+        {t("analysis.bike")}
+        <BikeSelect
+          bikes={bikes.data ?? []}
+          value={detail.bike?.id ?? ""}
+          disabled={assign.isPending}
+          onChange={(bikeId) => {
+            assign.mutate(bikeId);
+          }}
+        />
+      </label>
+      {assign.error && (
+        <p className="error" role="alert">
+          {t("common.error", { message: assign.error.message })}
+        </p>
+      )}
+      {editing && keys.data ? (
+        <SettingsForm
+          keys={keys.data}
+          initial={session.settings}
+          onSave={async (values) => {
+            await engine.setSessionSettings(session.id, values);
+            setEditing(false);
+            await refresh();
+          }}
+          onCancel={() => {
+            setEditing(false);
+          }}
+        />
+      ) : (
+        <>
+          {settings.length === 0 ? (
+            <p className="muted">{t("analysis.noSettings")}</p>
+          ) : (
+            <p>
+              {settings
+                .map(([k, v]) => `${t(`settingKeys.${k}`)} ${formatSetting(v, units[k])}`)
+                .join(" · ")}
+            </p>
+          )}
+          {detail.bike && <p className="muted">{t("analysis.settingsHelp")}</p>}
+          <div>
+            <button
+              onClick={() => {
+                setEditing(true);
+              }}
+            >
+              {t("analysis.editSettings")}
+            </button>
+          </div>
+        </>
+      )}
+      {comparison && (
+        <div className="stack" data-testid="comparison">
+          <strong>
+            {t("analysis.since")}{" "}
+            <Link to={`/sessions/${comparison.previous.id}`}>{title(comparison.previous)}</Link>
+          </strong>
+          <ComparisonView comparison={comparison} />
+        </div>
+      )}
+      {detail.bike && (
+        <Link to={`/bikes/${detail.bike.id}`}>{t("analysis.bikeAnalyses")}</Link>
+      )}
     </section>
   );
 }
@@ -201,7 +362,7 @@ export function SessionPage() {
   const exportSession = useMutation({
     mutationFn: () => engine.exportSession(sessionId),
     onSuccess: (doc) => {
-      downloadJson(`openbikefit-seance-${doc.detail.session.created_at.slice(0, 10)}.json`, doc);
+      downloadJson(`openbikefit-analyse-${doc.detail.session.created_at.slice(0, 10)}.json`, doc);
     },
   });
 
@@ -216,15 +377,14 @@ export function SessionPage() {
             <header className="page-header">
               <p className="muted eyebrow" data-testid="report-context">
                 {[
-                  data.context?.bike_name,
-                  data.context?.position_name,
+                  data.bike?.name,
                   [...views].map((v) => t(`analyze.${v}`)).join(" + "),
                   formatDate(data.session.created_at),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              <h1>{t("report.title")}</h1>
+              <TitleHeader key={data.session.title ?? ""} detail={data} />
               <div className="row">
                 {!(views.has("left") && views.has("right")) && (
                   <Link
@@ -251,7 +411,7 @@ export function SessionPage() {
                 </button>
               </div>
             </header>
-            {data.revision && <RevisionCard revision={data.revision} />}
+            <BikeCard detail={data} />
             {asymmetry.length > 0 && (
               <section className="card" data-testid="asymmetry">
                 <h2>{t("asymmetry.title")}</h2>
