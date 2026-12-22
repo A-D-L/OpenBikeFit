@@ -10,6 +10,7 @@
     "gen:api": "openapi-typescript ../../contracts/openapi.json --default-non-nullable false -o src/shared/api/schema.gen.ts",
     "typecheck": "pnpm gen:api && tsc --noEmit",
     "lint": "pnpm gen:api && eslint . --max-warnings 0",
+    "arch": "pnpm gen:api && depcruise src --config .dependency-cruiser.mjs",
     "format": "prettier --write src",
     "test": "pnpm gen:api && vitest run",
     "tauri": "tauri"
@@ -33,6 +34,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "dependency-cruiser": "^16.10.0",
     "eslint": "^9.17.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "globals": "^15.14.0",

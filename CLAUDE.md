@@ -109,6 +109,7 @@ Ports (v1) : `FrameSource`, `PoseFrameProcessor`, `PairingService`, `SessionRepo
 | Lint et format Python | `uv run ruff check .` · `uv run ruff format --check .` |
 | Typage Python (strict) | `uv run pyright` |
 | Couches hexagonales | `uv run lint-imports` |
+| Architecture de l'interface | `pnpm --filter @openbikefit/desktop arch` |
 | Tests du moteur | `uv run pytest engine` (sans modèles : `-m "not models and not gpu and not dml"`) |
 | Contrats d'API | `just gen-contracts` ; la CI échoue si `contracts/` n'est pas à jour |
 | TypeScript (interface, page caméra, relais) | `pnpm -r lint` · `pnpm -r typecheck` · `pnpm -r test` |

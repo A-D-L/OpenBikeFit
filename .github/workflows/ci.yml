@@ -116,6 +116,9 @@ jobs:
       # The next steps run even when an earlier one fails: one run reports every problem.
       - name: Lint
         run: pnpm --filter "${{ matrix.package }}" lint
+      - name: Architecture (dependency-cruiser)
+        if: ${{ !cancelled() && matrix.package == '@openbikefit/desktop' }}
+        run: pnpm --filter "${{ matrix.package }}" arch
       - name: Type check
         if: ${{ !cancelled() }}
         run: pnpm --filter "${{ matrix.package }}" typecheck

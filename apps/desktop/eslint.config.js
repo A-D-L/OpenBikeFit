@@ -18,4 +18,12 @@ export default tseslint.config(
       "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
     },
   },
+  {
+    // The engine is reached through shared/api only (the imports are checked by `pnpm arch`).
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/shared/api/**", "**/*.test.{ts,tsx}", "src/test/**"],
+    rules: {
+      "no-restricted-globals": ["error", "fetch", "WebSocket", "EventSource", "XMLHttpRequest"],
+    },
+  },
 );

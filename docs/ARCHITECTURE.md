@@ -156,6 +156,13 @@ flowchart TB
 1. `domain` n'importe que la bibliothèque standard, `numpy` et `scipy`.
 2. `application` n'importe que `domain`.
 3. `bench` dépend d'`engine`, jamais l'inverse : le banc d'essai réutilise le code de production.
+4. Les adaptateurs sont indépendants entre eux, sauf les liens déclarés dans `pyproject.toml`.
+5. Le serveur MCP n'atteint jamais le code qui lit des images ou des fichiers vidéo.
+
+**Règles de l'interface vérifiées en CI (dependency-cruiser, `apps/desktop/.dependency-cruiser.mjs`)** :
+1. `App` → `features/*` → `shared/*`, jamais l'inverse, et aucun cycle.
+2. Une page n'importe une autre page que si le lien est déclaré.
+3. Seul `shared/api` parle au moteur et à la coquille Tauri (ESLint interdit `fetch` et `WebSocket` ailleurs).
 
 Les ports n'existent que là où il y a au moins deux implémentations réelles ou une fausse implémentation pour les tests. Le reste (détection du matériel, cache des modèles, publication d'événements, horloge) reste en classes concrètes à l'intérieur des adaptateurs, assemblées par `bootstrap`.
 
@@ -428,6 +435,6 @@ Chaque algorithme est versionné ; la version est enregistrée dans `ANALYSIS`.
 ## 20. Qualité et CI
 
 - Python : ruff, pyright strict, pytest (+ hypothesis), import-linter, tests de référence du domaine en JSON.
-- TypeScript : ESLint, tsc strict, Vitest.
+- TypeScript : ESLint, dependency-cruiser (interface), tsc strict, Vitest.
 - Rust : clippy, rustfmt.
 - Banc d'essai lancé localement à la demande ; il passera dans la CI quand les vidéos de référence pourront être hébergées.
