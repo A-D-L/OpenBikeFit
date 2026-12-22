@@ -1,7 +1,6 @@
 // Pure helpers that turn an analysis into what the rider reads (kept out of components: testable).
 import type { FindingOut, QualityOut, RecommendationOut } from "../../shared/api/types";
-
-export type Tone = "ok" | "warn" | "bad";
+import type { Tone } from "../../shared/ui/Badge";
 
 /** Status colour of a finding: in range, near the edge, or clearly out (CHARTE.md: never colour alone). */
 export const NEAR_EDGE_DEG = 3;
@@ -31,12 +30,4 @@ export function adviceHeadline(r: RecommendationOut): AdviceText {
     return { key: raise ? "advice.raiseNoScale" : "advice.lowerNoScale", values: {} };
   }
   return { key: raise ? "advice.raise" : "advice.lower", values: { mm: Math.abs(r.change_mm) } };
-}
-
-/** Bounds of the bar that shows a value against its target range, with some margin. */
-export function barBounds(low: number, high: number, value: number | null): [number, number] {
-  const margin = Math.max(5, (high - low) * 0.75);
-  const min = Math.min(low - margin, value ?? low);
-  const max = Math.max(high + margin, value ?? high);
-  return [Math.floor(min), Math.ceil(max)];
 }

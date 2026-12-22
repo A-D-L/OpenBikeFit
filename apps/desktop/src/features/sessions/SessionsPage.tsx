@@ -6,8 +6,8 @@ import { useEngine } from "../../shared/api/context";
 import type { BikeOut, SessionListItem } from "../../shared/api/types";
 import { formatDate, formatNumber, formatProviders } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
-import { Badge } from "../session/AnalysisPanel";
-import { useAnalysisTitle } from "../session/title";
+import { Badge } from "../../shared/ui/Badge";
+import { useAnalysisTitle } from "../../shared/analysisTitle";
 import { usePairing } from "../live/PhonePairing";
 import { welcomed } from "../welcome/welcome";
 

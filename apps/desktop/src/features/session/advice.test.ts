@@ -1,5 +1,5 @@
 import type { FindingOut, RecommendationOut } from "../../shared/api/types";
-import { adviceHeadline, barBounds, findingTone } from "./advice";
+import { adviceHeadline, findingTone } from "./advice";
 
 const finding = (over: Partial<FindingOut>): FindingOut => ({
   metric: "knee_bdc_flexion",
@@ -37,11 +37,5 @@ describe("advice", () => {
     });
     expect(adviceHeadline(advice({ change_mm: null })).key).toBe("advice.raiseNoScale");
     expect(adviceHeadline(advice({ direction: 0, change_mm: 0 })).key).toBe("advice.keep");
-  });
-
-  it("keeps the value and the range on the bar", () => {
-    const [min, max] = barBounds(33, 43, 60);
-    expect(min).toBeLessThanOrEqual(33);
-    expect(max).toBeGreaterThanOrEqual(60);
   });
 });

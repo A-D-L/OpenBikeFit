@@ -5,7 +5,7 @@ import type {
   SymptomIO,
   SymptomReportIO,
 } from "../../shared/api/types";
-import type { Tone } from "../session/advice";
+import type { Tone } from "../../shared/ui/Badge";
 
 export const ZONES: SymptomIO["zone"][] = [
   "knee_front",

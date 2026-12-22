@@ -4,7 +4,7 @@ import { App } from "../../App";
 import type { BikeOut, SessionListItem } from "../../shared/api/types";
 import { BIKE_HISTORY, BIKES, fakeEngine, SESSIONS } from "../../test/fakeEngine";
 import { defaultBikeId } from "./bikes";
-import { parseSettings, settingsToForm, signed } from "./settings";
+import { parseSettings, settingsToForm } from "./settings";
 
 describe("settings helpers", () => {
   it("parses French decimals and skips empty fields", () => {
@@ -13,9 +13,6 @@ describe("settings helpers", () => {
       invalid: ["spacers"],
     });
     expect(settingsToForm({ saddle_height: 720 })).toEqual({ saddle_height: "720" });
-    expect(signed(6)).toBe("+6");
-    expect(signed(-4.25, 1)).toBe("-4.3");
-    expect(signed(0)).toBe("0");
   });
 });
 

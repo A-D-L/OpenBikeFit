@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 
 import { useEngine } from "../../shared/api/context";
 import type { ComparisonOut } from "../../shared/api/types";
-import { DifferenceList } from "../session/DifferenceList";
-import { signed } from "./settings";
+import { signed } from "../../shared/format";
+import { DifferenceList } from "../../shared/ui/DifferenceList";
 
 /** Units of the bike settings, by key ("mm", "deg"). */
 export function useSettingUnits(): Record<string, string> {

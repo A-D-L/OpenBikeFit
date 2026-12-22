@@ -28,6 +28,7 @@ lint:
     uv run ruff format --check .
     uv run lint-imports
     pnpm -r lint
+    pnpm --filter @openbikefit/desktop arch
 
 fmt:
     uv run ruff check --fix .

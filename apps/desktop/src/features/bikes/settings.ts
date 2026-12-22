@@ -22,9 +22,3 @@ export function settingsToForm(settings: Record<string, number> | undefined): Re
   for (const [key, value] of Object.entries(settings ?? {})) form[key] = String(value);
   return form;
 }
-
-/** "+6" / "-4" / "0": a signed change for display. */
-export function signed(value: number, digits = 0): string {
-  const rounded = value.toFixed(digits);
-  return value > 0 ? `+${rounded}` : rounded;
-}

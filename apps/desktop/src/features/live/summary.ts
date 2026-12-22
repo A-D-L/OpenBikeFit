@@ -1,7 +1,8 @@
 // Live summary (issue #19): what the engine measured over the last strokes, as the screen shows it.
 // Indicative values only: recommendations come from the reference recording (ARCHITECTURE.md D11).
 import type { FindingOut, LiveSummaryPayload } from "../../shared/api/types";
-import { findingTone, type Tone } from "../session/advice";
+import type { Tone } from "../../shared/ui/Badge";
+import { findingTone } from "../session/advice";
 
 export type LiveSummary = LiveSummaryPayload;
 

@@ -1,7 +1,7 @@
 // The title of an analysis: the rider's, or "Analyse <local date and time>" (issue #41).
 import { useTranslation } from "react-i18next";
 
-import { formatStamp } from "../../shared/format";
+import { formatStamp } from "./format";
 
 interface Titled {
   title: string | null;

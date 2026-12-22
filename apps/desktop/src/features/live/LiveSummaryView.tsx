@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { linePath, makeScale, ticks, type Box } from "../../shared/chart/series";
 import { formatNumber } from "../../shared/format";
 import { RangeBar } from "../../shared/ui/RangeBar";
-import { Badge } from "../session/AnalysisPanel";
+import { Badge } from "../../shared/ui/Badge";
 import { liveValue, type LiveSummary, type LiveValue } from "./summary";
 
 const SPARK: Box = { width: 300, height: 90, left: 34, top: 6, bottom: 6 };

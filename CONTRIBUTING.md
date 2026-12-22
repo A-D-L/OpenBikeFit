@@ -72,7 +72,7 @@ just check        # lint + typage + tests + contrats : ce que fait la CI
 | Partie | Outils |
 | --- | --- |
 | Moteur Python | ruff, pyright strict, import-linter (couches hexagonales), pytest + hypothesis |
-| Interface, page caméra, relais | ESLint, tsc strict, Vitest |
+| Interface, page caméra, relais | ESLint, dependency-cruiser (interface), tsc strict, Vitest |
 | Coquille Tauri | rustfmt, clippy, cargo test |
 | Contrats d'API | `just gen-contracts`, puis la CI vérifie que `contracts/` est à jour |
 
