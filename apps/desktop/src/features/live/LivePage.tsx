@@ -10,7 +10,14 @@ import { BikeMode } from "./BikeMode";
 import { FramingVote, type FramingIssue } from "./framing";
 import { LiveSummaryView } from "./LiveSummaryView";
 import { PhonePairing, usePairing } from "./PhonePairing";
-import { isActive, RECORD_DURATION_S, useRecording } from "./recording";
+import {
+  isActive,
+  loadStartDelay,
+  RECORD_DURATION_S,
+  saveStartDelay,
+  START_DELAY_OPTIONS,
+  useRecording,
+} from "./recording";
 import { RecordingPanel } from "./RecordingPanel";
 import { RollingSeries, type LiveSummary } from "./summary";
 
@@ -52,6 +59,7 @@ export function LivePage() {
   const bikes = useQuery({ queryKey: ["bikes"], queryFn: engine.bikes });
   const [view, setView] = useState<"left" | "right">("left");
   const [positionId, setPositionId] = useState("");
+  const [startDelay, setStartDelay] = useState(loadStartDelay);
 
   const start = useMutation({
     mutationFn: () => engine.liveStart({ source, profile_id: profileId }),
@@ -125,9 +133,10 @@ export function LivePage() {
 
   const running = status?.running ?? false;
   const rec = useRecording(running);
-  const recordBody = (autoStart: boolean) => ({
+  const recordBody = (autoStart: boolean, delayS = startDelay) => ({
     auto_start: autoStart,
     duration_s: RECORD_DURATION_S,
+    delay_s: delayS,
     view,
     side: view,
     profile_id: profileId,
@@ -139,19 +148,20 @@ export function LivePage() {
       rec.arm.mutate(recordBody(true));
     },
     onStartNow: () => {
-      void rec.restart(recordBody(false));
+      void rec.restart(recordBody(false, 0)); // skips both the delay and the cadence wait
     },
     onStop: () => {
       rec.stop.mutate();
     },
     onRestart: () => {
-      void rec.restart(recordBody(true));
+      void rec.restart(recordBody(true)); // with the delay: whoever pressed is rarely on the bike
     },
     onCancel: () => {
       rec.cancel.mutate();
     },
   };
-  // Space: record, or stop and start again, without reaching for the mouse (maquette Recording).
+  // Space: record, or stop and start again, without reaching for the mouse (maquette Recording);
+  // during the start delay it cancels.
   const onSpace = useRef(actions);
   useEffect(() => {
     onSpace.current = actions;
@@ -162,7 +172,8 @@ export function LivePage() {
       const target = e.target as HTMLElement | null;
       if (e.key !== " " || target?.closest("input, select, textarea, button")) return;
       e.preventDefault();
-      if (isActive(recState)) onSpace.current.onRestart();
+      if (recState === "countdown") onSpace.current.onCancel();
+      else if (isActive(recState)) onSpace.current.onRestart();
       else onSpace.current.onArm();
     };
     window.addEventListener("keydown", onKey);
@@ -242,6 +253,27 @@ export function LivePage() {
               )}
             </select>
           </label>
+          <label className="inline">
+            {t("recording.delay")}
+            <select
+              value={startDelay}
+              disabled={isActive(recState)}
+              onChange={(e) => {
+                const seconds = Number(e.target.value);
+                setStartDelay(seconds);
+                saveStartDelay(seconds);
+                e.currentTarget.blur(); // so that the next Space press arms the recording
+              }}
+            >
+              {START_DELAY_OPTIONS.map((seconds) => (
+                <option key={seconds} value={seconds}>
+                  {seconds === 0
+                    ? t("recording.delayNone")
+                    : t("recording.delayOption", { seconds })}
+                </option>
+              ))}
+            </select>
+          </label>
           {running ? (
             <>
               <button
@@ -278,7 +310,14 @@ export function LivePage() {
           {t("common.error", { message: (start.error ?? stop.error ?? rec.error)?.message })}
         </p>
       )}
-      {running && <RecordingPanel recording={rec.recording} job={rec.job} actions={actions} />}
+      {running && (
+        <RecordingPanel
+          recording={rec.recording}
+          job={rec.job}
+          actions={actions}
+          startDelay={startDelay}
+        />
+      )}
       {source === "phone" && <PhonePairing />}
       <div className="live-grid">
         <div className="stack">
@@ -303,7 +342,12 @@ export function LivePage() {
         <LiveSummaryView summary={running ? summary : null} spark={spark} />
       </div>
       {bikeMode && running && (
-        <BikeMode summary={summary} recording={rec.recording} onExit={exitBikeMode} />
+        <BikeMode
+          summary={summary}
+          recording={rec.recording}
+          onExit={exitBikeMode}
+          onCancel={actions.onCancel}
+        />
       )}
     </div>
   );

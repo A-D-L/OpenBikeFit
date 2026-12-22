@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import type { RecordingOut } from "../../shared/api/types";
 import { formatNumber } from "../../shared/format";
-import { clock } from "./recording";
+import { clock, countdownSeconds } from "./recording";
 import { TargetText } from "./LiveSummaryView";
 import { BIKE_METRICS, liveValue, type LiveSummary } from "./summary";
 
@@ -11,18 +11,24 @@ const STATUS_ICON = { ok: "✓", below: "▼", above: "▲", none: "" } as const
 
 /**
  * Bike mode (maquette BikeMode): three values readable from the saddle, about 3 m away.
- * Full screen, high contrast, no small text that matters; Escape leaves.
+ * Full screen, high contrast, no small text that matters; Escape leaves. During the start delay
+ * a band counts down above the values, which stay visible to check the position meanwhile.
  */
 export function BikeMode({
   summary,
   recording = null,
   onExit,
+  onCancel,
 }: {
   summary: LiveSummary | null;
   recording?: RecordingOut | null;
   onExit: () => void;
+  /** Cancels the start delay (for whoever is at the keyboard). */
+  onCancel?: () => void;
 }) {
   const { t } = useTranslation();
+  const counting = recording?.state === "countdown";
+  const seconds = countdownSeconds(recording?.starts_in_s ?? null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -43,8 +49,27 @@ export function BikeMode({
     <div className="bike-mode" role="dialog" aria-modal="true" aria-label={t("live.bikeMode")}>
       <header className="bike-head">
         <span>{t("live.bikeTitle")}</span>
-        <button onClick={onExit}>{t("live.exitBikeMode")}</button>
+        <div className="row">
+          {counting && onCancel && (
+            <button onClick={onCancel}>{t("recording.cancelCountdown")}</button>
+          )}
+          <button onClick={onExit}>{t("live.exitBikeMode")}</button>
+        </div>
       </header>
+      {counting && (
+        <div className="bike-countdown" data-testid="bike-countdown">
+          <span className="bike-label">{t("recording.countdownBike")}</span>
+          <span className="bike-number" role="timer" aria-live="off">
+            {seconds}
+          </span>
+        </div>
+      )}
+      {recording?.state === "armed" && (
+        // After the delay, the band stays: nothing is recorded until the cadence is steady.
+        <div className="bike-countdown waiting" data-testid="bike-countdown">
+          <span className="bike-label">{t("recording.armedBike")}</span>
+        </div>
+      )}
       <div className="bike-values">
         {BIKE_METRICS.map((metric) => {
           const v = liveValue(summary, metric);
@@ -89,6 +114,8 @@ export function BikeMode({
               <span className="rec-dot" aria-hidden="true" /> REC {clock(recording.elapsed_s)} /{" "}
               {clock(recording.duration_s)}
             </strong>
+          ) : counting ? (
+            t("recording.countdownShort", { seconds })
           ) : recording?.state === "armed" ? (
             t("recording.armedShort")
           ) : recording?.state === "submitted" ? (

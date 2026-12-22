@@ -3,7 +3,7 @@ import { Link } from "react-router";
 
 import type { JobOut, RecordingOut } from "../../shared/api/types";
 import { formatNumber } from "../../shared/format";
-import { clock } from "./recording";
+import { clock, countdownSeconds } from "./recording";
 
 export interface RecordingActions {
   onArm: () => void;
@@ -15,15 +15,21 @@ export interface RecordingActions {
 
 const STEPS = ["points", "strokes", "angles", "advice"] as const;
 
-/** The reference recording, from waiting for a steady cadence to the report (maquette Recording). */
+/**
+ * The reference recording, from the start delay and waiting for a steady cadence to the report
+ * (maquette Recording).
+ */
 export function RecordingPanel({
   recording,
   job,
   actions,
+  startDelay,
 }: {
   recording: RecordingOut | null;
   job: JobOut | null;
   actions: RecordingActions;
+  /** Seconds to get on the bike once armed (0: none). */
+  startDelay: number;
 }) {
   const { t } = useTranslation();
   const state = recording?.state ?? "idle";
@@ -40,7 +46,33 @@ export function RecordingPanel({
           <button className="primary" onClick={actions.onArm}>
             {t("recording.arm", { seconds: recording?.duration_s ?? 30 })}
           </button>
-          <span className="muted caption">{t("recording.spaceHint")}</span>
+          <span className="muted caption">
+            {startDelay > 0
+              ? t("recording.delayCaption", { seconds: startDelay })
+              : t("recording.spaceHint")}
+          </span>
+        </div>
+      </section>
+    );
+  }
+
+  if (state === "countdown" && recording) {
+    return (
+      <section className="card stack countdown" data-testid="recording">
+        <h2>{t("recording.countdownTitle")}</h2>
+        {/* Not announced every second; the next card is. */}
+        <p className="countdown-number" role="timer" aria-live="off" data-testid="countdown">
+          {countdownSeconds(recording.starts_in_s)}
+        </p>
+        <p className="muted">
+          {recording.auto_start ? t("recording.countdownAuto") : t("recording.countdownManual")}
+        </p>
+        <div className="row">
+          <button className="primary" onClick={actions.onStartNow}>
+            {t("recording.startNow")}
+          </button>
+          <button onClick={actions.onCancel}>{t("common.cancel")}</button>
+          <span className="muted caption">{t("recording.countdownSpace")}</span>
         </div>
       </section>
     );
