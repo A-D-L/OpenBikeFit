@@ -73,6 +73,7 @@ from openbikefit.domain.skeleton import Kp
 log = logging.getLogger(__name__)
 
 PROBLEM_JSON = "application/problem+json"
+WEBM = "video/webm"
 ERROR_STATUS: dict[type[DomainError], tuple[int, str]] = {
     NotFoundError: (404, "not_found"),
     ConflictError: (409, "conflict"),
@@ -102,6 +103,7 @@ class Services:
     advisor: FitAdvisor
     models: Callable[[], list[s.ModelOut]]
     video_path: Callable[[str], Path | None]  # capture id → stored video, if kept
+    playback_path: Callable[[str], Path | None]  # capture id → its playback copy, if any
     events: Hub[s.EventMessage]
     preview: Hub[bytes]
     pairing: PairingService | None = None  # None: no relay configured
@@ -492,7 +494,7 @@ def create_app(svc: Services) -> FastAPI:
         "/captures/{capture_id}/video-ticket", response_model=s.VideoTicket, dependencies=protected
     )
     def video_ticket(capture_id: str) -> s.VideoTicket:  # pyright: ignore[reportUnusedFunction]
-        if svc.video_path(capture_id) is None:
+        if replay_path(capture_id) is None:
             raise NotFoundError(f"capture {capture_id} has no stored video")
         token = svc.tickets.issue(capture_id)
         return s.VideoTicket(url=f"/captures/{capture_id}/video?ticket={token}", expires_in_s=600)
@@ -501,10 +503,32 @@ def create_app(svc: Services) -> FastAPI:
     def get_video(capture_id: str, ticket: str) -> Response:  # pyright: ignore[reportUnusedFunction]
         if not svc.tickets.check(ticket, capture_id):
             return _problem(401, "unauthorized", "Invalid or expired video ticket")
-        path = svc.video_path(capture_id)
+        path = replay_path(capture_id)
         if path is None:
             raise NotFoundError(f"capture {capture_id} has no stored video")
-        return FileResponse(path)
+        media_type = WEBM if path.suffix.lower() == ".webm" else None
+        return FileResponse(path, media_type=media_type)
+
+    def replay_path(capture_id: str) -> Path | None:
+        """The playback copy when there is one (#42), else the stored video as it was kept."""
+        return svc.playback_path(capture_id) or svc.video_path(capture_id)
+
+    @app.get(
+        "/captures/{capture_id}/playback", response_model=s.PlaybackOut, dependencies=protected
+    )
+    def get_playback(capture_id: str) -> s.PlaybackOut:  # pyright: ignore[reportUnusedFunction]
+        playback = svc.sessions.playback(capture_id)
+        return s.PlaybackOut(fps=playback.fps, ts=list(playback.ts))
+
+    @app.post(
+        "/captures/{capture_id}/playback",
+        response_model=s.JobOut,
+        status_code=202,
+        dependencies=protected,
+    )
+    def prepare_playback(capture_id: str) -> s.JobOut:  # pyright: ignore[reportUnusedFunction]
+        """Make the playback copy of a capture analysed without one (a background job)."""
+        return _job_out(svc.jobs.submit_playback(capture_id))
 
     @app.get("/agent", response_model=s.AgentOut, dependencies=protected)
     def agent() -> s.AgentOut:  # pyright: ignore[reportUnusedFunction]

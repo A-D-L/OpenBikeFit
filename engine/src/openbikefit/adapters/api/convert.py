@@ -42,6 +42,7 @@ def capture_out(c: CaptureDetail) -> s.CaptureOut:
             mm_per_px=cam.scale.mm_per_px if cam.scale else None,
         ),
         has_video=c.has_video,
+        has_playback=c.has_playback,
         track_id=c.tracks[-1].id if c.tracks else None,
         analysis=s.AnalysisOut.model_validate(result) if result else None,
         provenance=provenance_out(c),

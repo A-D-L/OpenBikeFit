@@ -10,6 +10,7 @@ import json
 import logging
 import shutil
 import sqlite3
+import struct
 import threading
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
@@ -25,6 +26,7 @@ from openbikefit.domain.entities import (
     Bike,
     Capture,
     KeypointTrackRef,
+    Playback,
     Position,
     PositionKind,
     PositionRevision,
@@ -107,6 +109,17 @@ def symptoms_from_json(text: str) -> SymptomReport:
     )
 
 
+TS_FORMAT = "<{}d"  # playback timestamps: little-endian float64
+
+
+def _pack_ts(ts: Sequence[float]) -> bytes:
+    return struct.pack(TS_FORMAT.format(len(ts)), *ts)
+
+
+def _unpack_ts(blob: bytes) -> tuple[float, ...]:
+    return struct.unpack(TS_FORMAT.format(len(blob) // struct.calcsize("d")), blob)
+
+
 def camera_to_json(c: CameraSetup) -> str:
     return json.dumps(asdict(c))
 
@@ -132,6 +145,8 @@ def camera_from_json(text: str) -> CameraSetup:
         scale=Scale(scale["mm_per_px"]) if scale else None,
         distance_mm=d.get("distance_mm"),
         height_mm=d.get("height_mm"),
+        turns=d.get("turns"),
+        roll_deg=d.get("roll_deg"),
     )
 
 
@@ -388,6 +403,25 @@ class SqliteRepository:
 
     def delete_video(self, video_id: str) -> None:
         self._exec("DELETE FROM videos WHERE id = ?", video_id)
+
+    # playback copies -------------------------------------------------------------------------
+
+    def set_playback(self, capture_id: str, playback: Playback | None) -> None:
+        self.get_capture(capture_id)
+        with self._tx() as db:
+            db.execute("DELETE FROM playbacks WHERE capture_id = ?", (capture_id,))
+            if playback is not None:
+                db.execute(
+                    "INSERT INTO playbacks (capture_id, video_id, fps, ts) VALUES (?, ?, ?, ?)",
+                    (capture_id, playback.video_id, playback.fps, _pack_ts(playback.ts)),
+                )
+
+    def get_playback(self, capture_id: str) -> Playback | None:
+        rows = self._all("SELECT * FROM playbacks WHERE capture_id = ?", capture_id)
+        if not rows:
+            return None
+        r = rows[0]
+        return Playback(video_id=r["video_id"], fps=float(r["fps"]), ts=_unpack_ts(r["ts"]))
 
     # tracks ----------------------------------------------------------------------------------
 

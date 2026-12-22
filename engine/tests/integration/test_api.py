@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
+import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import cv2
 import pytest
 from fastapi.testclient import TestClient
 from openbikefit.adapters.api.preview import decode_preview
@@ -133,6 +136,66 @@ def test_analysis_flow(client: TestClient, wait_job: WaitJob, full_video: Path) 
     assert client.get("/storage", headers=AUTH).json()["videos_bytes"] == 0
     assert client.delete(f"/sessions/{session_id}", headers=AUTH).status_code == 204
     assert client.get("/sessions", headers=AUTH).json() == []
+
+
+def test_replay_with_the_skeleton(
+    client: TestClient, wait_job: WaitJob, full_video: Path, tmp_path: Path
+) -> None:
+    """Issue #42: the interface replays a WebM copy, frame k drawn with the track's row ts[k]."""
+    job = wait_job(
+        client.post("/analyses", headers=AUTH, json={"video_path": str(full_video)}).json()["id"]
+    )
+    (capture,) = client.get(f"/sessions/{job['session_id']}", headers=AUTH).json()["captures"]
+    assert capture["has_playback"]
+    playback = client.get(f"/captures/{capture['id']}/playback", headers=AUTH).json()
+    track = client.get(f"/tracks/{capture['track_id']}", headers=AUTH).json()
+    assert playback["fps"] == 30.0
+    assert set(track["ts"]) <= set(playback["ts"])
+
+    ticket = client.post(f"/captures/{capture['id']}/video-ticket", headers=AUTH).json()
+    video = client.get(ticket["url"])
+    assert video.status_code == 200
+    assert video.headers["content-type"] == "video/webm"
+    copy = tmp_path / "copy.webm"
+    copy.write_bytes(video.content)
+    cap = cv2.VideoCapture(str(copy))
+    assert int(cap.get(cv2.CAP_PROP_FOURCC)).to_bytes(4, "little") in (b"VP80", b"VP90")
+    assert int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)) == 960  # 1600×1200 scaled down
+    cap.release()
+    partial = client.get(ticket["url"], headers={"Range": "bytes=0-99"})
+    assert partial.status_code == 206  # the webview seeks with ranges
+    assert len(partial.content) == 100
+
+    path = f"/captures/{capture['id']}/playback"
+    assert client.post(path, headers=AUTH).status_code == 409  # already there
+    assert client.post("/captures/nope/playback", headers=AUTH).status_code == 404
+
+    # A capture analysed before #42: no copy, orientation not stored. It plays the stored video
+    # until the copy is prepared.
+    data = tmp_path / "data"
+    db = sqlite3.connect(data / "openbikefit.sqlite3")
+    db.execute("PRAGMA foreign_keys = ON")
+    with db:
+        (filename,) = db.execute(
+            "SELECT filename FROM videos JOIN playbacks ON videos.id = playbacks.video_id"
+        ).fetchone()
+        db.execute("DELETE FROM videos WHERE filename = ?", (filename,))  # and its playback
+        (data / "videos" / filename).unlink()
+        (camera,) = db.execute("SELECT camera FROM captures").fetchone()
+        old = {k: v for k, v in json.loads(camera).items() if k not in ("turns", "roll_deg")}
+        db.execute("UPDATE captures SET camera = ?", (json.dumps(old),))
+    db.close()
+    assert client.get(path, headers=AUTH).status_code == 404
+    ticket = client.post(f"/captures/{capture['id']}/video-ticket", headers=AUTH).json()
+    assert client.get(ticket["url"]).headers["content-type"] != "video/webm"
+    r = client.post(path, headers=AUTH)
+    assert r.status_code == 202
+    assert wait_job(r.json()["id"])["status"] == "done"
+    assert client.get(path, headers=AUTH).json()["ts"] == playback["ts"]
+
+    assert client.delete(f"/captures/{capture['id']}/video", headers=AUTH).status_code == 204
+    assert client.get("/storage", headers=AUTH).json()["videos_bytes"] == 0
+    assert client.post(path, headers=AUTH).status_code == 404  # no video any more
 
 
 def test_websocket_needs_token(client: TestClient) -> None:

@@ -642,6 +642,10 @@
             "title": "Created At",
             "type": "string"
           },
+          "has_playback": {
+            "title": "Has Playback",
+            "type": "boolean"
+          },
           "has_video": {
             "title": "Has Video",
             "type": "boolean"
@@ -688,6 +692,7 @@
           "created_at",
           "camera",
           "has_video",
+          "has_playback",
           "track_id",
           "analysis"
         ],
@@ -2199,6 +2204,29 @@
           "now"
         ],
         "title": "PlanStepOut",
+        "type": "object"
+      },
+      "PlaybackOut": {
+        "additionalProperties": false,
+        "description": "The capture's playback copy: frame k (shown from k / fps seconds) was taken at ts[k].\n\n``ts`` are on the keypoint track's clock: frame k shows the track's row with that time.",
+        "properties": {
+          "fps": {
+            "title": "Fps",
+            "type": "number"
+          },
+          "ts": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Ts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "fps",
+          "ts"
+        ],
+        "title": "PlaybackOut",
         "type": "object"
       },
       "PositionHistoryOut": {
@@ -4414,6 +4442,155 @@
           }
         },
         "summary": "Capture Frame"
+      }
+    },
+    "/captures/{capture_id}/playback": {
+      "get": {
+        "operationId": "get_playback_captures__capture_id__playback_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "capture_id",
+            "required": true,
+            "schema": {
+              "title": "Capture Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Playback"
+      },
+      "post": {
+        "description": "Make the playback copy of a capture analysed without one (a background job).",
+        "operationId": "prepare_playback_captures__capture_id__playback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "capture_id",
+            "required": true,
+            "schema": {
+              "title": "Capture Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prepare Playback"
       }
     },
     "/captures/{capture_id}/reanalyze": {

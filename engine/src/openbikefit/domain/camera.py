@@ -138,3 +138,8 @@ class CameraSetup:
     scale: Scale | None = None
     distance_mm: float | None = None
     height_mm: float | None = None
+    # How the stored video's frames were put upright (issue #42): counterclockwise quarter
+    # turns, then the camera roll (degrees) the points were levelled by. None: not recorded
+    # (captures analysed before it was stored).
+    turns: int | None = None
+    roll_deg: float | None = None

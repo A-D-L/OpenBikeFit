@@ -141,6 +141,11 @@ def test_recording_from_live_mode(client: TestClient) -> None:
     analysis = capture["analysis"]
     assert analysis["duration_s"] == pytest.approx(10.0, abs=0.5)
     assert analysis["cadence_rpm"] == pytest.approx(90.0, rel=0.05)
+    # The replay copy is on the recording's clock, like the track it is drawn with (#42).
+    assert capture["has_playback"]
+    playback = client.get(f"/captures/{capture['id']}/playback", headers=AUTH).json()
+    track = client.get(f"/tracks/{capture['track_id']}", headers=AUTH).json()
+    assert set(track["ts"]) <= set(playback["ts"])
 
 
 def test_recording_start_delay(client: TestClient) -> None:

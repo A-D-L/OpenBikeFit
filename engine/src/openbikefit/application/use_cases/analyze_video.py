@@ -24,6 +24,7 @@ from openbikefit.application.ports import (
     VideoStore,
 )
 from openbikefit.application.serialization import analysis_to_dict
+from openbikefit.application.use_cases.playback import PlaybackMaker
 from openbikefit.domain.analysis import AnalysisResult, analyze
 from openbikefit.domain.camera import CameraSetup, Intrinsics, Scale
 from openbikefit.domain.entities import (
@@ -34,7 +35,7 @@ from openbikefit.domain.entities import (
     TrackKey,
     View,
 )
-from openbikefit.domain.errors import InsufficientDataError
+from openbikefit.domain.errors import DomainError, InsufficientDataError
 from openbikefit.domain.fit import Profile
 from openbikefit.domain.kinematics import Track
 from openbikefit.domain.skeleton import Pose, Side
@@ -43,6 +44,18 @@ log = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[float], None]
 PROGRESS_EVERY_FRAMES = 15
+ANALYSIS_SHARE = 0.85  # of the progress when a playback copy follows the analysis
+
+
+@dataclass(frozen=True, slots=True)
+class _Measured:
+    """Keypoints of every frame, and how the frames were put upright for them."""
+
+    track: Track
+    width: int  # of the upright image
+    height: int
+    turns: int
+    roll_deg: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +98,7 @@ class AnalyzeVideo:
         new_id: Callable[[], str],
         now: Callable[[], datetime],
         clock: Callable[[], float] = time.monotonic,
+        playback: PlaybackMaker | None = None,
     ) -> None:
         self._repo = repository
         self._videos = videos
@@ -95,6 +109,7 @@ class AnalyzeVideo:
         self._new_id = new_id
         self._now = now
         self._clock = clock
+        self._playback = playback
 
     def execute(
         self, request: AnalyzeVideoRequest, progress: ProgressCallback | None = None
@@ -110,12 +125,14 @@ class AnalyzeVideo:
         self._repo.add_video(video)
         stored_path = self._videos.path(video)
 
+        copy = self._playback is not None and request.keep_video and request.intrinsics is None
         source = self._open_source(stored_path)
         try:
             info = source.info
-            track, (width, height) = self._run(source, request, progress)
+            measured = self._run(source, request, _scaled(progress, 0.0, ANALYSIS_SHARE, copy))
         finally:
             source.close()
+        track, width, height = measured.track, measured.width, measured.height
         if len(track) == 0:
             raise InsufficientDataError("no rider was detected in the video")
 
@@ -132,6 +149,8 @@ class AnalyzeVideo:
                 fps=info.fps,
                 intrinsics=request.intrinsics,
                 scale=scale,
+                turns=measured.turns,
+                roll_deg=measured.roll_deg,
             ),
             created_at=self._now(),
             video_id=video.id if request.keep_video else None,
@@ -152,6 +171,8 @@ class AnalyzeVideo:
         if not request.keep_video:
             self._videos.delete(video)
             self._repo.delete_video(video.id)
+        elif copy:
+            self._make_playback(capture, stored_path, request, progress)
         if progress:
             progress(1.0)
         log.info(
@@ -162,6 +183,26 @@ class AnalyzeVideo:
         )
         return AnalyzeVideoResponse(session_id, capture.id, track_ref.id, analysis.id, result)
 
+    def _make_playback(
+        self,
+        capture: Capture,
+        video_path: Path,
+        request: AnalyzeVideoRequest,
+        progress: ProgressCallback | None,
+    ) -> None:
+        """The copy the interface replays; without it the analysis still stands (#42)."""
+        if self._playback is None:
+            return
+        try:
+            self._playback.make(
+                capture,
+                video_path,
+                request.timestamps,
+                _scaled(progress, ANALYSIS_SHARE, 1.0, True),
+            )
+        except (OSError, ValueError, DomainError) as e:
+            log.warning("no playback copy for capture %s: %s", capture.id, e)
+
     def _new_session(self, revision_id: str | None) -> str:
         session = Session(id=self._new_id(), created_at=self._now(), revision_id=revision_id)
         self._repo.add_session(session)
@@ -169,8 +210,8 @@ class AnalyzeVideo:
 
     def _run(
         self, source: FrameSource, request: AnalyzeVideoRequest, progress: ProgressCallback | None
-    ) -> tuple[Track, tuple[int, int]]:
-        """Keypoints of every frame, and the size of the upright image they refer to."""
+    ) -> _Measured:
+        """Keypoints of every frame, and the upright image they refer to."""
         step = PipelineStep(self._processor, request.intrinsics, request.side, live_filter=False)
         step.reset()
         total = source.info.frame_count
@@ -195,7 +236,7 @@ class AnalyzeVideo:
             if progress and total and i % PROGRESS_EVERY_FRAMES == 0:
                 progress(min(0.99, i / total))
         log_orientation(step)
-        return Track.from_poses(ts, poses), size
+        return _Measured(Track.from_poses(ts, poses), *size, step.turns, step.roll_deg)
 
     def _store_track(
         self, capture_id: str, track: Track, request: AnalyzeVideoRequest
@@ -230,6 +271,19 @@ class AnalyzeVideo:
         )
         self._repo.add_track(ref)
         return ref
+
+
+def _scaled(
+    progress: ProgressCallback | None, start: float, end: float, enabled: bool
+) -> ProgressCallback | None:
+    """``progress`` with its 0-1 range mapped to ``start``-``end`` (unchanged if not enabled)."""
+    if progress is None or not enabled:
+        return progress
+
+    def scaled(p: float) -> None:
+        progress(start + (end - start) * p)
+
+    return scaled
 
 
 def log_orientation(step: PipelineStep) -> None:
