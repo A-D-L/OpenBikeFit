@@ -6,6 +6,8 @@ name: Windows installer (test build)
 # dependencies and onnxruntime-directml, which runs on any DirectX 12 GPU and falls back to the
 # CPU. Nothing to install or configure on the user's machine. Test builds only: PyAV ships
 # FFmpeg under the GPL, to settle before a public release (ARCHITECTURE.md §18).
+# It also publishes the same files unpacked ("openbikefit-windows-portable"), after starting them
+# once, so scripts/try-latest.cmd can run a build without installing it (issue #45).
 
 on:
   workflow_dispatch:
@@ -61,3 +63,74 @@ jobs:
           "$python" -I -c "import onnxruntime as o; p = o.get_available_providers(); print(p); assert 'DmlExecutionProvider' in p"
           "$python" -I -c "from openbikefit import bootstrap as b; m = b._find_manifest(); print(m); assert m.is_file()"
           "$python" -I -m openbikefit.engine --help
+      # The same files, unpacked, as a portable copy: scripts/try-latest.cmd downloads and starts
+      # it without installing anything (CONTRIBUTING.md). Only the NSIS internals go ($PLUGINSDIR,
+      # the uninstaller); the program must be alone at the top so the script can find it.
+      - name: Prepare the portable copy
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/installed"
+          echo "removing:"; ls -d "$dir"/\$* "$dir/uninstall.exe" 2>/dev/null || true
+          rm -rf "$dir"/\$* "$dir/uninstall.exe"
+          ls -la "$dir"
+          n=$(find "$dir" -maxdepth 1 -name '*.exe' -type f | wc -l)
+          if [ "$n" -ne 1 ]; then echo "::error::expected one program at the top of the portable copy, found $n"; exit 1; fi
+          if [ ! -f "$dir/engine/python/python.exe" ]; then echo "::error::no bundled engine in the portable copy"; exit 1; fi
+      # Start the portable copy from where it was unpacked: the shell must find the engine next to
+      # the program (on Windows, Tauri's resource dir is the program's folder) and the engine must
+      # listen. The engine must be BOTH a child of the app AND the bundled python.exe: if the
+      # bundled lookup failed, the shell would fall back to `uv run` in the build's checkout,
+      # which exists on this runner and would also start a listening engine.
+      - name: Start the portable copy
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "installed"
+          $exe = @(Get-ChildItem $dir -Filter *.exe -File)
+          $app = Start-Process $exe[0].FullName -PassThru
+          $engine = $null
+          $port = $null
+          try {
+            $deadline = (Get-Date).AddSeconds(120)
+            while (-not $port -and (Get-Date) -lt $deadline) {
+              if ($app.HasExited) { throw "the app exited with code $($app.ExitCode)" }
+              Start-Sleep -Seconds 2
+              # -like rather than -eq: the path may carry a \\?\ prefix.
+              $engine = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($app.Id)" |
+                Where-Object { $_.ExecutablePath -like "*\installed\engine\python\python.exe" } |
+                Select-Object -First 1
+              if ($engine) {
+                # The engine binds port 0: read the port from its own sockets.
+                $port = Get-NetTCPConnection -State Listen -OwningProcess $engine.ProcessId -ErrorAction SilentlyContinue |
+                  Select-Object -First 1 -ExpandProperty LocalPort
+              }
+            }
+            if (-not $port) {
+              Get-CimInstance Win32_Process -Filter "ParentProcessId = $($app.Id)" | Format-Table ProcessId, ExecutablePath -AutoSize
+              throw "the bundled engine did not start listening"
+            }
+            "engine $($engine.ExecutablePath) listening on port $port"
+          } finally {
+            Get-CimInstance Win32_Process -Filter "ParentProcessId = $($app.Id)" |
+              ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+            Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+          }
+      # The helper scripts must run under Windows PowerShell 5.1, the one every Windows has.
+      - name: Check the helper scripts parse under Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $failed = $false
+          foreach ($file in Get-ChildItem scripts -Filter *.ps1) {
+            $tokens = $null; $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
+            foreach ($e in $errors) { Write-Host "::error file=scripts/$($file.Name),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+      # Last: an artifact exists only for a build whose portable copy started.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openbikefit-windows-portable
+          path: ${{ runner.temp }}/installed/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
