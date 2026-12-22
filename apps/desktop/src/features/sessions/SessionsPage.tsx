@@ -75,7 +75,12 @@ function GpuFallbackNotice() {
   return (
     <li data-testid="gpu-fallback">
       <span className="muted">{t(`home.gpuFallback.${degraded}`)}</span>{" "}
-      <button onClick={() => retry.mutate()} disabled={retry.isPending}>
+      <button
+        onClick={() => {
+          retry.mutate();
+        }}
+        disabled={retry.isPending}
+      >
         {t("home.gpuFallback.retry")}
       </button>
     </li>
