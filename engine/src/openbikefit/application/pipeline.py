@@ -90,6 +90,7 @@ class PipelineStep:
     _locked: bool = field(default=False, init=False)
     _sensed: bool = field(default=False, init=False)
     _roll: float = field(default=0.0, init=False)
+    _sensor_turns: int | None = field(default=None, init=False)
 
     def reset(self) -> None:
         self.processor.reset()
@@ -98,6 +99,7 @@ class PipelineStep:
         self._votes.clear()
         self._turns, self._locked = 0, False
         self._sensed, self._roll = False, 0.0
+        self._sensor_turns = None
 
     @property
     def _orienting(self) -> bool:
@@ -110,7 +112,11 @@ class PipelineStep:
         sensed = turns_and_roll(frame.up)
         if sensed is None:
             return
+        # The posture may overrule the phone's quarter turns (see sensor_overruled); the roll is
+        # kept even then: it is measured from the nearest axis, so a vector a quarter turn off
+        # the frames (or inverted, 180°) gives the same roll.
         turns, self._roll = sensed
+        self._sensor_turns = turns
         if not self._sensed and not self._locked:
             self._sensed = True
             self._votes[turns] += SENSOR_VOTES
@@ -150,6 +156,24 @@ class PipelineStep:
         """Counterclockwise quarter turns currently applied to the frames."""
         return self._turns
 
+    @property
+    def sensor_turns(self) -> int | None:
+        """Quarter turns the phone's vertical asks for (latest frame), None without one."""
+        return self._sensor_turns
+
+    @property
+    def roll_deg(self) -> float:
+        """Camera roll currently removed from the points (0 without the phone's vertical)."""
+        return self._roll if abs(self._roll) >= MIN_ROLL_DEG else 0.0
+
+    @property
+    def sensor_overruled(self) -> tuple[int, int] | None:
+        """(phone's turns, kept turns) once the rider's posture has locked another turn."""
+        sensor = self._sensor_turns
+        if not self._locked or sensor is None or sensor == self._turns:
+            return None
+        return sensor, self._turns
+
     @staticmethod
     def _turned(frame: Frame, turns: int) -> Frame:
         return frame if turns == 0 else replace(frame, image=rotate_image(frame.image, turns))
@@ -182,5 +206,5 @@ class PipelineStep:
             latency_s=max(0.0, now - frame.ts_arrival),
             framing=assess_framing(pose, side, frame.width, frame.height),
             turns=self._turns,
-            roll_deg=self._roll if abs(self._roll) >= MIN_ROLL_DEG else 0.0,
+            roll_deg=self.roll_deg,
         )

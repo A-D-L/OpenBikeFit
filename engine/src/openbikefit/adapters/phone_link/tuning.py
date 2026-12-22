@@ -9,8 +9,6 @@ ignore them.
 
 from __future__ import annotations
 
-import json
-import math
 import re
 from collections import deque
 
@@ -45,36 +43,6 @@ def with_bitrate_floor(sdp: str) -> str:
         if m and m.group(1) in codecs and m.group(1) not in with_fmtp:
             out.append(f"a=fmtp:{m.group(1)} {floor}")
     return "\r\n".join(out)
-
-
-SENSOR_CHANNEL = "sensors"
-MAX_SENSOR_MESSAGE = 256
-MIN_GRAVITY = 1.0  # m/s²: below this the phone is falling or the reading is broken
-MAX_GRAVITY = 30.0
-
-
-def _numbers(value: object) -> tuple[float, float] | None:
-    if not isinstance(value, list) or len(value) != 2:  # pyright: ignore[reportUnknownArgumentType]
-        return None
-    x, y = value  # pyright: ignore[reportUnknownVariableType]
-    if not all(isinstance(v, int | float) and not isinstance(v, bool) for v in (x, y)):  # pyright: ignore[reportUnknownVariableType]
-        return None
-    return float(x), float(y)  # pyright: ignore[reportUnknownArgumentType]
-
-
-def parse_sensor(message: str | bytes) -> tuple[float, float] | None:
-    """``{"up": [x, y]}`` from the camera page: up in the sent image's pixel axes (y down)."""
-    if len(message) > MAX_SENSOR_MESSAGE:
-        return None
-    try:
-        data: object = json.loads(message)
-    except ValueError:
-        return None
-    up = _numbers(data.get("up")) if isinstance(data, dict) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
-    if up is None:
-        return None
-    norm = math.hypot(*up)
-    return up if math.isfinite(norm) and MIN_GRAVITY <= norm <= MAX_GRAVITY else None
 
 
 class RateMeter:

@@ -7,7 +7,6 @@ from openbikefit.adapters.phone_link.tuning import (
     MIN_KBPS,
     START_KBPS,
     RateMeter,
-    parse_sensor,
     with_bitrate_floor,
 )
 
@@ -57,22 +56,3 @@ def test_rate_meter() -> None:
     for i in range(1, 9):  # then 4 frames/s
         meter.push(2.0 + i / 4.0)
     assert meter.fps == pytest.approx(4.0, abs=0.6)
-
-
-@pytest.mark.parametrize(
-    ("message", "expected"),
-    [
-        ('{"up": [0.5, -9.8]}', (0.5, -9.8)),
-        (b'{"up": [9.81, 0]}', (9.81, 0.0)),
-        ('{"up": [0, 0]}', None),  # free fall or no sensor
-        ('{"up": [1e9, 0]}', None),
-        ('{"up": [true, 9.8]}', None),
-        ('{"up": "down"}', None),
-        ('{"up": [1, 2, 3]}', None),
-        ("not json", None),
-        ("[1, 2]", None),
-        ('{"up": [0, 9.8], "pad": "' + "x" * 300 + '"}', None),
-    ],
-)
-def test_sensor_messages(message: str | bytes, expected: tuple[float, float] | None) -> None:
-    assert parse_sensor(message) == expected

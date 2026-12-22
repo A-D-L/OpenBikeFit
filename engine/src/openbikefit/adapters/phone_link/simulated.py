@@ -12,7 +12,13 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from openbikefit.adapters.capture.sources import SyntheticSource
-from openbikefit.application.ports import FrameSource, PairingState, PairingStatus, PairingTicket
+from openbikefit.application.ports import (
+    FrameSource,
+    MotionState,
+    PairingState,
+    PairingStatus,
+    PairingTicket,
+)
 from openbikefit.domain.errors import PhoneNotConnectedError
 
 CONNECT_AFTER_S = 1.5
@@ -59,7 +65,9 @@ class SimulatedPairing:
     def stop(self) -> PairingStatus:
         with self._lock:
             if self._status.state is not PairingState.IDLE:
-                self._status = replace(self._status, state=PairingState.CLOSED, error=None)
+                self._status = replace(
+                    self._status, state=PairingState.CLOSED, error=None, motion=None, roll_deg=None
+                )
             self._started_at = None
             return self._status
 
@@ -81,5 +89,8 @@ class SimulatedPairing:
                 width=info.width,
                 height=info.height,
                 fps=info.fps,
+                # The synthetic rider is filmed level: the normal path of the phone's vertical.
+                motion=MotionState.OK,
+                roll_deg=0.0,
             )
         return self._status

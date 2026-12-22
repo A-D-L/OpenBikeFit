@@ -38,13 +38,14 @@ from openbikefit.adapters.phone_link.crypto import (
     open_sealed,
     seal,
 )
-from openbikefit.adapters.phone_link.relay import NostrChannel, PairingConfig, RelayError, new_room
-from openbikefit.adapters.phone_link.tuning import (
+from openbikefit.adapters.phone_link.motion import (
+    MOTION_GRACE_S,
     SENSOR_CHANNEL,
-    RateMeter,
+    MotionTracker,
     parse_sensor,
-    with_bitrate_floor,
 )
+from openbikefit.adapters.phone_link.relay import NostrChannel, PairingConfig, RelayError, new_room
+from openbikefit.adapters.phone_link.tuning import RateMeter, with_bitrate_floor
 from openbikefit.application.ports import (
     Frame,
     FrameSource,
@@ -54,7 +55,6 @@ from openbikefit.application.ports import (
     SourceInfo,
 )
 from openbikefit.domain.errors import PhoneNotConnectedError
-from openbikefit.domain.orientation import turns_and_roll
 
 log = logging.getLogger(__name__)
 
@@ -166,6 +166,7 @@ class WebRtcPairing:
         config: PairingConfig,
         wall: Callable[[], float] = time.time,
         clock: Callable[[], float] = time.monotonic,
+        motion_grace_s: float = MOTION_GRACE_S,
     ) -> None:
         self._config = config
         self._wall = wall
@@ -178,16 +179,17 @@ class WebRtcPairing:
         self._pc: RTCPeerConnection | None = None
         self._consumer: tuple[PhoneSource, queue.Queue[Frame | _Closed]] | None = None
         self._frame_id = 0
-        self._up: tuple[float, float] | None = None  # the phone's vertical, latest reading
+        self._motion = MotionTracker(motion_grace_s)  # the phone's vertical (issue #46)
 
     # PairingService ---------------------------------------------------------------------------
 
     def start(self) -> PairingStatus:
         """A phone already connected (or connecting) is kept: see ``PairingService.start``."""
         with self._lock:
-            if self._status.state in _LINKED:
-                log.info("phone pairing: a phone is already %s, kept", self._status.state.value)
-                return self._status
+            kept = self._status.state if self._status.state in _LINKED else None
+        if kept is not None:
+            log.info("phone pairing: a phone is already %s, kept", kept.value)
+            return self.status()
         self.stop()
         room, key = new_room(), new_key()
         ticket = PairingTicket(
@@ -197,8 +199,8 @@ class WebRtcPairing:
         )
         with self._lock:
             self._generation += 1
-            self._up = None
             generation = self._generation
+            self._motion.restart(generation)
             self._status = PairingStatus(PairingState.WAITING, ticket)
             self._task = self._loop.submit(self._run(generation, room, key))
         log.info("phone pairing: room open")
@@ -206,7 +208,11 @@ class WebRtcPairing:
 
     def status(self) -> PairingStatus:
         with self._lock:
-            return self._status
+            status = self._status
+            if status.state is not PairingState.CONNECTED:
+                return status
+            motion = self._motion.state(self._clock())
+            return replace(status, motion=motion, roll_deg=self._motion.roll_deg)
 
     def source(self) -> FrameSource:
         with self._lock:
@@ -230,7 +236,7 @@ class WebRtcPairing:
     def stop(self) -> PairingStatus:
         with self._lock:
             self._generation += 1
-            self._up = None
+            self._motion.restart(self._generation)
             task, self._task = self._task, None
             pc, self._pc = self._pc, None
             was = self._status.state
@@ -320,6 +326,13 @@ class WebRtcPairing:
         def on_channel(dc: Any) -> None:  # pyright: ignore[reportUnusedFunction]
             if getattr(dc, "label", None) != SENSOR_CHANNEL:
                 return
+            # Logged so that a real test tells "no channel" from "no reading" (issue #46).
+            log.info("phone sensors channel open")
+
+            @dc.on("close")  # pyright: ignore[reportUnknownMemberType, reportUntypedFunctionDecorator]
+            def on_close() -> None:  # pyright: ignore[reportUnusedFunction]
+                if self._current(generation):
+                    log.info("phone sensors channel closed")
 
             @dc.on("message")  # pyright: ignore[reportUnknownMemberType, reportUntypedFunctionDecorator]
             def on_message(message: str | bytes) -> None:  # pyright: ignore[reportUnusedFunction]
@@ -362,7 +375,10 @@ class WebRtcPairing:
                 await pc.close()
 
     async def _connected(self, generation: int) -> None:
-        self._set(generation, state=PairingState.CONNECTED)
+        with self._lock:
+            if generation == self._generation:
+                self._status = replace(self._status, state=PairingState.CONNECTED)
+                self._motion.connected(generation, self._clock())
         log.info("phone pairing: connected")
 
     async def _consume(self, generation: int, track: MediaStreamTrack) -> None:
@@ -391,7 +407,7 @@ class WebRtcPairing:
                 consumer = self._consumer
                 self._frame_id += 1
                 frame_id = self._frame_id
-                up = self._up
+                up = self._motion.up
             if frame_id % LOG_EVERY_FRAMES == 1 and meter.fps is not None:
                 log.info(
                     "phone video: %dx%d at %.1f frames/s", image.shape[1], image.shape[0], meter.fps
@@ -401,18 +417,11 @@ class WebRtcPairing:
         self._on_ended(generation, failed=False)
 
     def _on_sensor(self, generation: int, message: str | bytes) -> None:
-        up = parse_sensor(message)
-        if up is None:
+        reading = parse_sensor(message)
+        if reading is None:
             return
         with self._lock:
-            if generation != self._generation:
-                return
-            first = self._up is None
-            self._up = up
-        if first:
-            sensed = turns_and_roll(up)
-            if sensed is not None:
-                log.info("phone vertical: %d quarter turn(s), %.1f° roll", *sensed)
+            self._motion.receive(generation, reading)  # ignored when stale
 
     def _on_ended(self, generation: int, failed: bool) -> None:
         with self._lock:

@@ -494,6 +494,21 @@ class PairingOut(Model):
     fps: float | None = Field(
         default=None, description="Frames per second received from the phone (last 2 s)"
     )
+    motion: Literal["pending", "ok", "missing"] | None = Field(
+        default=None,
+        description=(
+            "The phone's accelerometer vertical, while connected: pending (just connected), "
+            "ok (readings arrive), missing (none after a few seconds: motion sensors refused "
+            "or unavailable on the phone, or an old camera page). None unless connected"
+        ),
+    )
+    roll_deg: float | None = Field(
+        default=None,
+        description=(
+            "Camera roll measured by the phone, degrees, 0.1 precision (positive: the camera "
+            "leans to the left). A measurement: the analysis may still overrule the phone"
+        ),
+    )
     qr: list[str] | None = Field(
         default=None,
         description="QR code of the link while waiting: one string of '0'/'1' per row of modules",

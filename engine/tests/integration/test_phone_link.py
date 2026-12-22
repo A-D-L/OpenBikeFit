@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import time
 from collections.abc import Callable
 
@@ -10,7 +11,7 @@ from fastapi.testclient import TestClient
 from openbikefit.adapters.phone_link import webrtc
 from openbikefit.adapters.phone_link.relay import PairingConfig
 from openbikefit.adapters.phone_link.webrtc import WebRtcPairing
-from openbikefit.application.ports import PairingState
+from openbikefit.application.ports import MotionState, PairingState
 from openbikefit.domain.errors import PhoneNotConnectedError
 from phone_fakes import FakeCamera, running_relay
 
@@ -55,14 +56,42 @@ def test_phone_streams_to_the_engine() -> None:
                 assert second.ts_source > first.ts_source  # RTP clock, not the engine's
                 assert second.frame_id > first.frame_id
                 # The phone's vertical arrives over its data channel and rides on the frames.
+                # FakeCamera sends the old page's message (no screen angle): still understood.
                 later = [next(frames) for _ in range(30)]
                 assert later[-1].up == camera.up
+                assert pairing.status().motion is MotionState.OK
+                assert pairing.status().roll_deg == pytest.approx(0.0)
             finally:
                 camera.stop()
             # The phone hung up: the state says so and the reader is released.
             wait_for(lambda: pairing.status().state is PairingState.CLOSED)
             assert pairing.status().error == "phone_disconnected"
             assert list(source.frames()) == []
+        finally:
+            pairing.close()
+
+
+def test_a_phone_that_sends_no_vertical_is_reported(caplog: pytest.LogCaptureFixture) -> None:
+    # Issue #46: motion refused or unavailable on the phone. The page says why; the engine says
+    # the vertical is missing, so the computer can tell the rider too.
+    with running_relay() as relay:
+        pairing = WebRtcPairing(PairingConfig(PAGE, (relay,)), motion_grace_s=0.5)
+        try:
+            ticket = pairing.start().ticket
+            assert ticket is not None
+            camera = FakeCamera(ticket.url)
+            camera.up = None
+            camera.start()
+            try:
+                with caplog.at_level(logging.INFO, logger="openbikefit.adapters.phone_link"):
+                    wait_for(lambda: pairing.status().state is PairingState.CONNECTED)
+                    wait_for(lambda: pairing.status().motion is MotionState.MISSING)
+                assert pairing.status().roll_deg is None
+                assert "phone sensors channel open" in caplog.text
+            finally:
+                camera.stop()
+            wait_for(lambda: pairing.status().state is PairingState.CLOSED)
+            assert pairing.status().motion is None
         finally:
             pairing.close()
 
@@ -161,6 +190,7 @@ def test_pairing_api_with_the_simulated_phone(client: TestClient) -> None:
     assert client.get("/pairing", headers=AUTH).json()["state"] == "idle"
     started = client.post("/pairing", headers=AUTH).json()
     assert started["state"] == "waiting"
+    assert started["motion"] is None
     assert started["url"].startswith("https://")
     rows = started["qr"]
     assert len(rows) >= 21
@@ -170,6 +200,7 @@ def test_pairing_api_with_the_simulated_phone(client: TestClient) -> None:
     connected = client.get("/pairing", headers=AUTH).json()
     assert connected["qr"] is None
     assert connected["url"] is None
+    assert (connected["motion"], connected["roll_deg"]) == ("ok", 0.0)  # issue #46
     live = client.post("/live/start", headers=AUTH, json={"source": "phone"}).json()
     assert live["running"]
     assert live["source"] == "phone"
@@ -186,6 +217,7 @@ def test_pairing_api_with_the_simulated_phone(client: TestClient) -> None:
     stopped = client.delete("/pairing", headers=AUTH).json()
     assert stopped["state"] == "closed"
     assert stopped["error"] is None
+    assert stopped["motion"] is None
     assert not client.get("/live", headers=AUTH).json()["running"]
     lost = client.post("/live/start", headers=AUTH, json={"source": "phone"})
     assert lost.status_code == 409
