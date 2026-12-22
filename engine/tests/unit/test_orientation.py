@@ -8,14 +8,21 @@ import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 from openbikefit import simulation
+from openbikefit.domain.errors import InsufficientDataError
 from openbikefit.domain.orientation import (
+    MIN_ROLL_DEG,
+    align_tolerance_px,
     apply_affine,
+    estimate_roll_deg,
     level_matrix,
+    playback_matrix,
     quarter_turns,
     rotate_image,
     rotate_points,
+    snap_roll,
     turns_and_roll,
     up_direction,
+    upright_size,
 )
 from openbikefit.domain.skeleton import LEGS, Pose
 
@@ -116,3 +123,79 @@ def test_points_follow_the_levelled_image(roll: float, x: float, y: float) -> No
     p = apply_affine(np.array([[xi + 0.5, yi + 0.5]]), m)[0]
     assume(2 <= p[0] < W - 2 and 2 <= p[1] < H - 2)  # still inside the turned image
     assert out[int(p[1]), int(p[0]), 0] > 0
+
+
+# --- playback copy (issue #42) ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("turns", [0, 1, 2, 3])
+def test_playback_matrix_turns_pixels_like_rotate_image(turns: int) -> None:
+    """With no roll and no resize, the copy is exactly what the pipeline analysed."""
+    rng = np.random.default_rng(turns)
+    image = rng.integers(0, 255, (6, 10, 3), dtype=np.uint8)
+    up_w, up_h = upright_size(10, 6, turns)
+    m = playback_matrix(10, 6, turns, 0.0, up_w, up_h)
+    warped = cv2.warpAffine(image, m, (up_w, up_h), flags=cv2.INTER_NEAREST)
+    np.testing.assert_array_equal(warped, rotate_image(image, turns))
+
+
+@given(
+    st.integers(0, 3),
+    st.floats(-30.0, 30.0),
+    st.floats(0.2, 1.0),
+    st.floats(0.0, 1.0),
+    st.floats(0.0, 1.0),
+)
+def test_playback_matrix_moves_keypoints_where_the_copy_shows_them(
+    turns: int, roll: float, scale: float, u: float, v: float
+) -> None:
+    """A keypoint, scaled to the copy, falls on the pixel the copy took from the stored frame."""
+    raw_w, raw_h = 720, 1280
+    up_w, up_h = upright_size(raw_w, raw_h, turns)
+    out_w, out_h = round(up_w * scale / 2) * 2, round(up_h * scale / 2) * 2
+    p = np.array([[u * (raw_w - 1), v * (raw_h - 1)]])
+    # The keypoint as the pipeline reports it: turned, then levelled (continuous coordinates).
+    keypoint = rotate_points(p + 0.5, raw_w, raw_h, turns)
+    if abs(roll) >= MIN_ROLL_DEG:
+        keypoint = apply_affine(keypoint, level_matrix(up_w, up_h, roll))
+    in_copy = keypoint * [out_w / up_w, out_h / up_h]
+    # The copy's pixel (index) showing raw pixel p; its centre is at index + 0.5.
+    pixel = apply_affine(p, playback_matrix(raw_w, raw_h, turns, roll, out_w, out_h))
+    np.testing.assert_allclose(pixel + 0.5, in_copy, atol=1e-6)
+
+
+@given(st.floats(-20.0, 20.0), st.integers(0, 10_000))
+def test_estimate_roll_finds_the_levelling_back(roll: float, seed: int) -> None:
+    rng = np.random.default_rng(seed)
+    w, h = 1280, 720
+    detected = rng.uniform([200, 100], [1080, 620], (40, 2))
+    stored = apply_affine(detected, level_matrix(w, h, roll)) + rng.normal(0, 1.0, (40, 2))
+    detected[3] = np.nan  # a keypoint the model did not give
+    weights = np.ones(40)
+    weights[5] = 0.0
+    found, rms = estimate_roll_deg(detected, stored, weights, (w / 2, h / 2))
+    assert found == pytest.approx(roll, abs=0.3)
+    assert rms < 2.5
+
+
+def test_estimate_roll_of_identical_points_is_zero() -> None:
+    pts = np.array([[100.0, 100.0], [300.0, 120.0], [500.0, 400.0]] * 3)
+    roll, rms = estimate_roll_deg(pts, pts, np.ones(9), (320.0, 240.0))
+    assert roll == pytest.approx(0.0, abs=1e-9)
+    assert rms == pytest.approx(0.0, abs=1e-9)
+
+
+def test_estimate_roll_needs_enough_points() -> None:
+    pts = np.array([[100.0, 100.0], [300.0, 120.0], [500.0, 400.0]] * 2)
+    with pytest.raises(InsufficientDataError):
+        estimate_roll_deg(pts, pts, np.array([1, 1, 1, 1, 1, 0.0]), (320.0, 240.0))
+
+
+def test_small_rolls_snap_to_none_like_the_pipeline() -> None:
+    assert snap_roll(0.2) == 0.0
+    assert snap_roll(-0.29) == 0.0
+    assert snap_roll(-8.0) == -8.0
+
+
+def test_align_tolerance_grows_with_the_image() -> None:
+    assert align_tolerance_px(1280, 720) > align_tolerance_px(640, 360) > 6.0

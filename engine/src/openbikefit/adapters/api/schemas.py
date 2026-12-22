@@ -308,6 +308,8 @@ class CaptureOut(Model):
     created_at: datetime
     camera: CameraOut
     has_video: bool
+    # A copy of the video, upright like the keypoints, that the interface can replay (#42).
+    has_playback: bool
     track_id: str | None
     analysis: AnalysisOut | None
     provenance: ProvenanceOut | None = None
@@ -461,6 +463,16 @@ class TrackOut(Model):
     ts: list[float]
     points: list[list[list[float | None]]]
     keypoints: list[str]
+
+
+class PlaybackOut(Model):
+    """The capture's playback copy: frame k (shown from k / fps seconds) was taken at ts[k].
+
+    ``ts`` are on the keypoint track's clock: frame k shows the track's row with that time.
+    """
+
+    fps: float
+    ts: list[float]
 
 
 class VideoTicket(Model):

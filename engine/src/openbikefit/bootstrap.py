@@ -39,6 +39,7 @@ from openbikefit.adapters.api.preview import (
 from openbikefit.adapters.api.schemas import AgentOut, EventMessage, ModelOut, VersionInfo
 from openbikefit.adapters.api.security import new_secret
 from openbikefit.adapters.capture.frames import read_frame
+from openbikefit.adapters.capture.playback import OpenCvPlaybackEncoder
 from openbikefit.adapters.capture.recorder import OpenCvRecorder, discard_recording
 from openbikefit.adapters.capture.sources import SyntheticSource, VideoFileSource, WebcamSource
 from openbikefit.adapters.inference.factory import (
@@ -69,6 +70,7 @@ from openbikefit.application.use_cases.analyze_video import AnalyzeVideo
 from openbikefit.application.use_cases.bikes import BikeCatalog
 from openbikefit.application.use_cases.fit_advice import FitAdvisor
 from openbikefit.application.use_cases.live_preview import LivePreview, RecordingPorts
+from openbikefit.application.use_cases.playback import PlaybackMaker, PreparePlayback
 from openbikefit.application.use_cases.reanalyze import Reanalyze
 from openbikefit.application.use_cases.sessions import SessionCleanup, SessionQueries
 from openbikefit.domain.analysis import ALGORITHM_VERSION
@@ -206,6 +208,16 @@ def build_services(config: Config, secret: str) -> Services:
             return WebcamSource(int(name.split(":", 1)[1]))
         raise NotFoundError(f"unknown live source {name!r}")
 
+    playback = PlaybackMaker(
+        repo,
+        videos,
+        VideoFileSource,
+        lambda fmt: OpenCvPlaybackEncoder(config.data_dir / "recordings", fmt),
+    )
+
+    def prepare_playback() -> PreparePlayback:
+        return PreparePlayback(repo, videos, tracks, VideoFileSource, reference.get, playback)
+
     def analyze() -> AnalyzeVideo:
         return AnalyzeVideo(
             repository=repo,
@@ -216,6 +228,7 @@ def build_services(config: Config, secret: str) -> Services:
             profiles=profiles.get,
             new_id=lambda: uuid.uuid4().hex,
             now=lambda: datetime.now(UTC),
+            playback=playback,
         )
 
     installer: ModelInstaller | None = None
@@ -258,6 +271,13 @@ def build_services(config: Config, secret: str) -> Services:
         path = videos.path(repo.get_video(capture.video_id))
         return path if path.is_file() else None
 
+    def playback_path(capture_id: str) -> Path | None:
+        copy = repo.get_playback(capture_id)
+        if copy is None:
+            return None
+        path = videos.path(repo.get_video(copy.video_id))
+        return path if path.is_file() else None
+
     def new_id() -> str:
         return uuid.uuid4().hex
 
@@ -265,7 +285,7 @@ def build_services(config: Config, secret: str) -> Services:
         return datetime.now(UTC)
 
     sessions = SessionQueries(repo, tracks)
-    jobs = JobManager(analyze, events)
+    jobs = JobManager(analyze, events, prepare=prepare_playback)
     recordings = RecordingPorts(
         new_recorder=lambda info: OpenCvRecorder(config.data_dir / "recordings", info),
         submit=lambda request: jobs.submit(request).id,
@@ -300,6 +320,7 @@ def build_services(config: Config, secret: str) -> Services:
         advisor=FitAdvisor(repo, sessions, profiles.get),
         models=model_list,
         video_path=video_path,
+        playback_path=playback_path,
         events=events,
         preview=preview,
         extra_origins=config.extra_origins,

@@ -1,15 +1,15 @@
 {
   "session": {
-    "id": "4931750699f3439a94fbf9d829f747c1",
-    "created_at": "2026-12-20T15:36:04.287102Z",
+    "id": "6944b2412e7741b19f651dda583e1bfd",
+    "created_at": "2026-12-22T01:39:41.136342Z",
     "note": "",
-    "revision_id": "4271415c78264db793e9960928a3a679"
+    "revision_id": "2c60c8c930e54b9bb5bfcaabe915ace4"
   },
   "captures": [
     {
-      "id": "34c17319129c4934b73cc6bbc1161546",
+      "id": "463783019f694dceb407e8159be7ea51",
       "view": "left",
-      "created_at": "2026-12-20T15:36:04.287102Z",
+      "created_at": "2026-12-22T01:39:41.136342Z",
       "camera": {
         "device": "file:avi",
         "width": 1600,
@@ -18,7 +18,8 @@
         "mm_per_px": 0.5
       },
       "has_video": true,
-      "track_id": "28060550cd7d431497bbab868f743dce",
+      "has_playback": true,
+      "track_id": "fcce2efde706490196a290a81843c05d",
       "analysis": {
         "algorithm_version": "1.0.0",
         "side": "left",
@@ -193,14 +194,14 @@
         "precision": "fp64",
         "profile_id": "road-endurance",
         "algorithm_version": "1.0.0",
-        "analysed_at": "2026-12-20T15:36:04.303148Z"
+        "analysed_at": "2026-12-22T01:39:41.156291Z"
       }
     }
   ],
   "revision": {
-    "id": "4271415c78264db793e9960928a3a679",
-    "position_id": "b07239a05f5c438a8bda4247e38afef1",
-    "created_at": "2026-12-20T15:36:02.399328Z",
+    "id": "2c60c8c930e54b9bb5bfcaabe915ace4",
+    "position_id": "d4434d8e1ec1498cb6cc0efccc1f5919",
+    "created_at": "2026-12-22T01:39:39.244832Z",
     "settings": {
       "crank_length": 172.5,
       "saddle_height": 726.0
@@ -208,9 +209,9 @@
     "note": ""
   },
   "context": {
-    "bike_id": "966a682ef9784eb1bf5030c3d692f1fc",
+    "bike_id": "da522782635447aeadca36aee550f94f",
     "bike_name": "Route",
-    "position_id": "b07239a05f5c438a8bda4247e38afef1",
+    "position_id": "d4434d8e1ec1498cb6cc0efccc1f5919",
     "position_name": "Cocottes",
     "position_kind": "hoods"
   },

@@ -17,6 +17,7 @@ from openbikefit.domain.entities import (
     Bike,
     Capture,
     KeypointTrackRef,
+    Playback,
     Position,
     PositionRevision,
     Session,
@@ -79,6 +80,31 @@ class FrameRecorder(Protocol):
         ...
 
     def close(self) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class PlaybackFormat:
+    """Size (even numbers of pixels) and constant frame rate of a playback copy."""
+
+    width: int
+    height: int
+    fps: float
+
+
+class PlaybackEncoder(Protocol):
+    """Writes the playback copy of a video (issue #42): frames warped by an affine map."""
+
+    def write(self, image: NDArray[np.uint8], matrix: NDArray[np.float64]) -> None:
+        """Add ``image`` (BGR, stored size) warped by the 2×3 ``matrix`` as the next frame."""
+        ...
+
+    def finish(self) -> Path:
+        """Close the file and return it: a temporary file the caller imports and removes."""
+        ...
+
+    def abort(self) -> None:
+        """Stop and remove the partial file."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,6 +245,12 @@ class SessionRepository(Protocol):
     def list_captures(self, session_id: str) -> Sequence[Capture]: ...
 
     def set_capture_video(self, capture_id: str, video_id: str | None) -> None: ...
+
+    def set_playback(self, capture_id: str, playback: Playback | None) -> None:
+        """Record (or with None, forget) the capture's playback copy."""
+        ...
+
+    def get_playback(self, capture_id: str) -> Playback | None: ...
 
     def add_video(self, video: Video) -> None: ...
 

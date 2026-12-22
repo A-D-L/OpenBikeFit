@@ -1,4 +1,7 @@
-"""Background analysis jobs: one at a time (the CPU is the bottleneck), progress as events."""
+"""Background jobs, one at a time (the CPU is the bottleneck), progress as events.
+
+Analyses, and playback copies prepared for older captures (issue #42).
+"""
 
 from __future__ import annotations
 
@@ -25,12 +28,16 @@ from openbikefit.application.use_cases.analyze_video import (
     AnalyzeVideo,
     AnalyzeVideoRequest,
 )
-from openbikefit.domain.errors import DomainError, NotFoundError
+from openbikefit.application.use_cases.playback import PreparePlayback
+from openbikefit.domain.errors import DomainError, NotFoundError, UnavailableError
 
 log = logging.getLogger(__name__)
 
 Status = Literal["queued", "running", "done", "failed"]
 PROGRESS_MIN_STEP = 0.01
+
+Progress = Callable[[float], None]
+Work = Callable[[Progress], tuple[str, str]]  # → (session id, capture id)
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,8 +56,10 @@ class JobManager:
         analyze: Callable[[], AnalyzeVideo],
         events: Hub[EventMessage],
         clock: Callable[[], float] = time.time,
+        prepare: Callable[[], PreparePlayback] | None = None,
     ) -> None:
         self._analyze = analyze
+        self._prepare = prepare
         self._events = events
         self._clock = clock
         self._jobs: dict[str, Job] = {}
@@ -58,10 +67,30 @@ class JobManager:
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="obf-job")
 
     def submit(self, request: AnalyzeVideoRequest) -> Job:
+        def work(progress: Progress) -> tuple[str, str]:
+            response = self._analyze().execute(request, progress)
+            return response.session_id, response.capture_id
+
+        return self._queue(work, "analysis")
+
+    def submit_playback(self, capture_id: str) -> Job:
+        """Prepare the playback copy of a capture; refused at once if it cannot have one."""
+        if self._prepare is None:
+            raise UnavailableError("playback copies are not available in this engine")
+        prepare = self._prepare
+        prepare().check(capture_id)
+
+        def work(progress: Progress) -> tuple[str, str]:
+            capture = prepare().execute(capture_id, progress)
+            return capture.session_id, capture.id
+
+        return self._queue(work, "playback")
+
+    def _queue(self, work: Work, kind: str) -> Job:
         job = Job(id=uuid.uuid4().hex, status="queued")
         with self._lock:
             self._jobs[job.id] = job
-        self._pool.submit(self._run, job.id, request)
+        self._pool.submit(self._run, job.id, work, kind)
         return job
 
     def get(self, job_id: str) -> Job:
@@ -80,7 +109,7 @@ class JobManager:
             self._jobs[job_id] = job
             return job
 
-    def _run(self, job_id: str, request: AnalyzeVideoRequest) -> None:
+    def _run(self, job_id: str, work: Work, kind: str) -> None:
         self._update(job_id, status="running")
         last = [0.0]
 
@@ -95,32 +124,26 @@ class JobManager:
                 )
 
         try:
-            response = self._analyze().execute(request, progress)
+            session_id, capture_id = work(progress)
         except DomainError as e:
-            self._fail(job_id, str(e))
+            self._fail(job_id, kind, str(e))
             return
         except Exception as e:
-            log.exception("analysis job %s crashed", job_id)
-            self._fail(job_id, f"internal error: {type(e).__name__}")
+            log.exception("%s job %s crashed", kind, job_id)
+            self._fail(job_id, kind, f"internal error: {type(e).__name__}")
             return
         self._update(
-            job_id,
-            status="done",
-            progress=1.0,
-            session_id=response.session_id,
-            capture_id=response.capture_id,
+            job_id, status="done", progress=1.0, session_id=session_id, capture_id=capture_id
         )
         self._events.publish(
             JobDoneEvent(
                 ts=self._clock(),
-                payload=JobDonePayload(
-                    job_id=job_id, session_id=response.session_id, capture_id=response.capture_id
-                ),
+                payload=JobDonePayload(job_id=job_id, session_id=session_id, capture_id=capture_id),
             )
         )
 
-    def _fail(self, job_id: str, error: str) -> None:
-        log.warning("analysis job %s failed: %s", job_id, error)
+    def _fail(self, job_id: str, kind: str, error: str) -> None:
+        log.warning("%s job %s failed: %s", kind, job_id, error)
         self._update(job_id, status="failed", error=error)
         self._events.publish(
             JobFailedEvent(ts=self._clock(), payload=JobFailedPayload(job_id=job_id, error=error))

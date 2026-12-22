@@ -14,6 +14,7 @@ from openbikefit.domain.entities import (
     Bike,
     Capture,
     KeypointTrackRef,
+    Playback,
     Position,
     PositionRevision,
     Session,
@@ -28,6 +29,7 @@ class CaptureDetail:
     has_video: bool
     tracks: tuple[KeypointTrackRef, ...]
     analyses: tuple[AnalysisRecord, ...]
+    has_playback: bool = False  # a copy the interface can replay (issue #42)
 
     @property
     def latest_analysis(self) -> AnalysisRecord | None:
@@ -107,7 +109,15 @@ class SessionQueries:
         for capture in self._repo.list_captures(session_id):
             tracks = tuple(self._repo.list_tracks(capture.id))
             analyses = tuple(a for t in tracks for a in self._repo.list_analyses(t.id))
-            captures.append(CaptureDetail(capture, capture.video_id is not None, tracks, analyses))
+            captures.append(
+                CaptureDetail(
+                    capture,
+                    capture.video_id is not None,
+                    tracks,
+                    analyses,
+                    self._repo.get_playback(capture.id) is not None,
+                )
+            )
         revision = self._repo.get_revision(session.revision_id) if session.revision_id else None
         return SessionDetail(session, tuple(captures), revision, self._context(revision))
 
@@ -117,6 +127,13 @@ class SessionQueries:
 
     def track(self, track_id: str) -> Track:
         return self._tracks.read(track_id)
+
+    def playback(self, capture_id: str) -> Playback:
+        """The capture's playback copy: its frame rate and the source time of each frame."""
+        playback = self._repo.get_playback(capture_id)
+        if playback is None:
+            raise NotFoundError(f"capture {capture_id} has no playback video")
+        return playback
 
     def capture_angles(self, capture_id: str) -> CaptureAngles:
         capture = self._repo.get_capture(capture_id)
@@ -148,14 +165,23 @@ class SessionCleanup:
         self._tracks = tracks
 
     def delete_video(self, capture_id: str) -> None:
+        """The capture's video and its playback copy (issue #42)."""
         capture = self._repo.get_capture(capture_id)
-        if capture.video_id is None:
+        playback = self._repo.get_playback(capture_id)
+        if playback is not None:
+            self._repo.set_playback(capture_id, None)
+            self._forget(playback.video_id)
+        if capture.video_id is not None:
+            self._repo.set_capture_video(capture_id, None)
+            self._forget(capture.video_id)
+
+    def _forget(self, video_id: str) -> None:
+        """Remove a video no capture uses any more."""
+        if self._video_still_used(video_id):
             return
-        video = self._repo.get_video(capture.video_id)
-        self._repo.set_capture_video(capture_id, None)
-        if not self._video_still_used(video.id):
-            self._videos.delete(video)
-            self._repo.delete_video(video.id)
+        video = self._repo.get_video(video_id)
+        self._videos.delete(video)
+        self._repo.delete_video(video.id)
 
     def delete_session(self, session_id: str) -> None:
         for capture in self._repo.list_captures(session_id):
@@ -168,8 +194,9 @@ class SessionCleanup:
         return self._videos.used_bytes()
 
     def _video_still_used(self, video_id: str) -> bool:
-        return any(
-            c.video_id == video_id
-            for s in self._repo.list_sessions()
-            for c in self._repo.list_captures(s.id)
-        )
+        for session in self._repo.list_sessions():
+            for c in self._repo.list_captures(session.id):
+                playback = self._repo.get_playback(c.id)
+                if c.video_id == video_id or (playback and playback.video_id == video_id):
+                    return True
+        return False

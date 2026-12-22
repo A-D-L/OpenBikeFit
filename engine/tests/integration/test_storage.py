@@ -15,6 +15,7 @@ from openbikefit.domain.entities import (
     AnalysisRecord,
     Capture,
     KeypointTrackRef,
+    Playback,
     Session,
     TrackKey,
     Video,
@@ -38,6 +39,33 @@ def test_camera_json_roundtrip() -> None:
     assert camera_from_json(camera_to_json(CAMERA)) == CAMERA
     bare = CameraSetup("webcam:0", 1280, 720, 30.0)
     assert camera_from_json(camera_to_json(bare)) == bare
+
+
+def test_camera_orientation_roundtrip_and_old_json() -> None:
+    turned = CameraSetup("file:mp4", 1280, 720, 30.0, turns=3, roll_deg=-8.0)
+    assert camera_from_json(camera_to_json(turned)) == turned
+    old = '{"device": "file:mp4", "width": 1280, "height": 720, "fps": 30.0}'
+    assert camera_from_json(old).turns is None  # analysed before #42: unknown
+
+
+def test_playback_roundtrip_and_cascade(tmp_path: Path) -> None:
+    repo = SqliteRepository(tmp_path / "db.sqlite3")
+    repo.add_session(Session("s1", NOW))
+    repo.add_video(Video("v1", "a" * 64, "a.mp4", 10))
+    repo.add_video(Video("p1", "b" * 64, "b.webm", 5))
+    repo.add_capture(Capture("c1", "s1", View.LEFT, CAMERA, NOW, "v1"))
+    assert repo.get_playback("c1") is None
+    playback = Playback("p1", 30.0, (79.563, 79.596, 79.63))
+    repo.set_playback("c1", playback)
+    assert repo.get_playback("c1") == playback
+    repo.delete_video("p1")  # the copy's file is gone: so is the playback
+    assert repo.get_playback("c1") is None
+    repo.set_playback("c1", Playback("v1", 25.0, ()))
+    repo.set_playback("c1", None)
+    assert repo.get_playback("c1") is None
+    with pytest.raises(NotFoundError):
+        repo.set_playback("nope", playback)
+    repo.close()
 
 
 def test_repository_crud_and_cascade(tmp_path: Path) -> None:

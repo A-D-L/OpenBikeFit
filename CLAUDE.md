@@ -41,7 +41,7 @@ services/relay/       Ancien relais Cloudflare (remplacé, à retirer)
 models/manifest.json  Registre des modèles ; poids jamais commités
 ```
 
-Ports (v1) : `FrameSource`, `PoseFrameProcessor`, `PairingService`, `SessionRepository`, `TrackStore`, `VideoStore`. Ne pas créer de port sans au moins deux implémentations réelles ou une fausse implémentation de test.
+Ports (v1) : `FrameSource`, `PoseFrameProcessor`, `PairingService`, `SessionRepository`, `TrackStore`, `VideoStore`, `FrameRecorder`, `PlaybackEncoder`. Ne pas créer de port sans au moins deux implémentations réelles ou une fausse implémentation de test.
 
 ## Principes SOLID appliqués ici
 

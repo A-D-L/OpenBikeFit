@@ -118,7 +118,7 @@ flowchart TB
   subgraph application
     usecases[cas d'usage<br/>RecordAndAnalyze, LivePreview,<br/>Calibrate, PairPhone, Sessions]
     pipeline[étape de pipeline pure<br/>process frame → FrameResult<br/>+ exécuteur en thread]
-    ports[[ports<br/>FrameSource, PoseFrameProcessor,<br/>PairingService, SessionRepository,<br/>TrackStore, VideoStore]]
+    ports[[ports<br/>FrameSource, PoseFrameProcessor,<br/>PairingService, SessionRepository,<br/>TrackStore, VideoStore,<br/>FrameRecorder, PlaybackEncoder]]
   end
 
   subgraph domain[domain - pur]
@@ -181,6 +181,15 @@ class PoseFrameProcessor(Protocol):                     # gère en interne déte
 class PairingService(Protocol):
     def start(self) -> PairingTicket: ...               # URL + clé pour le QR, expiration
     def source(self, ticket: PairingTicket) -> FrameSource: ...
+
+class FrameRecorder(Protocol):                          # enregistrement du mode direct (#19)
+    def write(self, frame: Frame) -> bool: ...
+    def close(self) -> None: ...
+
+class PlaybackEncoder(Protocol):                        # copie de lecture (#42)
+    def write(self, image: NDArray[np.uint8], matrix: NDArray[np.float64]) -> None: ...
+    def finish(self) -> Path: ...                       # fichier temporaire, importé dans VideoStore
+    def abort(self) -> None: ...
 ```
 
 `PoseFrameProcessor` remplace le duo détecteur + estimateur : un modèle en une étape (RTMO) et un modèle top-down (RTMPose + suivi de la boîte englobante) respectent tous les deux le même contrat.
@@ -250,6 +259,7 @@ erDiagram
   POSITION_REVISION ||--o| ADJUSTMENT : "diff avec la révision précédente"
   SESSION ||--o{ CAPTURE : "vue gauche, droite, face, arrière"
   CAPTURE ||--o| VIDEO : "fichier + sha256 (gardé par défaut, supprimable)"
+  CAPTURE ||--o| PLAYBACK : "copie de lecture (une VIDEO WebM)"
   CAPTURE ||--|| CAMERA_SETUP : utilise
   CAPTURE ||--o{ KEYPOINT_TRACK : "une piste par (modèle, précision, réglages)"
   KEYPOINT_TRACK ||--o{ ANALYSIS : "analysée par"
@@ -260,6 +270,7 @@ erDiagram
 - **Avant/après** : une `POSITION_REVISION` est un instantané des réglages (hauteur de selle, recul, entretoises, potence…) ; un `ADJUSTMENT` est la différence entre deux révisions.
 - **Reproductibilité** : une piste de points est **immuable** et identifiée par (capture, sha256 du modèle, accélérateur, précision, paramètres de prétraitement). Une analyse référence la piste qu'elle a utilisée, ainsi que la version de l'algorithme et du profil.
 - **Vidéos gardées par défaut** et supprimables (D10), avec un indicateur d'espace disque.
+- **Copie de lecture** (#42) : chaque capture dont la vidéo est gardée a une copie WebM VP8, redressée et mise à niveau comme les points, à la taille de la piste réduite (960 px de côté au plus). Une image de la copie par image source, à cadence constante ; la table `playbacks` garde l'horodatage source de chaque image : l'image k de la copie montre la ligne de la piste prise à `ts[k]`. L'interface ne lit que cette copie (repli sur la vidéo d'origine pour les captures plus anciennes, avec un bouton « Préparer la vidéo ») ; la vidéo d'origine reste la source des nouvelles analyses. Supprimer la vidéo supprime aussi sa copie. Le `CAMERA_SETUP` garde les quarts de tour et le roulis appliqués aux points (`turns`, `roll_deg`) ; pour les captures antérieures, ils sont retrouvés en détectant de nouveau les premières images et en les alignant sur la piste.
 - Stockage : SQLite pour les métadonnées, pistes en **Parquet**, vidéos en fichiers. Migrations avec `PRAGMA user_version` et des scripts SQL, **sauvegarde automatique de la base avant chaque migration**.
 
 ## 10. Interface (React + TypeScript)

@@ -119,6 +119,19 @@ class Capture:
 
 
 @dataclass(frozen=True, slots=True)
+class Playback:
+    """The copy of a capture's video that the interface replays (issue #42).
+
+    Upright and levelled like the keypoints, one frame per source frame at a constant ``fps``:
+    frame k of the copy is the source frame taken at ``ts[k]`` (seconds, the track's clock).
+    """
+
+    video_id: str
+    fps: float
+    ts: tuple[float, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class TrackKey:
     """What makes a keypoint track unique and immutable."""
 

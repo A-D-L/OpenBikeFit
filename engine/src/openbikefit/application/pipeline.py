@@ -18,6 +18,7 @@ from openbikefit.domain.framing import FramingReport, assess_framing
 from openbikefit.domain.geometry import flexion, incline_to_horizontal, joint_angle
 from openbikefit.domain.kinematics import CONF_THRESHOLD, OneEuroFilter
 from openbikefit.domain.orientation import (
+    MIN_ROLL_DEG,
     apply_affine,
     level_matrix,
     quarter_turns,
@@ -29,7 +30,6 @@ from openbikefit.domain.skeleton import LEGS, Kp, Pose, Side
 LIVE_ANGLES = ("knee_flexion", "hip_angle", "back_angle", "elbow_flexion", "ankle_angle")
 VOTES_TO_LOCK = 5  # frames that agree on the orientation before it is kept for good
 SENSOR_VOTES = 3  # the phone's accelerometer counts for this many frames: the rider can overrule
-MIN_ROLL_DEG = 0.3  # smaller tilts are left alone
 
 
 @dataclass(frozen=True, slots=True)

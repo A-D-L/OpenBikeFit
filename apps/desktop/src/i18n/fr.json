@@ -60,6 +60,19 @@
     "reanalyzing": "Nouvelle analyse…",
     "viewTitle": "Vue {{view}}"
   },
+  "playback": {
+    "speed": "Vitesse",
+    "rate": "× {{rate}}",
+    "previousFrame": "Image précédente",
+    "nextFrame": "Image suivante",
+    "skeleton": "Afficher le squelette",
+    "unplayable": "Cette vidéo ne peut pas être lue ici.",
+    "prepare": "Préparer la vidéo",
+    "prepareHint": "La préparation redresse la vidéo et cale le squelette image par image sur ses mesures (une minute ou deux).",
+    "prepareUnplayable": "Cette vidéo ne peut pas être lue telle quelle. Préparez-la pour la rejouer avec le squelette (une minute ou deux).",
+    "preparing": "Préparation de la vidéo… {{percent}} %",
+    "failed": "La vidéo n'a pas pu être préparée : {{message}}"
+  },
   "metric": {
     "knee_bdc_flexion": "Flexion du genou au point mort bas",
     "knee_tdc_flexion": "Flexion du genou au point mort haut",
