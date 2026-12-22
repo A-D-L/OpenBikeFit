@@ -65,6 +65,7 @@ from openbikefit.domain.errors import (
     InvalidSettingsError,
     InvalidTrackError,
     NotFoundError,
+    PhoneNotConnectedError,
     UnavailableError,
 )
 from openbikefit.domain.skeleton import Kp
@@ -75,6 +76,7 @@ PROBLEM_JSON = "application/problem+json"
 ERROR_STATUS: dict[type[DomainError], tuple[int, str]] = {
     NotFoundError: (404, "not_found"),
     ConflictError: (409, "conflict"),
+    PhoneNotConnectedError: (409, "phone_not_connected"),
     ModelNotInstalledError: (409, "model_not_installed"),
     ModelIntegrityError: (502, "model_integrity"),
     InsufficientDataError: (422, "insufficient_data"),
@@ -576,7 +578,8 @@ def create_app(svc: Services) -> FastAPI:
 
     @app.delete("/pairing", response_model=s.PairingOut, dependencies=protected)
     def pairing_stop() -> s.PairingOut:  # pyright: ignore[reportUnusedFunction]
-        if svc.live.status().source == "phone":
+        live = svc.live.status()
+        if live.running and live.source == "phone":
             svc.live.stop()
         return _pairing_out(pairing().stop())
 

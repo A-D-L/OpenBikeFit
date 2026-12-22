@@ -107,6 +107,24 @@ def test_live_preview_lifecycle() -> None:
     assert received
 
 
+def test_live_preview_reports_one_stop_per_session(caplog: pytest.LogCaptureFixture) -> None:
+    # Leaving the live page stops live mode again and again: only the first stop is logged.
+    live = LivePreview(
+        lambda _: SyntheticSource(fps=30.0, width=320, height=240),
+        SimulatedPoseProcessor,
+        lambda _, __: None,
+    )
+    with caplog.at_level("INFO", logger="openbikefit.application.use_cases.live_preview"):
+        live.start("synthetic")
+        time.sleep(0.1)
+        for _ in range(3):
+            assert not live.stop().running
+        live.start("synthetic")
+        live.stop()
+    stops = [r for r in caplog.records if r.getMessage().startswith("live mode stopped")]
+    assert len(stops) == 2
+
+
 def _use_case(
     tmp_path: Path,
 ) -> tuple[AnalyzeVideo, SqliteRepository, ParquetTrackStore, FileVideoStore]:

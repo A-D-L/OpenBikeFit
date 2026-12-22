@@ -13,7 +13,7 @@ from dataclasses import replace
 
 from openbikefit.adapters.capture.sources import SyntheticSource
 from openbikefit.application.ports import FrameSource, PairingState, PairingStatus, PairingTicket
-from openbikefit.domain.errors import ConflictError
+from openbikefit.domain.errors import PhoneNotConnectedError
 
 CONNECT_AFTER_S = 1.5
 ROOM_TTL_S = 300.0
@@ -39,6 +39,8 @@ class SimulatedPairing:
 
     def start(self) -> PairingStatus:
         with self._lock:
+            if self._advance().state is PairingState.CONNECTED:
+                return self._status  # kept, like the real phone link
             ticket = PairingTicket(SIMULATED_LINK, SIMULATED_ROOM, self._wall() + ROOM_TTL_S)
             self._status = PairingStatus(PairingState.WAITING, ticket)
             self._started_at = self._clock()
@@ -51,13 +53,13 @@ class SimulatedPairing:
     def source(self) -> FrameSource:
         with self._lock:
             if self._advance().state is not PairingState.CONNECTED:
-                raise ConflictError("no phone is connected")
+                raise PhoneNotConnectedError("no phone is connected")
         return self._make_source()
 
     def stop(self) -> PairingStatus:
         with self._lock:
             if self._status.state is not PairingState.IDLE:
-                self._status = replace(self._status, state=PairingState.CLOSED)
+                self._status = replace(self._status, state=PairingState.CLOSED, error=None)
             self._started_at = None
             return self._status
 

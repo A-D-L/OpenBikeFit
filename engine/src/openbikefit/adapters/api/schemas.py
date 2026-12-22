@@ -481,7 +481,14 @@ class PairingOut(Model):
         default=None, description="Camera page link (the QR code); the key is after '#'"
     )
     expires_at: datetime | None = None
-    error: str | None = None
+    error: str | None = Field(
+        default=None,
+        description=(
+            "Why the pairing ended or cannot start: relay_unreachable, connection_failed "
+            "(network path lost or negotiation failed), phone_disconnected (the phone left), "
+            "unavailable (not configured). None after the user's own stop"
+        ),
+    )
     width: int | None = None
     height: int | None = None
     fps: float | None = Field(

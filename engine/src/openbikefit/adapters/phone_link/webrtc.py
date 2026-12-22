@@ -53,7 +53,7 @@ from openbikefit.application.ports import (
     PairingTicket,
     SourceInfo,
 )
-from openbikefit.domain.errors import ConflictError
+from openbikefit.domain.errors import PhoneNotConnectedError
 from openbikefit.domain.orientation import turns_and_roll
 
 log = logging.getLogger(__name__)
@@ -64,6 +64,11 @@ NOMINAL_FPS = 30.0  # informative only; kinematics uses the RTP time stamps
 READ_POLL_S = 0.25
 STOP_TIMEOUT_S = 5.0
 SOURCE_ID = "phone"
+# PairingStatus.error once a link is lost (see PairingOut.error in the API schema).
+ERROR_PHONE_DISCONNECTED = "phone_disconnected"  # the phone hung up or stopped its video
+ERROR_CONNECTION_FAILED = "connection_failed"  # the network path failed, or negotiation did
+ERROR_RELAY_UNREACHABLE = "relay_unreachable"
+_LINKED = (PairingState.CONNECTING, PairingState.CONNECTED)
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +183,11 @@ class WebRtcPairing:
     # PairingService ---------------------------------------------------------------------------
 
     def start(self) -> PairingStatus:
+        """A phone already connected (or connecting) is kept: see ``PairingService.start``."""
+        with self._lock:
+            if self._status.state in _LINKED:
+                log.info("phone pairing: a phone is already %s, kept", self._status.state.value)
+                return self._status
         self.stop()
         room, key = new_room(), new_key()
         ticket = PairingTicket(
@@ -202,7 +212,7 @@ class WebRtcPairing:
         with self._lock:
             status = self._status
             if status.state is not PairingState.CONNECTED:
-                raise ConflictError("no phone is connected")
+                raise PhoneNotConnectedError("no phone is connected")
             if self._consumer is not None:
                 self._consumer[0].close()
             frames: queue.Queue[Frame | _Closed] = queue.Queue(FRAME_QUEUE_SIZE)
@@ -223,12 +233,10 @@ class WebRtcPairing:
             self._up = None
             task, self._task = self._task, None
             pc, self._pc = self._pc, None
-            if self._status.state in (
-                PairingState.WAITING,
-                PairingState.CONNECTING,
-                PairingState.CONNECTED,
-            ):
-                self._status = replace(self._status, state=PairingState.CLOSED)
+            was = self._status.state
+            if was is PairingState.WAITING or was in _LINKED:
+                self._status = replace(self._status, state=PairingState.CLOSED, error=None)
+                log.info("phone pairing: closed by the user (was %s)", was.value)
             self._end_consumer()
         if task is not None:
             task.cancel()
@@ -257,11 +265,19 @@ class WebRtcPairing:
             async with asyncio.timeout(self._config.ttl_s):
                 connected = await self._signal(generation, room, key)
         except TimeoutError:
+            if self._current(generation):
+                log.info("phone pairing: code expired")
             self._set(generation, state=PairingState.EXPIRED)
             return
         except (OSError, WebSocketException, RelayError) as e:
             log.warning("phone pairing: relay error: %s", e)
-            self._set(generation, state=PairingState.FAILED, error="relay_unreachable")
+            self._set(generation, state=PairingState.FAILED, error=ERROR_RELAY_UNREACHABLE)
+            return
+        except Exception as e:
+            # Negotiation went wrong (an unusual offer, an aiortc error): say so instead of
+            # staying "connecting" forever, which would also keep start() from opening a room.
+            log.warning("phone pairing: negotiation failed: %r", e, exc_info=True)
+            await self._fail(generation)
             return
         if connected:
             await self._connected(generation)
@@ -332,6 +348,19 @@ class WebRtcPairing:
         await channel.send(seal(key, room, answer))
         return await up
 
+    async def _fail(self, generation: int) -> None:
+        with self._lock:
+            if generation != self._generation:
+                return
+            self._status = replace(
+                self._status, state=PairingState.FAILED, error=ERROR_CONNECTION_FAILED
+            )
+            pc, self._pc = self._pc, None
+            self._end_consumer()
+        if pc is not None:
+            with contextlib.suppress(Exception):
+                await pc.close()
+
     async def _connected(self, generation: int) -> None:
         self._set(generation, state=PairingState.CONNECTED)
         log.info("phone pairing: connected")
@@ -389,10 +418,12 @@ class WebRtcPairing:
         with self._lock:
             if generation != self._generation:
                 return
-            if self._status.state in (PairingState.CONNECTED, PairingState.CONNECTING):
+            if self._status.state in _LINKED:
                 state = PairingState.FAILED if failed else PairingState.CLOSED
-                self._status = replace(
-                    self._status, state=state, error="connection_failed" if failed else None
+                error = ERROR_CONNECTION_FAILED if failed else ERROR_PHONE_DISCONNECTED
+                self._status = replace(self._status, state=state, error=error)
+                log.warning(
+                    "phone pairing: %s", "connection failed" if failed else "phone disconnected"
                 )
             self._end_consumer()
 
