@@ -3,6 +3,7 @@
 import { EngineClient } from "../shared/api/client";
 import { fromPort } from "../shared/api/engine";
 import type {
+  AccelerationOut,
   AdviceOut,
   AnglesOut,
   BikeHistoryOut,
@@ -41,6 +42,14 @@ const VERSION = {
   python: "3.12",
   onnxruntime: "1.20",
   providers: ["CPUExecutionProvider"],
+};
+
+export const ACCELERATION: AccelerationOut = {
+  mode: "auto",
+  live: ["CPUExecutionProvider"],
+  analysis: "CPUExecutionProvider",
+  degraded: null,
+  crashed_provider: null,
 };
 
 export const MODEL: ModelOut = {
@@ -135,6 +144,7 @@ export function fakeEngine(overrides: Record<string, Handler> = {}) {
     "GET /sessions": () => ({ status: 200, body: SESSIONS }),
     "GET /version": () => ({ status: 200, body: VERSION }),
     "GET /agent": () => ({ status: 200, body: AGENT }),
+    "GET /acceleration": () => ({ status: 200, body: ACCELERATION }),
     "GET /models": () => ({ status: 200, body: [MODEL] }),
     "GET /pairing": () => ({ status: 200, body: { state: "idle" } }),
     [`GET /sessions/${SESSION.session.id}`]: () => ({ status: 200, body: SESSION }),
