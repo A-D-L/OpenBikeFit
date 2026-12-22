@@ -12,6 +12,7 @@ import type {
   LiveStatusOut,
   ModelOut,
   PairingOut,
+  PlaybackOut,
   PositionHistoryOut,
   PositionIn,
   PositionOut,
@@ -105,6 +106,12 @@ export class EngineClient {
   job = (id: string) => this.request<JobOut>("GET", `/jobs/${enc(id)}`);
   storage = () => this.request<StorageOut>("GET", "/storage");
   agent = () => this.request<AgentOut>("GET", "/agent");
+  /** Frame rate and source time of each frame of a capture's playback copy (issue #42). */
+  playback = (captureId: string) =>
+    this.request<PlaybackOut>("GET", `/captures/${enc(captureId)}/playback`);
+  /** Make the playback copy of a capture analysed before it existed (a background job). */
+  preparePlayback = (captureId: string) =>
+    this.request<JobOut>("POST", `/captures/${enc(captureId)}/playback`);
   deleteVideo = (captureId: string) =>
     this.request<undefined>("DELETE", `/captures/${enc(captureId)}/video`);
   reanalyze = (captureId: string, body: ReanalyzeRequest) =>

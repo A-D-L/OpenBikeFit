@@ -21,6 +21,7 @@ export type HistoryEntryOut = Schemas["HistoryEntryOut"];
 export type PositionHistoryOut = Schemas["PositionHistoryOut"];
 export type PositionIn = Schemas["PositionIn"];
 export type PairingOut = Schemas["PairingOut"];
+export type PlaybackOut = Schemas["PlaybackOut"];
 export type PositionOut = Schemas["PositionOut"];
 export type ReanalyzeRequest = Schemas["ReanalyzeRequest"];
 export type RevisionIn = Schemas["RevisionIn"];

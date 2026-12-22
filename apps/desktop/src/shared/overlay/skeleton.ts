@@ -147,6 +147,50 @@ function drawKneeArc(
   ctx.fillText(`${flexion}°`, k.x + 38, k.y + 4);
 }
 
+// Playback copies (issue #42): frame k of the copy is shown from k / fps seconds and was taken
+// at `ts[k]` on the track's clock. WebM rounds presentation times to the millisecond: the
+// slack absorbs that rounding, and stays under a quarter frame.
+const PTS_SLACK_S = 0.002;
+const SAME_TS_S = 1e-6;
+
+/** Frame of a constant-rate video on screen at `mediaTime` (seconds). */
+export function frameAt(mediaTime: number, fps: number): number {
+  const slack = Math.min(PTS_SLACK_S, 0.25 / fps);
+  return Math.max(0, Math.floor((mediaTime + slack) * fps));
+}
+
+/** Time to seek to for frame `k`: its middle, away from both of its edges. */
+export function frameTime(k: number, fps: number): number {
+  return (k + 0.5) / fps;
+}
+
+/** Index of the sample taken at `t` (to the microsecond), or -1; `ts` must be increasing. */
+export function exactIndex(ts: readonly number[], t: number): number {
+  let lo = 0;
+  let hi = ts.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((ts[mid] ?? 0) < t - SAME_TS_S) lo = mid + 1;
+    else hi = mid;
+  }
+  const found = ts[lo];
+  return found !== undefined && Math.abs(found - t) <= SAME_TS_S ? lo : -1;
+}
+
+/**
+ * Track row to draw over a playback copy at `mediaTime`: the row of the very frame on screen,
+ * or -1 when that frame had no pose (nothing is drawn rather than another frame's skeleton).
+ */
+export function playbackRow(
+  trackTs: readonly number[],
+  frameTs: readonly number[],
+  mediaTime: number,
+  fps: number,
+): number {
+  const t = frameTs[Math.min(frameAt(mediaTime, fps), frameTs.length - 1)];
+  return t === undefined ? -1 : exactIndex(trackTs, t);
+}
+
 /** Index of the track sample closest to `t` (seconds); `ts` must be increasing. */
 export function nearestIndex(ts: readonly number[], t: number): number {
   if (ts.length === 0) return -1;
