@@ -5,15 +5,16 @@
 // A link between two features is declared here, on purpose. Before adding one, ask whether the
 // piece belongs in shared/ instead.
 const FEATURE_LINKS = {
+  analyses: ["jobs"],
   analyze: ["bikes", "calibration"],
   bikes: [],
   calibration: [],
   fit: [],
+  home: ["live", "welcome"],
   jobs: [],
   live: ["bikes", "session"],
   models: [],
   session: ["bikes", "calibration", "fit"],
-  sessions: ["live", "welcome"],
   settings: ["models"],
   welcome: ["models"],
 };

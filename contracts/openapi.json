@@ -1325,6 +1325,17 @@
       "JobOut": {
         "additionalProperties": false,
         "properties": {
+          "bike_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bike Id"
+          },
           "capture_id": {
             "anyOf": [
               {
@@ -1411,6 +1422,23 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "right",
+                  "front",
+                  "rear"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "View"
           }
         },
         "required": [

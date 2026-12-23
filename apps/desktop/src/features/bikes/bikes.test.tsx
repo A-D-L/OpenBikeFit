@@ -76,7 +76,7 @@ describe("bikes", () => {
     expect(within(oldest).getByText(/Première analyse/)).toBeInTheDocument();
     const analyze = screen.getAllByRole("link", { name: "Analyser une vidéo" });
     expect(analyze.map((l) => l.getAttribute("href"))).toContain(
-      `/analyze?bike=${BIKE_HISTORY.bike.id}`,
+      `/analyses/file?bike=${BIKE_HISTORY.bike.id}`,
     );
   });
 });

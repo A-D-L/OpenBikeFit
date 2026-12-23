@@ -53,7 +53,7 @@ describe("start delay of the reference recording", () => {
         return { status: 200, body: current };
       },
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     const delay = screen.getByLabelText("Délai avant l'enregistrement");
     expect(delay).toHaveValue("10");
     fireEvent.change(delay, { target: { value: "5" } });
@@ -74,7 +74,7 @@ describe("start delay of the reference recording", () => {
       "GET /live": () => ({ status: 200, body: COUNTDOWN }),
       "DELETE /live/record": () => ({ status: 200, body: live(IDLE) }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     fireEvent.click(screen.getByRole("button", { name: "Démarrer" }));
     await screen.findByTestId("countdown");
     fireEvent.keyDown(document.body, { key: " " });
@@ -94,7 +94,7 @@ describe("start delay of the reference recording", () => {
         body: live({ ...IDLE, state: "recording" }),
       }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     fireEvent.click(screen.getByRole("button", { name: "Démarrer" }));
     fireEvent.click(await screen.findByRole("button", { name: "Démarrer maintenant" }));
     await waitFor(() => {

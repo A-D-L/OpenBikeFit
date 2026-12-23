@@ -7,16 +7,32 @@
     "disclaimer": "OpenBikeFit aide à régler un vélo ; il ne remplace pas un avis médical."
   },
   "nav": {
-    "sessions": "Accueil",
-    "analyze": "Analyser une vidéo",
-    "live": "Direct",
+    "home": "Accueil",
+    "analyses": "Analyse",
+    "live": "En direct",
+    "file": "D'un fichier",
     "settings": "Réglages",
     "bikes": "Vélos"
   },
+  "analyses": {
+    "title": "Analyse",
+    "intro": "Filmez-vous en direct ou partez d'une vidéo, puis retrouvez vos résultats ici.",
+    "live": "En direct",
+    "file": "D'un fichier",
+    "inProgress": "En cours",
+    "finished": "Terminées",
+    "liveJob": "Enregistrement en direct",
+    "knee": "Genou",
+    "breadcrumb": "Fil d'Ariane",
+    "views": {
+      "left": "Gauche",
+      "right": "Droite",
+      "front": "Face",
+      "rear": "Dos"
+    }
+  },
   "sessions": {
-    "title": "Analyses",
     "empty": "Aucune analyse pour l'instant. Analysez une vidéo de profil pour commencer.",
-    "new": "Analyser une vidéo",
     "open": "Ouvrir"
   },
   "jobs": {
@@ -27,6 +43,8 @@
     "percent": "{{percent}} %",
     "paused": "En pause à {{percent}} %",
     "stopping": "Arrêt…",
+    "queued": "En attente",
+    "remove": "Retirer",
     "waiting_one": "{{count}} en attente",
     "waiting_other": "{{count}} en attente",
     "pause": "Pause",
@@ -43,7 +61,7 @@
     "dismiss": "Fermer"
   },
   "analyze": {
-    "title": "Analyser une vidéo",
+    "title": "D'un fichier",
     "intro": "Filmez de profil, caméra perpendiculaire au vélo, à hauteur du boîtier de pédalier, pendant au moins 30 secondes de pédalage régulier.",
     "file": "Vidéo",
     "choose": "Choisir un fichier",
@@ -141,13 +159,13 @@
     "check": "Faites le réglage, puis refaites un enregistrement pour vérifier."
   },
   "live": {
-    "title": "Direct",
+    "title": "En direct",
     "indicative": "Valeurs indicatives. Ajustez entre deux séries pour voir l'effet ; les recommandations en mm viennent de la mesure de référence.",
     "source": "Source",
     "webcam": "Webcam",
     "synthetic": "Cycliste de démonstration",
     "start": "Démarrer",
-    "stop": "Arrêter",
+    "stop": "Arrêter le direct",
     "latency": "Latence {{ms}} ms",
     "phone": "Téléphone",
     "profile": "Profil de fit",
@@ -323,11 +341,12 @@
   "home": {
     "title": "Accueil",
     "intro": "Mesurez une position, suivez vos réglages, vérifiez l'effet de chaque changement.",
-    "import": "Importer une vidéo",
-    "live": "Direct",
-    "latest": "Dernière analyse",
-    "openReport": "Voir le rapport →",
-    "noRecommendation": "Fiabilité insuffisante : pas de recommandation pour cette analyse.",
+    "start": {
+      "live": "Analyser en direct",
+      "liveHelp": "Avec votre téléphone ou une webcam",
+      "file": "Analyser un fichier",
+      "fileHelp": "Une vidéo déjà sur cet ordinateur"
+    },
     "ready": "Prêt à filmer",
     "engine": "Moteur {{version}}",
     "acceleration": "Accélération : {{providers}}",
@@ -351,15 +370,7 @@
     "noBike": "Aucun vélo : ajoutez-en un pour suivre vos réglages.",
     "lastMeasure": "Dernière mesure : {{date}}",
     "never": "jamais",
-    "sessions": "Analyses",
-    "noContext": "Sans vélo",
-    "views": {
-      "left": "G",
-      "right": "D",
-      "front": "Face",
-      "rear": "Dos"
-    },
-    "viewsLabel": "Vues filmées : {{views}}"
+    "noContext": "Sans vélo"
   },
   "report": {
     "score": "Fiabilité de la mesure",

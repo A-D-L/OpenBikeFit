@@ -1,5 +1,5 @@
 // The analysis in progress, at the top of every page (issue #58): pause, resume, stop.
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
@@ -7,18 +7,15 @@ import { Link, useLocation } from "react-router";
 import { useEngine } from "../../shared/api/context";
 import type { JobOut } from "../../shared/api/types";
 import { isFinished } from "../../shared/jobs";
+import { JobControls, JobProgress, useJob } from "./JobControls";
+import { ACTIVE_POLL_MS, useJobs } from "./useJobs";
 
-const ACTIVE_POLL_MS = 1000;
-const IDLE_POLL_MS = 3000; // a recording is handed over to the analysis by the engine itself
+const LIST_PATH = "/analyses";
 
 export function AnalysisBar() {
-  const engine = useEngine();
   const queryClient = useQueryClient();
-  const jobs = useQuery({
-    queryKey: ["jobs"],
-    queryFn: engine.jobs,
-    refetchInterval: (q) => (q.state.data?.length ? ACTIVE_POLL_MS : IDLE_POLL_MS),
-  });
+  const { pathname } = useLocation();
+  const jobs = useJobs();
   const current = jobs.data?.[0];
   const currentId = current?.id ?? null;
   // The last job seen, to say how it ended wherever the rider is by then.
@@ -36,6 +33,7 @@ export function AnalysisBar() {
   }, [currentId, queryClient]);
 
   if (current) {
+    if (pathname === LIST_PATH) return null; // the page lists it, with the same buttons
     return <CurrentJob key={current.id} job={current} waiting={(jobs.data?.length ?? 1) - 1} />;
   }
   if (seenId === null) return null;
@@ -52,100 +50,25 @@ export function AnalysisBar() {
 
 function CurrentJob({ job, waiting }: { job: JobOut; waiting: number }) {
   const { t } = useTranslation();
-  const engine = useEngine();
-  const queryClient = useQueryClient();
-  const [confirming, setConfirming] = useState(false);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["jobs"] });
-  const pause = useMutation({ mutationFn: engine.pauseJob, onSettled: refresh });
-  const resume = useMutation({ mutationFn: engine.resumeJob, onSettled: refresh });
-  const cancel = useMutation({ mutationFn: engine.cancelJob, onSettled: refresh });
-
-  const paused = job.status === "paused";
-  const stopping = cancel.isPending || cancel.isSuccess; // it ends after the current frame
-  const percent = Math.round(job.progress * 100);
+  const control = useJob(job);
   const what =
     job.kind === "playback"
       ? t("jobs.playback")
       : job.source === "live"
         ? t("jobs.live")
         : t("jobs.file", { name: job.name ?? "" });
-  const state = stopping
-    ? t("jobs.stopping")
-    : paused
-      ? t("jobs.paused", { percent })
-      : t("jobs.percent", { percent });
-  const lost =
-    job.kind === "playback" ? "playback" : job.source === "live" ? "live" : ("file" as const);
-  const error = pause.error ?? resume.error ?? cancel.error;
-
   return (
     <section className="job-bar" aria-label={t("jobs.label")} data-testid="job-bar">
       <div className="job-bar-row">
         <span>
-          <strong>{what}</strong> <span className="muted metric-sm">{state}</span>
+          <strong>{what}</strong> <span className="muted metric-sm">{control.state}</span>
           {waiting > 0 && (
             <span className="muted"> · {t("jobs.waiting", { count: waiting })}</span>
           )}
         </span>
-        {confirming && !stopping ? (
-          <span className="row" role="alertdialog" aria-label={t("jobs.stop")}>
-            <span>{t(`jobs.confirm.${lost}`)}</span>
-            <button
-              className="danger"
-              onClick={() => {
-                cancel.mutate(job.id);
-              }}
-            >
-              {t("jobs.confirmStop")}
-            </button>
-            <button
-              autoFocus
-              onClick={() => {
-                setConfirming(false);
-              }}
-            >
-              {t("jobs.keep")}
-            </button>
-          </span>
-        ) : (
-          <span className="row">
-            {job.status !== "queued" && (
-              <button
-                disabled={stopping || pause.isPending || resume.isPending}
-                onClick={() => {
-                  (paused ? resume : pause).mutate(job.id);
-                }}
-              >
-                {paused ? t("jobs.resume") : t("jobs.pause")}
-              </button>
-            )}
-            <button
-              className="danger"
-              disabled={stopping}
-              onClick={() => {
-                setConfirming(true);
-              }}
-            >
-              {t("jobs.stop")}
-            </button>
-          </span>
-        )}
+        <JobControls job={job} control={control} />
       </div>
-      <div
-        className={`progress ${paused ? "paused" : ""}`}
-        role="progressbar"
-        aria-label={what}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-      >
-        <div style={{ width: `${String(percent)}%` }} />
-      </div>
-      {error && (
-        <p className="error" role="alert">
-          {t("common.error", { message: error.message })}
-        </p>
-      )}
+      <JobProgress label={what} control={control} />
     </section>
   );
 }

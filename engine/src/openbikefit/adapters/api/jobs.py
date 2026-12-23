@@ -30,6 +30,7 @@ from openbikefit.application.use_cases.analyze_video import (
     AnalyzeVideoRequest,
 )
 from openbikefit.application.use_cases.playback import PreparePlayback
+from openbikefit.domain.entities import View
 from openbikefit.domain.errors import (
     CancelledByRiderError,
     ConflictError,
@@ -58,6 +59,8 @@ class Job:
     kind: Kind = "analysis"
     source: Source | None = None  # what an analysis reads
     name: str | None = None  # name of an imported file
+    view: View | None = None
+    bike_id: str | None = None
     progress: float = 0.0
     error: str | None = None
     session_id: str | None = None
@@ -125,6 +128,8 @@ class JobManager:
             status="queued",
             source="live" if live else "file",
             name=None if live else request.video_path.name,
+            view=request.view,
+            bike_id=request.bike_id,
         )
         return self._queue(job, work, discard)
 
