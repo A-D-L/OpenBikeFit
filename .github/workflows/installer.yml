@@ -1,7 +1,8 @@
 name: Windows installer (test build)
 
 # Builds the Windows installer as a CI artifact, for testing on a real machine. Nothing is
-# published: no tag, no release. Runs on demand, or on a pull request labelled "installer".
+# published: no tag, no release. Runs on every merge into dev, on demand, or on a pull request
+# labelled "installer".
 # The installer carries the Python engine (issue #29): a standalone CPython with the locked
 # dependencies and onnxruntime-directml, which runs on any DirectX 12 GPU and falls back to the
 # CPU. Nothing to install or configure on the user's machine. Test builds only: PyAV ships
@@ -10,6 +11,8 @@ name: Windows installer (test build)
 # once, so scripts/try-latest.cmd can run a build without installing it (issue #45).
 
 on:
+  push:
+    branches: [dev]
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
@@ -24,7 +27,7 @@ concurrency:
 jobs:
   windows:
     name: Build Windows installer
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'installer')
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'installer')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
