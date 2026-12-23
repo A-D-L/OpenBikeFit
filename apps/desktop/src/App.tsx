@@ -1,33 +1,54 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { createMemoryRouter, NavLink, Outlet, RouterProvider, type RouteObject } from "react-router";
+import { createMemoryRouter, NavLink, Outlet, RouterProvider, type RouteObject, useLocation } from "react-router";
 
+import { AnalysesPage } from "./features/analyses/AnalysesPage";
 import { AnalyzePage } from "./features/analyze/AnalyzePage";
 import { BikePage } from "./features/bikes/BikePage";
 import { BikesPage } from "./features/bikes/BikesPage";
+import { HomePage } from "./features/home/HomePage";
 import { AnalysisBar } from "./features/jobs/AnalysisBar";
 import { LivePage } from "./features/live/LivePage";
 import { SessionPage } from "./features/session/SessionPage";
-import { SessionsPage } from "./features/sessions/SessionsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { WelcomePage } from "./features/welcome/WelcomePage";
 import type { EngineClient } from "./shared/api/client";
 import { EngineProvider, useEngineState } from "./shared/api/context";
 
+const subLink = ({ isActive }: { isActive: boolean }) => (isActive ? "sub active" : "sub");
+
 function Shell() {
   const { t } = useTranslation();
   const engine = useEngineState();
+  const { pathname } = useLocation();
+  // A report is one of the analyses; a sub-page keeps its parent readable in the menu.
+  const analyses = pathname.startsWith("/sessions/")
+    ? "active"
+    : pathname.startsWith("/analyses/")
+      ? "open"
+      : "";
   return (
     <div className="layout">
       <nav className="sidebar" aria-label="Navigation">
         <div className="brand">{t("app.name")}</div>
         <NavLink to="/" end>
-          {t("nav.sessions")}
+          {t("nav.home")}
         </NavLink>
-        <NavLink to="/analyze">{t("nav.analyze")}</NavLink>
+        <NavLink
+          to="/analyses"
+          end
+          className={({ isActive }) => (isActive ? "active" : analyses)}
+        >
+          {t("nav.analyses")}
+        </NavLink>
+        <NavLink to="/analyses/live" className={subLink}>
+          {t("nav.live")}
+        </NavLink>
+        <NavLink to="/analyses/file" className={subLink}>
+          {t("nav.file")}
+        </NavLink>
         <NavLink to="/bikes">{t("nav.bikes")}</NavLink>
-        <NavLink to="/live">{t("nav.live")}</NavLink>
         <NavLink to="/settings">{t("nav.settings")}</NavLink>
         <p className="disclaimer">{t("app.disclaimer")}</p>
       </nav>
@@ -54,12 +75,13 @@ export const routes: RouteObject[] = [
   {
     element: <Shell />,
     children: [
-      { index: true, element: <SessionsPage /> },
-      { path: "analyze", element: <AnalyzePage /> },
+      { index: true, element: <HomePage /> },
+      { path: "analyses", element: <AnalysesPage /> },
+      { path: "analyses/live", element: <LivePage /> },
+      { path: "analyses/file", element: <AnalyzePage /> },
       { path: "sessions/:sessionId", element: <SessionPage /> },
       { path: "bikes", element: <BikesPage /> },
       { path: "bikes/:bikeId", element: <BikePage /> },
-      { path: "live", element: <LivePage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "welcome", element: <WelcomePage /> },
     ],

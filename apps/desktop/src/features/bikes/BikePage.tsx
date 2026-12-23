@@ -67,10 +67,10 @@ export function BikePage() {
             <h1>{h.bike.name}</h1>
             <p className="muted">{t("bikes.intro")}</p>
             <div className="row">
-              <Link className="button primary" to={`/analyze?bike=${h.bike.id}`}>
+              <Link className="button primary" to={`/analyses/file?bike=${h.bike.id}`}>
                 {t("bike.analyze")}
               </Link>
-              <Link className="button" to={`/live?bike=${h.bike.id}`}>
+              <Link className="button" to={`/analyses/live?bike=${h.bike.id}`}>
                 {t("bike.live")}
               </Link>
             </div>

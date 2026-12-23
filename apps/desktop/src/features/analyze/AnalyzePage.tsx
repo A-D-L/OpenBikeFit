@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -7,12 +7,11 @@ import { useEngine } from "../../shared/api/context";
 import { isTauri } from "../../shared/api/engine";
 import type { AnalyzeRequest } from "../../shared/api/types";
 import { formatNumber } from "../../shared/format";
-import { isFinished } from "../../shared/jobs";
+import { Breadcrumb } from "../../shared/ui/Breadcrumb";
 import { defaultBikeId } from "../bikes/bikes";
 import { BikeSelect } from "../bikes/BikeSelect";
 import { CalibrationPanel } from "../calibration/CalibrationPanel";
 
-const JOB_POLL_MS = 400;
 const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "avi", "mkv", "webm"];
 
 async function pickVideo(): Promise<string | null> {
@@ -54,29 +53,15 @@ export function AnalyzePage() {
   const [profileId, setProfileId] = useState("road-endurance");
   const [scale, setScale] = useState("");
   const [keepVideo, setKeepVideo] = useState(true);
-  const [jobId, setJobId] = useState<string | null>(null);
 
   const start = useMutation({
     mutationFn: (body: AnalyzeRequest) => engine.analyze(body),
-    onSuccess: (job) => {
-      setJobId(job.id);
-      void queryClient.invalidateQueries({ queryKey: ["jobs"] });
+    // The Analyse page follows it from here: the form is free for another video.
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      await navigate("/analyses");
     },
   });
-  const job = useQuery({
-    queryKey: ["job", jobId],
-    queryFn: () => engine.job(jobId ?? ""),
-    enabled: jobId !== null,
-    refetchInterval: (q) => (isFinished(q.state.data?.status) ? false : JOB_POLL_MS),
-  });
-
-  useEffect(() => {
-    const done = job.data;
-    if (done?.status === "done" && done.session_id) {
-      void queryClient.invalidateQueries({ queryKey: ["sessions"] });
-      void navigate(`/sessions/${done.session_id}`);
-    }
-  }, [job.data, navigate, queryClient]);
 
   const submit = (e: { preventDefault: () => void }) => {
     e.preventDefault();
@@ -93,14 +78,13 @@ export function AnalyzePage() {
     });
   };
 
-  const running = jobId !== null && !isFinished(job.data?.status);
-  const percent = Math.round((job.data?.progress ?? 0) * 100);
-  const error = start.error?.message ?? (job.data?.status === "failed" ? job.data.error : null);
-
   return (
     <form className="stack" onSubmit={submit} style={{ maxWidth: 640 }}>
-      <h1>{t("analyze.title")}</h1>
-      <p className="muted">{t("analyze.intro")}</p>
+      <header className="page-header">
+        <Breadcrumb here={t("analyze.title")} />
+        <h1>{t("analyze.title")}</h1>
+        <p className="muted">{t("analyze.intro")}</p>
+      </header>
       {sessionId && <p className="card">{t("analyze.addingTo")}</p>}
 
       <label>
@@ -218,22 +202,14 @@ export function AnalyzePage() {
       </label>
 
       <div>
-        <button className="primary" type="submit" disabled={running || videoPath === ""}>
+        <button className="primary" type="submit" disabled={start.isPending || videoPath === ""}>
           {t("analyze.start")}
         </button>
       </div>
 
-      {running && (
-        <div className="stack" aria-live="polite">
-          <span>{t("analyze.running", { percent })}</span>
-          <div className="progress">
-            <div style={{ width: `${percent}%` }} />
-          </div>
-        </div>
-      )}
-      {error && (
+      {start.error && (
         <p className="error" role="alert">
-          {t("analyze.failed", { error })}
+          {t("analyze.failed", { error: start.error.message })}
         </p>
       )}
     </form>

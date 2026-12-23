@@ -60,7 +60,7 @@ describe("phone pairing", () => {
       "GET /pairing": () => ({ status: 200, body: { state: "idle" } }),
       "POST /pairing": () => ({ status: 200, body: WAITING }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     pickPhone();
     const card = await screen.findByTestId("pairing");
     expect(screen.getByRole("button", { name: "Démarrer" })).toBeDisabled();
@@ -84,13 +84,13 @@ describe("phone pairing", () => {
         body: { running: true, source: "phone", captured: 0, processed: 0, dropped: 0, errors: 0 },
       }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     pickPhone();
     expect(await screen.findByText(/Téléphone connecté/)).toBeInTheDocument();
     const start = screen.getByRole("button", { name: "Démarrer" });
     expect(start).toBeEnabled();
     fireEvent.click(start);
-    await screen.findByRole("button", { name: "Arrêter" });
+    await screen.findByRole("button", { name: "Arrêter le direct" });
     expect(calls.find((c) => c.path === "/live/start")?.body).toEqual({
       source: "phone",
       profile_id: "road-endurance",
@@ -101,7 +101,7 @@ describe("phone pairing", () => {
     const { client } = fakeEngine({
       "GET /pairing": () => ({ status: 200, body: { state: "idle", error: "unavailable" } }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     pickPhone();
     expect(await screen.findByText(/n'est pas configuré/)).toBeInTheDocument();
   });
@@ -113,7 +113,7 @@ describe("phone pairing", () => {
         body: { state: "failed", error: "relay_unreachable" },
       }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     pickPhone();
     expect(await screen.findByRole("alert")).toHaveTextContent("relais de jumelage");
     expect(screen.getByText(/importez la vidéo/)).toBeInTheDocument();
@@ -121,7 +121,7 @@ describe("phone pairing", () => {
 
   it("says the video never goes through the Internet", async () => {
     const { client } = fakeEngine();
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     pickPhone();
     expect(await screen.findByText(/ne passe jamais par Internet/)).toBeInTheDocument();
   });
@@ -133,7 +133,7 @@ describe("phone pairing", () => {
         body: { state: "connected", width: 1280, height: 720, fps: 3.7 },
       }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     pickPhone();
     expect(await screen.findByTestId("pairing-received")).toHaveTextContent(
       "1280×720 · 4 images/s",
@@ -148,7 +148,7 @@ describe("phone pairing", () => {
         body: { state: "connected", width: 1280, height: 720, fps: 29.8 },
       }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     pickPhone();
     expect(await screen.findByTestId("pairing-received")).toHaveTextContent("30 images/s");
     expect(screen.queryByRole("alert")).toBeNull();
@@ -157,7 +157,7 @@ describe("phone pairing", () => {
   describe("level measured by the phone (issue #46)", () => {
     function levelLine(pairing: PairingOut): Promise<HTMLElement> {
       const { client } = fakeEngine({ "GET /pairing": () => ({ status: 200, body: pairing }) });
-      render(<App client={client} initialPath="/live" />);
+      render(<App client={client} initialPath="/analyses/live" />);
       pickPhone();
       return screen.findByTestId("pairing-motion");
     }
@@ -188,7 +188,7 @@ describe("phone pairing", () => {
 
     it("says nothing for an engine that does not report it", async () => {
       const { client } = fakeEngine({ "GET /pairing": () => ({ status: 200, body: CONNECTED }) });
-      render(<App client={client} initialPath="/live" />);
+      render(<App client={client} initialPath="/analyses/live" />);
       expect(await screen.findByTestId("pairing-received")).toBeInTheDocument();
       expect(screen.queryByTestId("pairing-motion")).toBeNull();
     });
@@ -196,7 +196,7 @@ describe("phone pairing", () => {
 
   it("keeps the phone selected when it is already connected", async () => {
     const { client } = fakeEngine({ "GET /pairing": () => ({ status: 200, body: CONNECTED }) });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     expect(await screen.findByText(/Téléphone connecté/)).toBeInTheDocument();
     expect(screen.getByLabelText("Source")).toHaveValue("phone");
     expect(screen.getByRole("button", { name: "Démarrer" })).toBeEnabled();
@@ -208,7 +208,7 @@ describe("phone pairing", () => {
       "GET /pairing": () => ({ status: 200, body: CONNECTED }),
       "DELETE /pairing": () => ({ status: 200, body: { state: "closed" } }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     const disconnect = await screen.findByRole("button", { name: "Déconnecter le téléphone" });
     fireEvent.click(disconnect);
     expect(confirm).toHaveBeenCalledTimes(1);
@@ -227,7 +227,7 @@ describe("phone pairing", () => {
       "POST /live/start": () => ({ status: 200, body: live(true, RECORDING) }),
       "GET /live": () => ({ status: 200, body: live(true, RECORDING) }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     await screen.findByText(/Téléphone connecté/);
     fireEvent.click(screen.getByRole("button", { name: "Démarrer" }));
     const disconnect = screen.getByRole("button", { name: "Déconnecter le téléphone" });
@@ -242,7 +242,7 @@ describe("phone pairing", () => {
       "GET /pairing": () => ({ status: 200, body: WAITING }),
       "DELETE /pairing": () => ({ status: 200, body: { state: "closed" } }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     pickPhone();
     fireEvent.click(await screen.findByRole("button", { name: "Annuler le jumelage" }));
     await waitFor(() => {
@@ -254,7 +254,7 @@ describe("phone pairing", () => {
 
   it.each(LOST)("explains that the phone was lost ($state)", async (lost) => {
     const { client } = fakeEngine({ "GET /pairing": () => ({ status: 200, body: lost }) });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     pickPhone();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "La liaison avec le téléphone s'est arrêtée",
@@ -266,7 +266,7 @@ describe("phone pairing", () => {
     const { client } = fakeEngine({
       "GET /pairing": () => ({ status: 200, body: { state: "failed", error: "connection_failed" } }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     pickPhone();
     expect(await screen.findByText("La connexion a échoué.")).toBeInTheDocument();
     expect(screen.queryByText(/s'est arrêtée/)).toBeNull();
@@ -282,10 +282,10 @@ describe("phone pairing", () => {
       "POST /live/start": () => ({ status: 200, body: live(true) }),
       "POST /live/stop": () => ({ status: 200, body: live(false) }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     await screen.findByText(/Téléphone connecté/);
     fireEvent.click(screen.getByRole("button", { name: "Démarrer" }));
-    await screen.findByRole("button", { name: "Arrêter" });
+    await screen.findByRole("button", { name: "Arrêter le direct" });
     lost = true; // noticed at the next poll (CONNECTED_POLL_MS)
     expect(
       await screen.findByText(/liaison avec le téléphone s'est arrêtée/, {}, { timeout: 5000 }),
@@ -307,7 +307,7 @@ describe("phone pairing", () => {
         },
       }),
     });
-    render(<App client={client} initialPath="/live" />);
+    render(<App client={client} initialPath="/analyses/live" />);
     await screen.findByText(/Téléphone connecté/);
     fireEvent.click(screen.getByRole("button", { name: "Démarrer" }));
     expect(await screen.findByText(/Le téléphone n'est plus connecté/)).toBeInTheDocument();

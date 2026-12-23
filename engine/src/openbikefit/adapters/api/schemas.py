@@ -274,6 +274,8 @@ class JobOut(Model):
     kind: Literal["analysis", "playback"]
     source: Literal["live", "file"] | None = None  # what an analysis reads
     name: str | None = None  # name of an imported file
+    view: ViewName | None = None
+    bike_id: str | None = None
     error: str | None = None
     session_id: str | None = None
     capture_id: str | None = None

@@ -5,17 +5,31 @@ import { parseScale } from "./features/analyze/AnalyzePage";
 import { ACCELERATION, BIKES, fakeEngine, SESSION } from "./test/fakeEngine";
 
 describe("App", () => {
-  it("shows the home screen and opens the latest report", async () => {
+  it("starts from the home screen, which leaves the analyses to their page", async () => {
     const { client } = fakeEngine();
     render(<App client={client} />);
     expect(await screen.findByRole("heading", { name: "Accueil" })).toBeInTheDocument();
-    const latest = await screen.findByTestId("latest");
-    expect(latest).toHaveTextContent("Route");
-    expect(latest).toHaveTextContent(/Analyse \d{4}-\d\d-\d\d \d\d:\d\d/);
     expect(await screen.findByTestId("ready")).toHaveTextContent("Moteur 0.1.0");
     expect(screen.getByTestId("ready")).toHaveTextContent("Téléphone non jumelé");
     expect(screen.getByTestId("home-bikes")).toHaveTextContent("Route");
-    fireEvent.click(screen.getByRole("link", { name: "Voir le rapport →" }));
+    expect(screen.queryByRole("link", { name: /Ouvrir/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Analyser un fichier/ })).toHaveAttribute(
+      "href",
+      "/analyses/file",
+    );
+    fireEvent.click(screen.getByRole("link", { name: /Analyser en direct/ }));
+    expect(await screen.findByRole("heading", { name: "En direct" })).toBeInTheDocument();
+  });
+
+  it("opens a report from the Analyse page", async () => {
+    const { client } = fakeEngine();
+    render(<App client={client} />);
+    fireEvent.click(await screen.findByRole("link", { name: "Analyse" }));
+    expect(await screen.findByRole("heading", { name: "Analyse" })).toBeInTheDocument();
+    const list = await screen.findByTestId("analyses");
+    expect(list).toHaveTextContent("Route");
+    expect(list).toHaveTextContent(/Analyse \d{4}-\d\d-\d\d \d\d:\d\d/);
+    fireEvent.click(screen.getAllByRole("link", { name: /Ouvrir/ })[0] as HTMLElement);
 
     expect(await screen.findByRole("button", { name: "Renommer" })).toBeInTheDocument();
     expect(screen.getByTestId("report-context")).toHaveTextContent("Route · Gauche");
@@ -79,21 +93,17 @@ describe("App", () => {
     expect(screen.getByText(/Vidéo supprimée/)).toBeInTheDocument();
   });
 
-  it("starts an analysis and follows the job to the session", async () => {
-    let polls = 0;
+  it("starts an analysis, then shows it in progress on the Analyse page", async () => {
+    let jobs: unknown[] = [];
+    const job = { id: "j1", status: "running", progress: 0.5, kind: "analysis" };
     const { client, calls } = fakeEngine({
-      "POST /analyses": () => ({ status: 202, body: { id: "j1", status: "queued", progress: 0 } }),
-      "GET /jobs/j1": () => {
-        polls++;
-        return polls < 2
-          ? { status: 200, body: { id: "j1", status: "running", progress: 0.5 } }
-          : {
-              status: 200,
-              body: { id: "j1", status: "done", progress: 1, session_id: SESSION.session.id },
-            };
+      "GET /jobs": () => ({ status: 200, body: jobs }),
+      "POST /analyses": () => {
+        jobs = [{ ...job, source: "file", name: "profil.mp4", view: "left", bike_id: BIKES[0]?.id }];
+        return { status: 202, body: { ...job, status: "queued", progress: 0 } };
       },
     });
-    render(<App client={client} initialPath="/analyze" />);
+    render(<App client={client} initialPath="/analyses/file" />);
     // The bike of the newest analysis is preselected: the new one is added to it.
     const bike = BIKES[0]?.id;
     await waitFor(() => {
@@ -104,7 +114,10 @@ describe("App", () => {
     });
     fireEvent.change(screen.getByLabelText(/Échelle/), { target: { value: "0,5" } });
     fireEvent.click(screen.getByRole("button", { name: "Lancer l'analyse" }));
-    expect(await screen.findByText("Fiabilité de la mesure", {}, { timeout: 3000 })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Analyse" })).toBeInTheDocument();
+    const row = await screen.findByTestId("job-row");
+    expect(row).toHaveTextContent("profil.mp4");
+    expect(row).toHaveTextContent("Route · Gauche · 50 %");
     const post = calls.find((c) => c.method === "POST");
     expect(post?.body).toMatchObject({
       video_path: "C:/videos/profil.mp4",
@@ -121,7 +134,7 @@ describe("App", () => {
       "GET /bikes": () => ({ status: 200, body: [...BIKES, gravel] }),
       "POST /analyses": () => ({ status: 202, body: { id: "j1", status: "queued", progress: 0 } }),
     });
-    render(<App client={client} initialPath="/analyze?bike=gravel" />);
+    render(<App client={client} initialPath="/analyses/file?bike=gravel" />);
     const select = screen.getByLabelText(/Vélo \(facultatif\)/);
     await waitFor(() => {
       expect(select).toHaveValue("gravel");
@@ -140,7 +153,7 @@ describe("App", () => {
     const { client, calls } = fakeEngine({
       "POST /analyses": () => ({ status: 202, body: { id: "j1", status: "queued", progress: 0 } }),
     });
-    render(<App client={client} initialPath={`/analyze?session=${SESSION.session.id}`} />);
+    render(<App client={client} initialPath={`/analyses/file?session=${SESSION.session.id}`} />);
     fireEvent.change(await screen.findByPlaceholderText("Chemin complet de la vidéo"), {
       target: { value: "C:/videos/droite.mp4" },
     });

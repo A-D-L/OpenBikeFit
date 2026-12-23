@@ -104,6 +104,33 @@ describe("AnalysisBar", () => {
     expect(screen.queryByTestId("job-bar")).not.toBeInTheDocument();
   });
 
+  it("leaves the job to the Analyse page, which lists it with the same buttons", async () => {
+    const { client, state, calls } = engineWith([
+      { ...LIVE, view: "left" },
+      { ...FILE, status: "queued", progress: 0, view: "right" },
+    ]);
+    render(<App client={client} initialPath="/analyses" />);
+    const [current, waiting] = await screen.findAllByTestId("job-row");
+    expect(screen.queryByTestId("job-bar")).not.toBeInTheDocument();
+    expect(current).toHaveTextContent("Enregistrement en direct");
+    expect(current).toHaveTextContent("Gauche · 42 %");
+    expect(waiting).toHaveTextContent("sortie.mp4");
+    expect(waiting).toHaveTextContent("Droite · En attente");
+    // A waiting file loses nothing: removed without asking.
+    fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
+    await waitFor(() => {
+      expect(calls.some((c) => c.path === "/jobs/j2/cancel")).toBe(true);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(await screen.findByText("En pause à 42 %")).toBeInTheDocument();
+    // How it ended is still said here.
+    state.ended = { ...LIVE, status: "failed", error: "no rider" };
+    state.jobs = [];
+    expect(
+      await screen.findByText("L'analyse a échoué : no rider", {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+  });
+
   it("says why an analysis failed", async () => {
     const { client, state } = engineWith([LIVE]);
     render(<App client={client} initialPath="/bikes" />);

@@ -8,6 +8,7 @@ import { useEngine } from "../../shared/api/context";
 import type { LiveStatusOut } from "../../shared/api/types";
 import { subscribeEvents, subscribePreview, type PreviewFrame } from "../../shared/api/ws";
 import { drawSkeleton, fitContain, jointAngle, KP, toPoint } from "../../shared/overlay/skeleton";
+import { Breadcrumb } from "../../shared/ui/Breadcrumb";
 import { defaultBikeId } from "../bikes/bikes";
 import { BikeSelect } from "../bikes/BikeSelect";
 import { BikeMode } from "./BikeMode";
@@ -215,117 +216,89 @@ export function LivePage() {
   return (
     <div className="stack">
       <header className="page-header">
+        <Breadcrumb here={t("live.title")} />
         <h1>{t("live.title")}</h1>
         <p className="muted">{t("live.indicative")}</p>
-        <div className="row">
-          <label className="inline">
-            {t("live.source")}
-            <select
-              value={source}
-              disabled={running}
-              onChange={(e) => {
-                sourceTouched.current = true;
-                setSource(e.target.value as Source);
-              }}
-            >
-              <option value="webcam:0">{t("live.webcam")}</option>
-              <option value="phone">{t("live.phone")}</option>
-              <option value="synthetic">{t("live.synthetic")}</option>
-            </select>
-          </label>
-          <label className="inline">
-            {t("live.profile")}
-            <select
-              value={profileId}
-              disabled={running}
-              onChange={(e) => {
-                setProfileId(e.target.value);
-              }}
-            >
-              {(profiles.data?.length
-                ? profiles.data
-                : [{ id: DEFAULT_PROFILE, name: DEFAULT_PROFILE }]
-              ).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="inline">
-            {t("recording.view")}
-            <select
-              value={view}
-              disabled={isActive(recState)}
-              onChange={(e) => {
-                setView(e.target.value as "left" | "right");
-              }}
-            >
-              <option value="left">{t("analyze.left")}</option>
-              <option value="right">{t("analyze.right")}</option>
-            </select>
-          </label>
-          <label className="inline">
-            {t("analysis.bike")}
-            <BikeSelect
-              bikes={bikes.data ?? []}
-              value={bikeId}
-              disabled={isActive(recState)}
-              onChange={setPickedBike}
-            />
-          </label>
-          <label className="inline">
-            {t("recording.delay")}
-            <select
-              value={startDelay}
-              disabled={isActive(recState)}
-              onChange={(e) => {
-                const seconds = Number(e.target.value);
-                setStartDelay(seconds);
-                saveStartDelay(seconds);
-                e.currentTarget.blur(); // so that the next Space press arms the recording
-              }}
-            >
-              {START_DELAY_OPTIONS.map((seconds) => (
-                <option key={seconds} value={seconds}>
-                  {seconds === 0
-                    ? t("recording.delayNone")
-                    : t("recording.delayOption", { seconds })}
-                </option>
-              ))}
-            </select>
-          </label>
-          {running ? (
-            <>
-              <button
-                className="primary"
-                onClick={() => {
-                  setBikeMode(true);
-                }}
-              >
-                {t("live.bikeMode")}
-              </button>
-              <button
-                onClick={() => {
-                  stop.mutate();
-                }}
-              >
-                {t("live.stop")}
-              </button>
-            </>
-          ) : (
-            <button
-              className="primary"
-              disabled={source === "phone" && !phoneReady}
-              onClick={() => {
-                start.mutate();
-              }}
-            >
-              {t("live.start")}
-            </button>
-          )}
-        </div>
       </header>
+      <div className="field-grid">
+        <label>
+          {t("live.source")}
+          <select
+            value={source}
+            disabled={running}
+            onChange={(e) => {
+              sourceTouched.current = true;
+              setSource(e.target.value as Source);
+            }}
+          >
+            <option value="webcam:0">{t("live.webcam")}</option>
+            <option value="phone">{t("live.phone")}</option>
+            <option value="synthetic">{t("live.synthetic")}</option>
+          </select>
+        </label>
+        <label>
+          {t("live.profile")}
+          <select
+            value={profileId}
+            disabled={running}
+            onChange={(e) => {
+              setProfileId(e.target.value);
+            }}
+          >
+            {(profiles.data?.length
+              ? profiles.data
+              : [{ id: DEFAULT_PROFILE, name: DEFAULT_PROFILE }]
+            ).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t("recording.view")}
+          <select
+            value={view}
+            disabled={isActive(recState)}
+            onChange={(e) => {
+              setView(e.target.value as "left" | "right");
+            }}
+          >
+            <option value="left">{t("analyze.left")}</option>
+            <option value="right">{t("analyze.right")}</option>
+          </select>
+        </label>
+        <label>
+          {t("analysis.bike")}
+          <BikeSelect
+            bikes={bikes.data ?? []}
+            value={bikeId}
+            disabled={isActive(recState)}
+            onChange={setPickedBike}
+          />
+        </label>
+        <label>
+          {t("recording.delay")}
+          <select
+            value={startDelay}
+            disabled={isActive(recState)}
+            onChange={(e) => {
+              const seconds = Number(e.target.value);
+              setStartDelay(seconds);
+              saveStartDelay(seconds);
+              e.currentTarget.blur(); // so that the next Space press arms the recording
+            }}
+          >
+            {START_DELAY_OPTIONS.map((seconds) => (
+              <option key={seconds} value={seconds}>
+                {seconds === 0
+                  ? t("recording.delayNone")
+                  : t("recording.delayOption", { seconds })}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {liveError && (
         <p className="error" role="alert">
           {liveError instanceof ApiError && liveError.code === "phone_not_connected"
@@ -333,13 +306,43 @@ export function LivePage() {
             : t("common.error", { message: liveError.message })}
         </p>
       )}
-      {running && (
-        <RecordingPanel
-          recording={rec.recording}
-          job={rec.job}
-          actions={actions}
-          startDelay={startDelay}
-        />
+      {running ? (
+        <div className="record-row">
+          <RecordingPanel
+            recording={rec.recording}
+            job={rec.job}
+            actions={actions}
+            startDelay={startDelay}
+          />
+          <div className="row">
+            <button
+              onClick={() => {
+                setBikeMode(true);
+              }}
+            >
+              {t("live.bikeMode")}
+            </button>
+            <button
+              onClick={() => {
+                stop.mutate();
+              }}
+            >
+              {t("live.stop")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <button
+            className="primary"
+            disabled={source === "phone" && !phoneReady}
+            onClick={() => {
+              start.mutate();
+            }}
+          >
+            {t("live.start")}
+          </button>
+        </div>
       )}
       {source === "phone" && <PhonePairing locked={isActive(recState)} />}
       <div className="live-grid">

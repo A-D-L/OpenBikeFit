@@ -60,7 +60,7 @@ export function WelcomePage() {
         <Link className="button primary" to="/bikes" onClick={markWelcomed}>
           {t("welcome.addBike")}
         </Link>
-        <Link className="button" to="/analyze" onClick={markWelcomed}>
+        <Link className="button" to="/analyses/file" onClick={markWelcomed}>
           {t("welcome.import")}
         </Link>
         <Link to="/" onClick={markWelcomed}>

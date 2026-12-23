@@ -356,7 +356,7 @@ export function SessionPage() {
     mutationFn: () => engine.deleteSession(sessionId),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["sessions"] });
-      await navigate("/");
+      await navigate("/analyses");
     },
   });
   const exportSession = useMutation({
@@ -389,7 +389,7 @@ export function SessionPage() {
                 {!(views.has("left") && views.has("right")) && (
                   <Link
                     className="button"
-                    to={`/analyze?session=${sessionId}&view=${otherSide}`}
+                    to={`/analyses/file?session=${sessionId}&view=${otherSide}`}
                   >
                     {t("session.addSide")}
                   </Link>
