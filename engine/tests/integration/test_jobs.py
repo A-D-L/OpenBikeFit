@@ -134,7 +134,7 @@ def test_a_stopped_analysis_leaves_nothing(tmp_path: Path, full_video: Path, liv
         Config(
             data_dir=tmp_path / "data",
             models_dir=tmp_path / "models",
-            manifest=None,
+            manifest=tmp_path / "none.json",
             simulated=True,
         ),
         "s",
