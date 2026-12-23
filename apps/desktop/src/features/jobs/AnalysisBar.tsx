@@ -61,7 +61,7 @@ function CurrentJob({ job, waiting }: { job: JobOut; waiting: number }) {
     <section className="job-bar" aria-label={t("jobs.label")} data-testid="job-bar">
       <div className="job-bar-row">
         <span>
-          <strong>{what}</strong> <span className="muted metric-sm">{control.state}</span>
+          <strong>{what}</strong> <span className="muted job-state">{control.state}</span>
           {waiting > 0 && (
             <span className="muted"> · {t("jobs.waiting", { count: waiting })}</span>
           )}

@@ -334,7 +334,11 @@ label.inline {
 }
 
 ul.plain > .job-row {
-  padding: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.job-state {
+  font-variant-numeric: tabular-nums;
 }
 
 .job-row .progress {

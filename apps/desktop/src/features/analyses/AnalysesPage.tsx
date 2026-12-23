@@ -34,7 +34,7 @@ function JobRow({ job, bikes }: { job: JobOut; bikes: BikeOut[] }) {
           <br />
           <span className="muted">
             {context.map((c) => `${String(c)} · `).join("")}
-            <span className="metric-sm">{control.state}</span>
+            <span className="job-state">{control.state}</span>
           </span>
         </span>
         <JobControls job={job} control={control} />
