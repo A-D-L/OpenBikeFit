@@ -101,6 +101,11 @@ export class EngineClient {
   track = (id: string) => this.request<TrackOut>("GET", `/tracks/${enc(id)}`);
   analyze = (body: AnalyzeRequest) => this.request<JobOut>("POST", "/analyses", body);
   job = (id: string) => this.request<JobOut>("GET", `/jobs/${enc(id)}`);
+  /** Jobs running, paused or waiting, the current one first (issue #58). */
+  jobs = () => this.request<JobOut[]>("GET", "/jobs");
+  pauseJob = (id: string) => this.request<JobOut>("POST", `/jobs/${enc(id)}/pause`);
+  resumeJob = (id: string) => this.request<JobOut>("POST", `/jobs/${enc(id)}/resume`);
+  cancelJob = (id: string) => this.request<JobOut>("POST", `/jobs/${enc(id)}/cancel`);
   storage = () => this.request<StorageOut>("GET", "/storage");
   agent = () => this.request<AgentOut>("GET", "/agent");
   /** Where inference runs, and whether the analysis fell back to the CPU (issue #47). */

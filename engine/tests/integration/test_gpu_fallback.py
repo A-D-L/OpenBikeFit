@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from openbikefit import simulation as sim
 from openbikefit.adapters.api.hub import Hub
-from openbikefit.adapters.api.jobs import JobManager
+from openbikefit.adapters.api.jobs import Job, JobManager
 from openbikefit.adapters.api.schemas import EventMessage, JobProgressEvent
 from openbikefit.adapters.capture.sources import VideoFileSource
 from openbikefit.adapters.inference.fake import SimulatedPoseProcessor
@@ -172,7 +172,7 @@ def test_progress_going_back_to_zero_is_published() -> None:
             progress(p)
         return "session", "capture"
 
-    job = jobs._queue(work, "analysis")
+    job = jobs._queue(Job("job", "queued"), work)
     jobs._pool.shutdown(wait=True)
     assert jobs.get(job.id).status == "done"
     progress = [e.payload.progress for e in events.items if isinstance(e, JobProgressEvent)]

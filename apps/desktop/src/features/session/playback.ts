@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import { useEngine } from "../../shared/api/context";
+import { isFinished } from "../../shared/jobs";
 
 const POLL_MS = 500;
 /** Playback speeds offered; fitters study the pedal stroke slowly. */
@@ -20,14 +21,13 @@ export function usePreparePlayback(captureId: string) {
     queryKey: ["job", jobId],
     queryFn: () => engine.job(jobId ?? ""),
     enabled: jobId !== null,
-    refetchInterval: (q) =>
-      q.state.data?.status === "done" || q.state.data?.status === "failed" ? false : POLL_MS,
+    refetchInterval: (q) => (isFinished(q.state.data?.status) ? false : POLL_MS),
   });
   const status = job.data?.status;
   useEffect(() => {
     if (status === "done") void queryClient.invalidateQueries({ queryKey: ["session"] });
   }, [status, queryClient]);
-  const running = prepare.isPending || status === "queued" || status === "running";
+  const running = prepare.isPending || (status !== undefined && !isFinished(status));
   const error = prepare.error?.message ?? (status === "failed" ? (job.data?.error ?? "") : null);
   const start = () => {
     prepare.mutate();

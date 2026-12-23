@@ -127,6 +127,18 @@ export function RecordingPanel({
     );
   }
 
+  if (job?.status === "cancelled") {
+    return (
+      <section className="card stack" data-testid="recording" aria-live="polite">
+        <h2>{t("recording.cancelledTitle")}</h2>
+        <p className="muted">{t("recording.cancelledHelp")}</p>
+        <div className="row">
+          <button onClick={actions.onArm}>{t("recording.again")}</button>
+        </div>
+      </section>
+    );
+  }
+
   // Submitted: the reference analysis (FP32, every frame) runs as a job.
   const progress = job?.progress ?? 0;
   const done = job?.status === "done";
@@ -159,7 +171,9 @@ export function RecordingPanel({
           </Link>
         ) : (
           <span className="muted">
-            {t("analyze.running", { percent: Math.round(progress * 100) })}
+            {t(job?.status === "paused" ? "jobs.paused" : "analyze.running", {
+              percent: Math.round(progress * 100),
+            })}
           </span>
         )}
         <button onClick={actions.onArm}>{t("recording.again")}</button>

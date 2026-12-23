@@ -7,6 +7,7 @@ import { useEngine } from "../../shared/api/context";
 import { isTauri } from "../../shared/api/engine";
 import type { AnalyzeRequest } from "../../shared/api/types";
 import { formatNumber } from "../../shared/format";
+import { isFinished } from "../../shared/jobs";
 import { defaultBikeId } from "../bikes/bikes";
 import { BikeSelect } from "../bikes/BikeSelect";
 import { CalibrationPanel } from "../calibration/CalibrationPanel";
@@ -59,16 +60,14 @@ export function AnalyzePage() {
     mutationFn: (body: AnalyzeRequest) => engine.analyze(body),
     onSuccess: (job) => {
       setJobId(job.id);
+      void queryClient.invalidateQueries({ queryKey: ["jobs"] });
     },
   });
   const job = useQuery({
     queryKey: ["job", jobId],
     queryFn: () => engine.job(jobId ?? ""),
     enabled: jobId !== null,
-    refetchInterval: (q) => {
-      const status = q.state.data?.status;
-      return status === "done" || status === "failed" ? false : JOB_POLL_MS;
-    },
+    refetchInterval: (q) => (isFinished(q.state.data?.status) ? false : JOB_POLL_MS),
   });
 
   useEffect(() => {
@@ -94,7 +93,7 @@ export function AnalyzePage() {
     });
   };
 
-  const running = jobId !== null && job.data?.status !== "failed";
+  const running = jobId !== null && !isFinished(job.data?.status);
   const percent = Math.round((job.data?.progress ?? 0) * 100);
   const error = start.error?.message ?? (job.data?.status === "failed" ? job.data.error : null);
 

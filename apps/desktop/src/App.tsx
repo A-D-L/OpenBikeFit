@@ -6,6 +6,7 @@ import { createMemoryRouter, NavLink, Outlet, RouterProvider, type RouteObject }
 import { AnalyzePage } from "./features/analyze/AnalyzePage";
 import { BikePage } from "./features/bikes/BikePage";
 import { BikesPage } from "./features/bikes/BikesPage";
+import { AnalysisBar } from "./features/jobs/AnalysisBar";
 import { LivePage } from "./features/live/LivePage";
 import { SessionPage } from "./features/session/SessionPage";
 import { SessionsPage } from "./features/sessions/SessionsPage";
@@ -32,7 +33,10 @@ function Shell() {
       </nav>
       <main>
         {engine.status === "ready" ? (
-          <Outlet />
+          <>
+            <AnalysisBar />
+            <Outlet />
+          </>
         ) : engine.status === "connecting" ? (
           <p className="muted">{t("app.connecting")}</p>
         ) : (

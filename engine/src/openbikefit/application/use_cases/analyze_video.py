@@ -37,10 +37,16 @@ from openbikefit.domain.entities import (
     KeypointTrackRef,
     Session,
     TrackKey,
+    Video,
     View,
     validate_settings,
 )
-from openbikefit.domain.errors import DomainError, InsufficientDataError
+from openbikefit.domain.errors import (
+    CancelledByRiderError,
+    DomainError,
+    InsufficientDataError,
+    NotFoundError,
+)
 from openbikefit.domain.fit import Profile
 from openbikefit.domain.kinematics import Track
 from openbikefit.domain.skeleton import Pose, Side
@@ -48,7 +54,6 @@ from openbikefit.domain.skeleton import Pose, Side
 log = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[float], None]
-PROGRESS_EVERY_FRAMES = 15
 ANALYSIS_SHARE = 0.85  # of the progress when a playback copy follows the analysis
 
 
@@ -127,6 +132,8 @@ class AnalyzeVideo:
     def execute(
         self, request: AnalyzeVideoRequest, progress: ProgressCallback | None = None
     ) -> AnalyzeVideoResponse:
+        """``progress`` is called between two frames: it may wait (pause) or raise a
+        :class:`StoppedError`, which ends the analysis before anything of it is stored."""
         profile = self._profiles(request.profile_id)
         if request.session_id is not None:
             self._repo.get_session(request.session_id)
@@ -137,6 +144,7 @@ class AnalyzeVideo:
         video = self._videos.import_file(request.video_path)
         if request.delete_source:
             request.video_path.unlink(missing_ok=True)
+        already_stored = self._is_stored(video)
         self._repo.add_video(video)
         stored_path = self._videos.path(video)
 
@@ -156,7 +164,13 @@ class AnalyzeVideo:
             if measure_progress:
                 measure_progress(0.0)
 
-        measured = self._choice.run(measure, restarting)
+        try:
+            measured = self._choice.run(measure, restarting)
+        except CancelledByRiderError:
+            if not already_stored:  # the same file may belong to an earlier analysis
+                self._videos.delete(video)
+                self._repo.delete_video(video.id)
+            raise
         info = measured.source
         track, width, height = measured.track, measured.width, measured.height
         if len(track) == 0:
@@ -208,6 +222,13 @@ class AnalyzeVideo:
             result.strokes,
         )
         return AnalyzeVideoResponse(session_id, capture.id, track_ref.id, analysis.id, result)
+
+    def _is_stored(self, video: Video) -> bool:
+        try:
+            self._repo.get_video(video.id)
+        except NotFoundError:
+            return False
+        return True
 
     def _make_playback(
         self,
@@ -273,8 +294,8 @@ class AnalyzeVideo:
                 ts.append(frame.ts_source)
                 poses.append(result.pose)
                 last_ts = frame.ts_source
-            if progress and total and i % PROGRESS_EVERY_FRAMES == 0:
-                progress(min(0.99, i / total))
+            if progress:  # every frame: a pause or a stop must not wait for several slow ones
+                progress(min(0.99, i / total) if total else 0.0)
         log_orientation(step)
         return _Measured(
             Track.from_poses(ts, poses),

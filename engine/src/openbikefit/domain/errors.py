@@ -35,6 +35,14 @@ class UnavailableError(DomainError):
     """A capability is not configured or a service it needs cannot be reached."""
 
 
+class StoppedError(DomainError):
+    """A long computation was ended before its result, on purpose."""
+
+
+class CancelledByRiderError(StoppedError):
+    """The rider stopped the analysis: nothing of it is kept."""
+
+
 class InvalidSettingsError(DomainError):
     """Bike settings or names that are invalid: unknown key, implausible value, bad length."""
 

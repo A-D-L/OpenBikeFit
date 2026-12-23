@@ -19,6 +19,29 @@
     "new": "Analyser une vidéo",
     "open": "Ouvrir"
   },
+  "jobs": {
+    "label": "Analyse en cours",
+    "live": "Analyse de l'enregistrement",
+    "file": "Analyse de {{name}}",
+    "playback": "Préparation de la vidéo à rejouer",
+    "percent": "{{percent}} %",
+    "paused": "En pause à {{percent}} %",
+    "stopping": "Arrêt…",
+    "waiting_one": "{{count}} en attente",
+    "waiting_other": "{{count}} en attente",
+    "pause": "Pause",
+    "resume": "Reprendre",
+    "stop": "Arrêter",
+    "confirm": {
+      "live": "Arrêter l'analyse ? L'enregistrement sera supprimé.",
+      "file": "Arrêter l'analyse ? Votre fichier vidéo n'est pas touché.",
+      "playback": "Arrêter la préparation ? Vos mesures restent."
+    },
+    "confirmStop": "Oui, arrêter",
+    "keep": "Continuer l'analyse",
+    "done": "Analyse terminée",
+    "dismiss": "Fermer"
+  },
   "analyze": {
     "title": "Analyser une vidéo",
     "intro": "Filmez de profil, caméra perpendiculaire au vélo, à hauteur du boîtier de pédalier, pendant au moins 30 secondes de pédalage régulier.",
@@ -440,6 +463,8 @@
       "advice": "Recommandations en mm"
     },
     "openReport": "Voir le rapport →",
+    "cancelledTitle": "Analyse arrêtée",
+    "cancelledHelp": "L'enregistrement a été supprimé.",
     "again": "Nouvel enregistrement",
     "failed": "L'enregistrement n'a pas abouti : {{error}}",
     "errors": {
