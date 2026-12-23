@@ -155,7 +155,7 @@ def _job_out(job: Job) -> s.JobOut:
         kind=job.kind,
         source=job.source,
         name=job.name,
-        view=job.view,
+        view=job.view.value if job.view else None,
         bike_id=job.bike_id,
         error=job.error,
         session_id=job.session_id,
