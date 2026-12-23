@@ -55,7 +55,7 @@ Passez par le `.cmd` : il contourne la stratégie d'exécution de PowerShell pou
 - Téléchargée par `gh`, elle ne porte pas la marque « fichier venu d'Internet » : pas d'avertissement SmartScreen, contrairement à l'installateur téléchargé par le navigateur.
 - Elle utilise le **même dossier de données** que l'application installée : séances et réglages sont conservés. Fermez l'application installée avant de lancer une copie (le script refuse sinon).
 - Une branche qui ajoute une migration met la base à jour (une copie de sauvegarde `.vN.bak` est gardée à côté) : une version installée plus ancienne pourrait ne plus la lire.
-- Si le dernier commit n'a pas encore de build, le script le dit et lance le précédent. Un build est lancé à chaque push d'une pull request étiquetée `installer`, ou à la demande : `gh workflow run installer.yml --ref <branche>`. Les copies expirent après 14 jours.
+- Si le dernier commit n'a pas encore de build, le script le dit et lance le précédent. Un build est lancé à chaque fusion dans `dev`, à chaque push d'une pull request étiquetée `installer`, ou à la demande : `gh workflow run installer.yml --ref <branche>`. Les copies expirent après 14 jours.
 
 Pour installer pour de bon : lancez le workflow (onglet *Actions*) ou ajoutez l'étiquette `installer` à une pull request ; le fichier `openbikefit-windows-installer` se télécharge depuis la page du run. Rien n'est publié.
 
