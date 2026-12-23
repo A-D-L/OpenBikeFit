@@ -140,8 +140,18 @@ describe("reference recording", () => {
   });
 
   it("explains a recording that was too short", () => {
-    show({ ...base, state: "failed", error: "recording too short (4 s, at least 10 s)" });
-    expect(screen.getByRole("alert")).toHaveTextContent("too short");
+    show({ ...base, state: "failed", error: "recording_too_short" });
+    expect(screen.getByRole("alert")).toHaveTextContent("trop court");
+  });
+
+  it("explains a recording that lost too many images", () => {
+    show({ ...base, state: "failed", error: "recording_incomplete" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Gardez le téléphone");
+  });
+
+  it("shows an error it has no text for as it came", () => {
+    show({ ...base, state: "failed", error: "disk full" });
+    expect(screen.getByRole("alert")).toHaveTextContent("disk full");
   });
 
   it("shows the recording in bike mode", () => {

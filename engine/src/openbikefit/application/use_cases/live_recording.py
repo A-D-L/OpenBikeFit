@@ -16,6 +16,7 @@ from collections import deque
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from itertools import pairwise
 from pathlib import Path
 
 from openbikefit.application.ports import Frame, FrameRecorder, FrameSource, SourceInfo
@@ -35,6 +36,11 @@ MAX_START_DELAY_S = 60.0
 # Longest gap between two frames counted towards the start delay: a source clock that jumps
 # (phone reconnect, new RTP track) must neither end the countdown at once nor freeze it.
 MAX_FRAME_GAP_S = 1.0
+# Frames may miss at the edges of a recording; beyond that, too little was written to analyse.
+MISSING_TOLERANCE_S = 1.0
+# Failure codes: the interface translates them.
+ERROR_TOO_SHORT = "recording_too_short"
+ERROR_INCOMPLETE = "recording_incomplete"
 _TIME_EPSILON_S = 1e-6  # summed frame gaps carry float rounding
 
 
@@ -300,7 +306,13 @@ class LiveRecorder:
         path, timestamps = clip
         if elapsed < MIN_RECORD_S:
             self._discard(path)
-            self._fail(f"recording too short ({elapsed:.0f} s, at least {MIN_RECORD_S:.0f} s)")
+            self._fail(ERROR_TOO_SHORT, f"{elapsed:.0f} s, at least {MIN_RECORD_S:.0f} s")
+            return
+        written = _written_s(timestamps)
+        if written < MIN_RECORD_S - MISSING_TOLERANCE_S:
+            # The recorder left frames out (camera turned mid-recording, unwritable disk).
+            self._discard(path)
+            self._fail(ERROR_INCOMPLETE, f"{written:.0f} s of images over {elapsed:.0f} s")
             return
         try:
             request = replace(
@@ -317,8 +329,8 @@ class LiveRecorder:
             return
         self._state = RecordingState.SUBMITTED
 
-    def _fail(self, error: str) -> None:
-        log.warning("recording failed: %s", error)
+    def _fail(self, error: str, detail: str = "") -> None:
+        log.warning("recording failed: %s %s", error, detail)
         self._error = error
         self._state = RecordingState.FAILED
 
@@ -347,6 +359,11 @@ class LiveRecorder:
         if self._state is not RecordingState.COUNTDOWN:
             return None
         return max(0.0, self._request.delay_s - self._countdown_elapsed)
+
+
+def _written_s(timestamps: tuple[float, ...]) -> float:
+    """Seconds actually covered by written frames (a long gap counts for one second at most)."""
+    return sum(min(b - a, MAX_FRAME_GAP_S) for a, b in pairwise(timestamps))
 
 
 _PENDING = (RecordingState.COUNTDOWN, RecordingState.ARMED, RecordingState.RECORDING)

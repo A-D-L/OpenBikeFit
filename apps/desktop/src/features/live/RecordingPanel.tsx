@@ -39,7 +39,9 @@ export function RecordingPanel({
       <section className="card stack" data-testid="recording">
         {state === "failed" && recording?.error && (
           <p className="error" role="alert">
-            {t("recording.failed", { error: recording.error })}
+            {t("recording.failed", {
+              error: t(`recording.errors.${recording.error}`, recording.error),
+            })}
           </p>
         )}
         <div className="row">
