@@ -142,6 +142,7 @@ export function fakeEngine(overrides: Record<string, Handler> = {}) {
   const calls: Recorded[] = [];
   const routes: Record<string, Handler> = {
     "GET /sessions": () => ({ status: 200, body: SESSIONS }),
+    "GET /jobs": () => ({ status: 200, body: [] }),
     "GET /version": () => ({ status: 200, body: VERSION }),
     "GET /agent": () => ({ status: 200, body: AGENT }),
     "GET /acceleration": () => ({ status: 200, body: ACCELERATION }),

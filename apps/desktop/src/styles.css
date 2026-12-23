@@ -291,6 +291,38 @@ label.inline {
   overflow: hidden;
 }
 
+.progress.paused > div {
+  background: var(--warn);
+}
+
+/* Analysis in progress, on every page (issue #58) */
+.job-bar {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 10; /* below bike mode, which covers everything */
+  margin-bottom: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+}
+
+.job-bar-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.job-bar .progress {
+  margin-top: var(--space-2);
+}
+
+.job-bar .error {
+  margin: var(--space-2) 0 0;
+}
+
 .progress > div {
   height: 100%;
   background: var(--accent);

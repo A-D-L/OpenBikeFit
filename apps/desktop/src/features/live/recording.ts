@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useEngine } from "../../shared/api/context";
 import type { LiveRecordRequest, LiveStatusOut, RecordingOut } from "../../shared/api/types";
+import { isFinished } from "../../shared/jobs";
 
 const POLL_MS = 500;
 export const RECORD_DURATION_S = 30;
@@ -72,8 +73,7 @@ export function useRecording(running: boolean) {
     queryKey: ["job", jobId],
     queryFn: () => engine.job(jobId ?? ""),
     enabled: jobId !== null,
-    refetchInterval: (q) =>
-      q.state.data?.status === "done" || q.state.data?.status === "failed" ? false : POLL_MS,
+    refetchInterval: (q) => (isFinished(q.state.data?.status) ? false : POLL_MS),
   });
   /** Stop and start again (Space, "Arrêter et recommencer"). */
   const restart = async (body: LiveRecordRequest) => {

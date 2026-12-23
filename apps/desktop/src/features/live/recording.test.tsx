@@ -125,6 +125,7 @@ describe("reference recording", () => {
   it("follows the reference analysis to the report", () => {
     const job: JobOut = {
       id: "j",
+      kind: "analysis",
       status: "done",
       progress: 1,
       error: null,
@@ -137,6 +138,13 @@ describe("reference recording", () => {
       "href",
       "/sessions/s1",
     );
+  });
+
+  it("says an analysis was stopped and offers a new recording", () => {
+    const job: JobOut = { id: "j", kind: "analysis", status: "cancelled", progress: 0.4 };
+    show({ ...base, state: "submitted", job_id: "j" }, job);
+    expect(screen.getByRole("heading", { name: "Analyse arrêtée" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nouvel enregistrement" })).toBeInTheDocument();
   });
 
   it("explains a recording that was too short", () => {

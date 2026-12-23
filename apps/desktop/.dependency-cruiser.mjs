@@ -9,6 +9,7 @@ const FEATURE_LINKS = {
   bikes: [],
   calibration: [],
   fit: [],
+  jobs: [],
   live: ["bikes", "session"],
   models: [],
   session: ["bikes", "calibration", "fit"],

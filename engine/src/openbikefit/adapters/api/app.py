@@ -152,6 +152,9 @@ def _job_out(job: Job) -> s.JobOut:
         id=job.id,
         status=job.status,
         progress=job.progress,
+        kind=job.kind,
+        source=job.source,
+        name=job.name,
         error=job.error,
         session_id=job.session_id,
         capture_id=job.capture_id,
@@ -403,6 +406,24 @@ def create_app(svc: Services) -> FastAPI:
     def bike_analyses(bike_id: str) -> s.BikeHistoryOut:  # pyright: ignore[reportUnusedFunction]
         """The bike's analyses, oldest first, each compared with the previous one."""
         return cv.bike_history_out(svc.bikes.history(bike_id))
+
+    @app.get("/jobs", response_model=list[s.JobOut], dependencies=protected)
+    def active_jobs() -> list[s.JobOut]:  # pyright: ignore[reportUnusedFunction]
+        """Jobs running, paused or waiting, the current one first (issue #58)."""
+        return [_job_out(job) for job in svc.jobs.active()]
+
+    @app.post("/jobs/{job_id}/pause", response_model=s.JobOut, dependencies=protected)
+    def pause_job(job_id: str) -> s.JobOut:  # pyright: ignore[reportUnusedFunction]
+        return _job_out(svc.jobs.pause(job_id))
+
+    @app.post("/jobs/{job_id}/resume", response_model=s.JobOut, dependencies=protected)
+    def resume_job(job_id: str) -> s.JobOut:  # pyright: ignore[reportUnusedFunction]
+        return _job_out(svc.jobs.resume(job_id))
+
+    @app.post("/jobs/{job_id}/cancel", response_model=s.JobOut, dependencies=protected)
+    def cancel_job(job_id: str) -> s.JobOut:  # pyright: ignore[reportUnusedFunction]
+        """Stops the job; an analysis leaves nothing behind, a live recording is deleted."""
+        return _job_out(svc.jobs.cancel(job_id))
 
     @app.get("/jobs/{job_id}", response_model=s.JobOut, dependencies=protected)
     def get_job(job_id: str) -> s.JobOut:  # pyright: ignore[reportUnusedFunction]

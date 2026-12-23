@@ -269,8 +269,11 @@ class ScaleOut(Model):
 
 class JobOut(Model):
     id: str
-    status: Literal["queued", "running", "done", "failed"]
+    status: Literal["queued", "running", "paused", "done", "failed", "cancelled"]
     progress: float
+    kind: Literal["analysis", "playback"]
+    source: Literal["live", "file"] | None = None  # what an analysis reads
+    name: str | None = None  # name of an imported file
     error: str | None = None
     session_id: str | None = None
     capture_id: str | None = None
