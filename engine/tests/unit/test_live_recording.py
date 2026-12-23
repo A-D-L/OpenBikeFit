@@ -57,8 +57,11 @@ class FakeRecorder:
         self.path = path
         self.frames: list[Frame] = []
         self.closed = False
+        self.accepts: Callable[[Frame], bool] = lambda _: True
 
     def write(self, frame: Frame) -> bool:
+        if not self.accepts(frame):
+            return False
         self.frames.append(frame)
         return True
 
@@ -75,10 +78,12 @@ class Harness:
         self.recorders: list[FakeRecorder] = []
         self.submitted: list[AnalyzeVideoRequest] = []
         self.discarded: list[Path] = []
+        self.accepts: Callable[[Frame], bool] = lambda _: True
         self.recorder = LiveRecorder(self.tee, self._new, self._submit, self.discarded.append)
 
     def _new(self, info: SourceInfo) -> FakeRecorder:
         r = FakeRecorder(Path(f"clip-{len(self.recorders)}.mp4"))
+        r.accepts = self.accepts
         self.recorders.append(r)
         return r
 
@@ -143,8 +148,20 @@ def test_manual_start_and_too_short_stop_is_discarded() -> None:
     h.run(stop_at=4.0)
     status = h.recorder.status()
     assert status.state is RecordingState.FAILED
-    assert status.error is not None
-    assert "too short" in status.error
+    assert status.error == "recording_too_short"
+    assert h.discarded == [h.recorders[0].path]
+    assert h.submitted == []
+
+
+@pytest.mark.parametrize("kept_s", [0.0, 5.0])
+def test_a_recording_without_enough_images_is_not_analysed(kept_s: float) -> None:
+    h = Harness(seconds=20.0)
+    h.accepts = lambda frame: frame.ts_source < kept_s  # the recorder refuses the others
+    h.recorder.arm(RecordingRequest(auto_start=False, duration_s=15.0))
+    h.run()
+    status = h.recorder.status()
+    assert status.state is RecordingState.FAILED
+    assert status.error == "recording_incomplete"
     assert h.discarded == [h.recorders[0].path]
     assert h.submitted == []
 

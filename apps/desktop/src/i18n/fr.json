@@ -441,7 +441,11 @@
     },
     "openReport": "Voir le rapport →",
     "again": "Nouvel enregistrement",
-    "failed": "L'enregistrement n'a pas abouti : {{error}}"
+    "failed": "L'enregistrement n'a pas abouti : {{error}}",
+    "errors": {
+      "recording_too_short": "il est trop court. Il faut au moins 10 s de pédalage.",
+      "recording_incomplete": "trop d'images manquent. Gardez le téléphone dans la même position pendant tout l'enregistrement, puis recommencez."
+    }
   },
   "fit": {
     "title": "Bilan complet : ressenti + mesures",
