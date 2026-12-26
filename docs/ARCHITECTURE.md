@@ -409,7 +409,7 @@ Chaque algorithme est versionné ; la version est enregistrée dans `ANALYSIS`.
 | D9 | Contrats générés depuis pydantic (REST, WebSocket, data channel) | Prise |
 | D10 | Vidéos gardées par défaut, supprimables | Prise |
 | D11 | Direct = valeurs indicatives ; recommandations seulement depuis l'enregistrement | Prise |
-| D12 | Analyse finale en FP32 de référence, sur un GPU validé par le banc `parity` (CUDA, DirectML) s'il y en a un, sinon sur le CPU | Prise (révisée 2026-12, #47) ; aucun GPU validé tant qu'aucun résultat `parity` n'est commité |
+| D12 | Analyse finale en FP32 de référence, sur un GPU validé par le banc `parity` (CUDA, DirectML) s'il y en a un, sinon sur le CPU | Prise (révisée 2026-12, #47) ; DirectML validé pour RTMPose-m sur une GTX 970 (`bench/results/parity__rtmpose-m-halpe26__dml.json`) |
 | D13 | Multi-vues séquentielles et simultanées ; synchronisation par phase de pédalage | Prise |
 | D14 | v1 non signée ; SignPath (Windows) et compte Apple plus tard | Prise |
 | D15 | Cibles : Windows x64, Linux x64/ARM64, macOS ARM64/x64 | Prise, disponibilité d'onnxruntime à vérifier en S1 |

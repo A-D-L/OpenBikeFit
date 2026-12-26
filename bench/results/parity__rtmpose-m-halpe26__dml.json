@@ -1,0 +1,275 @@
+{
+  "bench": "parity",
+  "issue": 47,
+  "created": "2026-12-26T18:53:04+00:00",
+  "model": "rtmpose-m-halpe26",
+  "device": "dml",
+  "provider": "DmlExecutionProvider",
+  "input": {
+    "kind": "images",
+    "folder": "bench/data/zenodo-cycling-pose/images/default",
+    "frames": 480
+  },
+  "hardware": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10",
+    "cpu": "Intel64 Family 6 Model 158 Stepping 10, GenuineIntel",
+    "cpu_cores_logical": 6,
+    "ram_gb": 15.9,
+    "onnxruntime": "1.24.4",
+    "providers_available": [
+      "DmlExecutionProvider",
+      "CPUExecutionProvider"
+    ],
+    "device": "dml",
+    "intra_op_threads": {
+      "cpu": 2,
+      "cpu_threads": 4,
+      "gpu": 4
+    },
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce GTX 970",
+        "driver": "32.0.15.8266"
+      }
+    ],
+    "gpu_dedicated_memory_mb": 329.9
+  },
+  "already_validated": [],
+  "limits": {
+    "detection_agreement_min": 0.995,
+    "keypoint_p99_thigh_max": 0.02,
+    "angle_p95_max_deg": 0.3,
+    "angle_p99_max_deg": 1.0
+  },
+  "comparisons": {
+    "cpu_threads_vs_cpu (noise floor)": {
+      "frames": 480,
+      "detection_agreement": 1.0,
+      "detection_disagreements": [],
+      "keypoint_px": {
+        "n": 8404.0,
+        "p50": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "keypoint_thigh": {
+        "n": 8404.0,
+        "p50": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "angles_deg": {
+        "knee_flexion": {
+          "n": 480.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "hip_angle": {
+          "n": 480.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "back_angle": {
+          "n": 480.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "elbow_flexion": {
+          "n": 480.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "ankle_angle": {
+          "n": 477.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        }
+      },
+      "angle_validity_disagreements": 0
+    },
+    "gpu_vs_cpu": {
+      "frames": 480,
+      "detection_agreement": 1.0,
+      "detection_disagreements": [],
+      "keypoint_px": {
+        "n": 8404.0,
+        "p50": 4.272167273653361e-05,
+        "p99": 0.00031179945795508827,
+        "max": 3.932828545600206
+      },
+      "keypoint_thigh": {
+        "n": 8404.0,
+        "p50": 1.96244996641853e-07,
+        "p99": 1.0653197110414608e-06,
+        "max": 0.011744572419403413
+      },
+      "angles_deg": {
+        "knee_flexion": {
+          "n": 480.0,
+          "p95": 4.263256414560601e-14,
+          "p99": 8.824940778140415e-14,
+          "max": 0.3678274336953393
+        },
+        "hip_angle": {
+          "n": 480.0,
+          "p95": 2.842170943040401e-14,
+          "p99": 4.973799150320701e-14,
+          "max": 0.05426943468714285
+        },
+        "back_angle": {
+          "n": 480.0,
+          "p95": 2.1316282072803006e-14,
+          "p99": 3.197442310920451e-14,
+          "max": 0.3135579990081965
+        },
+        "elbow_flexion": {
+          "n": 480.0,
+          "p95": 8.526512829121202e-14,
+          "p99": 1.196553967020003e-13,
+          "max": 1.9895196601282805e-13
+        },
+        "ankle_angle": {
+          "n": 477.0,
+          "p95": 7.105427357601002e-14,
+          "p99": 1.4210854715202004e-13,
+          "max": 0.7923379276704168
+        }
+      },
+      "angle_validity_disagreements": 0
+    },
+    "gpu_repeat_vs_gpu (determinism)": {
+      "frames": 480,
+      "detection_agreement": 1.0,
+      "detection_disagreements": [],
+      "keypoint_px": {
+        "n": 8404.0,
+        "p50": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "keypoint_thigh": {
+        "n": 8404.0,
+        "p50": 0.0,
+        "p99": 0.0,
+        "max": 0.0
+      },
+      "angles_deg": {
+        "knee_flexion": {
+          "n": 480.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "hip_angle": {
+          "n": 480.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "back_angle": {
+          "n": 480.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "elbow_flexion": {
+          "n": 480.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        },
+        "ankle_angle": {
+          "n": 477.0,
+          "p95": 0.0,
+          "p99": 0.0,
+          "max": 0.0
+        }
+      },
+      "angle_validity_disagreements": 0
+    }
+  },
+  "analysis": null,
+  "timings_ms": {
+    "decode": {
+      "median": 29.830949963070452
+    },
+    "cpu": {
+      "total": {
+        "median": 446.3645499199629,
+        "p95": 471.7294598580338
+      },
+      "fps_sustained": 2.2118346612448785,
+      "sessions": {
+        "yolox-m-humanart": {
+          "median": 416.45685001276433,
+          "p95": 440.0502849370241
+        },
+        "rtmpose-m-halpe26": {
+          "median": 26.358950068242848,
+          "p95": 27.91910509113222
+        }
+      },
+      "pre_post_processing": {
+        "median": 3.8907498819753528,
+        "p95": 4.314520116895436
+      },
+      "includes": "pre- and post-processing, detector on every frame"
+    },
+    "cpu_threads": {
+      "total": {
+        "median": 295.1806999044493,
+        "p95": 454.5557250967246
+      },
+      "fps_sustained": 3.1088014483586814,
+      "sessions": {
+        "yolox-m-humanart": {
+          "median": 258.1562999403104,
+          "p95": 387.4870149069464
+        },
+        "rtmpose-m-halpe26": {
+          "median": 24.918799987062812,
+          "p95": 68.63613519817591
+        }
+      },
+      "pre_post_processing": {
+        "median": 4.118200042285025,
+        "p95": 5.245095095597204
+      },
+      "includes": "pre- and post-processing, detector on every frame"
+    },
+    "gpu": {
+      "total": {
+        "median": 52.50200000591576,
+        "p95": 54.99973502010107
+      },
+      "fps_sustained": 18.93608027508821,
+      "sessions": {
+        "yolox-m-humanart": {
+          "median": 40.79679993446916,
+          "p95": 43.255925027187914
+        },
+        "rtmpose-m-halpe26": {
+          "median": 7.766350056044757,
+          "p95": 8.130405086558312
+        }
+      },
+      "pre_post_processing": {
+        "median": 3.850600100122392,
+        "p95": 4.200795199722052
+      },
+      "includes": "pre- and post-processing, detector on every frame"
+    }
+  },
+  "speedup_vs_cpu_threads": 5.622275339438293,
+  "verdict": {
+    "passed": true,
+    "failures": [],
+    "notes": []
+  }
+}
