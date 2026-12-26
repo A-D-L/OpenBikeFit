@@ -200,6 +200,8 @@ class AdviceOut(Model):
 
 Side = Literal["left", "right"]
 ViewName = Literal["left", "right", "front", "rear"]
+# "auto": a side view, left or right found on the rider.
+ViewChoice = Literal["auto", "left", "right", "front", "rear"]
 
 
 BIKE_ID_HELP = "The new analysis is added to this bike (not with session_id)"
@@ -224,7 +226,7 @@ def _new_session_only[M: _NewSession](m: M) -> M:
 
 class AnalyzeRequest(Model):
     video_path: str = Field(description="Absolute path of a video file on this computer")
-    view: ViewName = "left"
+    view: ViewChoice = "auto"
     profile_id: str = "road-endurance"
     side: Side | None = None
     mm_per_px: float | None = Field(default=None, gt=0)
@@ -243,6 +245,7 @@ class ReanalyzeRequest(Model):
 
     profile_id: str | None = None
     mm_per_px: float | None = Field(default=None, gt=0)
+    side: Side | None = None
 
 
 class FrameRequest(Model):
@@ -354,6 +357,9 @@ class CaptureOut(Model):
     track_id: str | None
     analysis: AnalysisOut | None
     provenance: ProvenanceOut | None = None
+    filmed_side: Side | None = Field(
+        default=None, description="Side the video shows (session detail only)"
+    )
 
 
 class SessionSummary(Model):
@@ -598,7 +604,7 @@ class LiveRecordRequest(Model):
         le=MAX_START_DELAY_S,
         description="time to get on the bike before recording (or waiting for a steady cadence)",
     )
-    view: ViewName = "left"
+    view: ViewChoice = "auto"
     profile_id: str = "road-endurance"
     side: Side | None = None
     mm_per_px: float | None = Field(default=None, gt=0)

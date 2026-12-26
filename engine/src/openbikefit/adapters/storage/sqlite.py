@@ -375,6 +375,10 @@ class SqliteRepository:
         if updated == 0:
             raise NotFoundError(f"capture {capture_id} not found")
 
+    def set_capture_view(self, capture_id: str, view: View) -> None:
+        if self._exec("UPDATE captures SET view = ? WHERE id = ?", view.value, capture_id) == 0:
+            raise NotFoundError(f"capture {capture_id} not found")
+
     def set_capture_video(self, capture_id: str, video_id: str | None) -> None:
         if self._exec("UPDATE captures SET video_id = ? WHERE id = ?", video_id, capture_id) == 0:
             raise NotFoundError(f"capture {capture_id} not found")

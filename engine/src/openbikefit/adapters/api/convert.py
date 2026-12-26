@@ -5,6 +5,8 @@ Shared by the REST API and the MCP server, so both describe a session the same w
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from openbikefit.adapters.api import schemas as s
 from openbikefit.application.serialization import difference_to_dict, num
 from openbikefit.application.use_cases.bikes import BikeAnalysis, BikeHistory, Comparison
@@ -17,6 +19,7 @@ from openbikefit.application.use_cases.sessions import (
 from openbikefit.domain.comparison import Difference
 from openbikefit.domain.entities import Bike, Session
 from openbikefit.domain.fit import Profile
+from openbikefit.domain.skeleton import Side
 from openbikefit.domain.symptoms import Symptom, SymptomReport
 
 
@@ -31,7 +34,7 @@ def session_out(x: Session) -> s.SessionSummary:
     )
 
 
-def capture_out(c: CaptureDetail) -> s.CaptureOut:
+def capture_out(c: CaptureDetail, filmed_side: Side | None = None) -> s.CaptureOut:
     cam = c.capture.camera
     result = c.latest_result
     return s.CaptureOut(
@@ -50,6 +53,7 @@ def capture_out(c: CaptureDetail) -> s.CaptureOut:
         track_id=c.tracks[-1].id if c.tracks else None,
         analysis=s.AnalysisOut.model_validate(result) if result else None,
         provenance=provenance_out(c),
+        filmed_side=filmed_side,
     )
 
 
@@ -240,10 +244,15 @@ def advice_out(session_id: str, a: SessionAdvice) -> s.AdviceOut:
     )
 
 
-def detail_out(d: SessionDetail, comparison: Comparison | None = None) -> s.SessionDetailOut:
+def detail_out(
+    d: SessionDetail,
+    comparison: Comparison | None = None,
+    filmed_sides: Mapping[str, Side] | None = None,
+) -> s.SessionDetailOut:
+    filmed = filmed_sides or {}
     return s.SessionDetailOut(
         session=session_out(d.session),
-        captures=[capture_out(c) for c in d.captures],
+        captures=[capture_out(c, filmed.get(c.capture.id)) for c in d.captures],
         bike=bike_ref(d.bike),
         comparison=comparison_out(comparison),
         asymmetry=[difference_out(x) for x in d.asymmetry],

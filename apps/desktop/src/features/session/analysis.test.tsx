@@ -88,4 +88,31 @@ describe("an analysis", () => {
       });
     });
   });
+
+  it("says when the hidden leg was measured, and puts it right", async () => {
+    const [first, ...others] = SESSION.captures;
+    if (!first?.analysis) throw new Error("fixture without analysis");
+    let filmed = { ...first, filmed_side: "right" as const };
+    const { client, calls } = fakeEngine({
+      [`GET /sessions/${ID}`]: () => ({
+        status: 200,
+        body: { ...SESSION, captures: [filmed, ...others] },
+      }),
+      [`POST /captures/${first.id}/reanalyze`]: () => {
+        if (first.analysis) filmed = { ...filmed, analysis: { ...first.analysis, side: "right" } };
+        return { status: 200, body: filmed.analysis };
+      },
+    });
+    render(<App client={client} initialPath={PAGE} />);
+    const notice = await screen.findByTestId("wrong-side");
+    expect(notice).toHaveTextContent("a mesuré la jambe gauche, cachée par l'autre");
+    expect(notice).toHaveTextContent("La vidéo montre votre côté droit.");
+    fireEvent.click(screen.getByRole("button", { name: "Mesurer le côté droit" }));
+    await waitFor(() => {
+      expect(screen.queryByTestId("wrong-side")).not.toBeInTheDocument();
+    });
+    expect(calls.find((c) => c.path === `/captures/${first.id}/reanalyze`)?.body).toEqual({
+      side: "right",
+    });
+  });
 });

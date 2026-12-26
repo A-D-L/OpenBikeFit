@@ -1,4 +1,4 @@
-"""Analyse a stored keypoint track again: new scale (calibration) or new profile.
+"""Analyse a stored keypoint track again: new scale (calibration), profile or side.
 
 Pose inference is the expensive part and its track is immutable: changing the calibration or
 the target ranges never needs the video, nor the model (ARCHITECTURE.md §9).
@@ -16,7 +16,7 @@ from openbikefit.application.ports import SessionRepository, TrackStore
 from openbikefit.application.serialization import analysis_to_dict
 from openbikefit.domain.analysis import AnalysisResult, analyze
 from openbikefit.domain.camera import Scale
-from openbikefit.domain.entities import AnalysisRecord
+from openbikefit.domain.entities import SIDE_VIEWS, AnalysisRecord, View
 from openbikefit.domain.errors import NotFoundError
 from openbikefit.domain.fit import Profile
 from openbikefit.domain.skeleton import Side
@@ -28,6 +28,7 @@ class ReanalyzeRequest:
     profile_id: str | None = None  # None: keep the last one used
     change_scale: bool = False  # True: replace the scale with mm_per_px (None removes it)
     mm_per_px: float | None = None
+    side: Side | None = None  # None: keep the last one; else the side the video really shows
 
 
 class Reanalyze:
@@ -55,8 +56,8 @@ class Reanalyze:
         last = max(previous, key=lambda a: a.created_at) if previous else None
         profile_id = request.profile_id or (last.profile_id if last else "road-endurance")
         profile = self._profiles(profile_id)
-        side: Side | None = None
-        if last is not None:
+        side = request.side
+        if side is None and last is not None:
             stored_side = json.loads(last.result_json).get("side")
             side = stored_side if stored_side in ("left", "right") else None
 
@@ -65,6 +66,9 @@ class Reanalyze:
             scale = Scale(request.mm_per_px) if request.mm_per_px is not None else None
             camera = dataclasses.replace(camera, scale=scale)
             self._repo.set_capture_camera(capture.id, camera)
+
+        if request.side is not None and capture.view in SIDE_VIEWS:
+            self._repo.set_capture_view(capture.id, View(request.side))
 
         track = self._tracks.read(ref.id)
         result = analyze(track, profile, camera.height, camera.scale, side)

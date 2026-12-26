@@ -52,7 +52,7 @@ from openbikefit.domain.errors import (
     NotFoundError,
 )
 from openbikefit.domain.fit import Profile
-from openbikefit.domain.kinematics import Track
+from openbikefit.domain.kinematics import Track, filmed_side
 from openbikefit.domain.skeleton import Pose, Side
 
 log = logging.getLogger(__name__)
@@ -78,7 +78,7 @@ class _Measured:
 @dataclass(frozen=True, slots=True)
 class AnalyzeVideoRequest:
     video_path: Path
-    view: View = View.LEFT
+    view: View | None = View.LEFT  # None: a side view, left or right found on the rider
     profile_id: str = "road-endurance"
     side: Side | None = None
     mm_per_px: float | None = None
@@ -173,12 +173,16 @@ class AnalyzeVideo:
         if len(track) == 0:
             raise InsufficientDataError("no rider was detected in the video")
 
+        side = request.side or filmed_side(track)
+        view = request.view or View(side)
+        if request.view is None:
+            log.info("filmed side found on the rider: %s", side)
         session_id = request.session_id or self._new_session(request)
         scale = Scale(request.mm_per_px) if request.mm_per_px else None
         capture = Capture(
             id=self._new_id(),
             session_id=session_id,
-            view=request.view,
+            view=view,
             camera=CameraSetup(
                 device=info.device,
                 width=width,  # upright, like the keypoints (a turned phone is put upright)
@@ -195,7 +199,7 @@ class AnalyzeVideo:
         self._repo.add_capture(capture)
 
         track_ref = self._store_track(capture.id, track, request, measured)
-        result = analyze(track, profile, height, scale, request.side)
+        result = analyze(track, profile, height, scale, side)
         analysis = AnalysisRecord(
             id=self._new_id(),
             track_id=track_ref.id,

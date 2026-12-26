@@ -418,8 +418,9 @@
             "type": "string"
           },
           "view": {
-            "default": "left",
+            "default": "auto",
             "enum": [
+              "auto",
               "left",
               "right",
               "front",
@@ -852,6 +853,22 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "filmed_side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Side the video shows (session detail only)",
+            "title": "Filmed Side"
           },
           "has_playback": {
             "title": "Has Playback",
@@ -1728,8 +1745,9 @@
             "title": "Side"
           },
           "view": {
-            "default": "left",
+            "default": "auto",
             "enum": [
+              "auto",
               "left",
               "right",
               "front",
@@ -2848,6 +2866,21 @@
               }
             ],
             "title": "Profile Id"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
           }
         },
         "title": "ReanalyzeRequest",

@@ -304,6 +304,12 @@ label.inline {
   background: var(--warn);
 }
 
+.wrong-side {
+  justify-content: space-between;
+  border-color: var(--warn);
+  background: var(--warn-soft);
+}
+
 /* Analyse page and its sub-pages (issue #59) */
 .breadcrumb {
   font-size: 13px;

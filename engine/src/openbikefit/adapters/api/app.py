@@ -318,7 +318,7 @@ def create_app(svc: Services) -> FastAPI:
         job = svc.jobs.submit(
             AnalyzeVideoRequest(
                 video_path=path,
-                view=View(body.view),
+                view=None if body.view == "auto" else View(body.view),
                 profile_id=body.profile_id,
                 side=body.side,
                 mm_per_px=body.mm_per_px,
@@ -342,6 +342,7 @@ def create_app(svc: Services) -> FastAPI:
                 profile_id=body.profile_id,
                 change_scale="mm_per_px" in body.model_fields_set,
                 mm_per_px=body.mm_per_px,
+                side=body.side,
             )
         )
         return s.AnalysisOut.model_validate(analysis_to_dict(result))
@@ -447,7 +448,9 @@ def create_app(svc: Services) -> FastAPI:
 
     def session_out(session_id: str) -> s.SessionDetailOut:
         detail = svc.sessions.detail(session_id)
-        return cv.detail_out(detail, svc.bikes.comparison(session_id))
+        return cv.detail_out(
+            detail, svc.bikes.comparison(session_id), svc.sessions.filmed_sides(detail)
+        )
 
     # Small idempotent PUTs rather than PATCH: CORS lets the interface use GET, POST, PUT and
     # DELETE only.
@@ -592,7 +595,7 @@ def create_app(svc: Services) -> FastAPI:
             svc.bikes.get(body.bike_id)
         analysis = AnalyzeVideoRequest(
             video_path=Path(),
-            view=View(body.view),
+            view=None if body.view == "auto" else View(body.view),
             profile_id=body.profile_id,
             side=body.side,
             mm_per_px=body.mm_per_px,

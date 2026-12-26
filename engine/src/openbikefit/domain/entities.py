@@ -22,6 +22,9 @@ class View(StrEnum):
     REAR = "rear"
 
 
+SIDE_VIEWS = frozenset({View.LEFT, View.RIGHT})
+
+
 @dataclass(frozen=True, slots=True)
 class Bike:
     id: str
