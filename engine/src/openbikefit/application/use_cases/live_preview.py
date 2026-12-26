@@ -69,10 +69,12 @@ class LivePreview:
         summary_sink: SummarySink | None = None,
         recording: RecordingPorts | None = None,
         shrink: Callable[[Frame], Frame] | None = None,
+        may_process: Callable[[], bool] = lambda: True,
     ) -> None:
         """``shrink`` turns on the smooth preview (every frame, slightly late): see
         :mod:`openbikefit.application.smooth_preview`. Without it, analysed frames only."""
         self._open_source = open_source
+        self._may_process = may_process
         self._shrink = shrink
         self._smooth: SmoothPreview | None = None
         self._processor = processor
@@ -107,7 +109,10 @@ class LivePreview:
             sink = self._with_summary(profile_id, side, self._recorder)
             tapped = FrameTap(frames, self._smooth.add_frame) if self._smooth else frames
             self._runner = ThreadedPipelineRunner(
-                tapped, PipelineStep(self._processor(), side=side), sink
+                tapped,
+                PipelineStep(self._processor(), side=side),
+                sink,
+                may_process=self._may_process,
             )
             self._source_name = source
             self._stop_reported = False

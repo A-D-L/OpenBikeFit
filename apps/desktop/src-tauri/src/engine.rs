@@ -32,7 +32,12 @@ struct Inner {
     child: Option<Child>,
     info: Option<EngineInfo>,
     error: Option<String>,
+    /// Which start the fields belong to: a reader of an older engine must not touch them.
+    run: u32,
 }
+
+/// Reported once the engine has died after it was ready (a crash of the graphics driver…).
+pub const STOPPED: &str = "stopped";
 
 /// Shared state managed by Tauri.
 #[derive(Clone, Default)]
@@ -112,21 +117,31 @@ impl Engine {
             .spawn()
             .map_err(|e| format!("cannot start the engine: {e}"))?;
         let stdout = child.stdout.take().ok_or("engine stdout unavailable")?;
-        self.lock().child = Some(child);
+        let run = {
+            let mut inner = self.lock();
+            inner.child = Some(child);
+            inner.info = None;
+            inner.error = None;
+            inner.run += 1;
+            inner.run
+        };
 
         let state = self.clone();
         thread::spawn(move || {
             for line in BufReader::new(stdout).lines() {
                 let Ok(line) = line else { break };
                 if let Some(port) = parse_ready(&line) {
-                    state.lock().info = Some(EngineInfo {
-                        port,
-                        secret: secret.clone(),
-                    });
+                    let mut inner = state.lock();
+                    if inner.run == run {
+                        inner.info = Some(EngineInfo {
+                            port,
+                            secret: secret.clone(),
+                        });
+                    }
                 }
             }
             let mut inner = state.lock();
-            if inner.info.is_none() {
+            if inner.run == run && inner.info.is_none() {
                 inner.error = Some("the engine stopped before announcing its port".into());
             }
         });
@@ -134,7 +149,14 @@ impl Engine {
     }
 
     pub fn info(&self) -> Result<EngineInfo, String> {
-        let inner = self.lock();
+        let mut inner = self.lock();
+        let exited = inner
+            .child
+            .as_mut()
+            .is_some_and(|child| matches!(child.try_wait(), Ok(Some(_))));
+        if exited && inner.info.is_some() {
+            return Err(STOPPED.into());
+        }
         match (&inner.info, &inner.error) {
             (Some(info), _) => Ok(info.clone()),
             (None, Some(error)) => Err(error.clone()),
@@ -144,6 +166,12 @@ impl Engine {
 
     pub fn fail(&self, error: String) {
         self.lock().error = Some(error);
+    }
+
+    /// Start again after the engine died; the old one is ended first if it is still there.
+    pub fn restart(&self, cmd: Command) -> Result<(), String> {
+        self.stop();
+        self.start(cmd)
     }
 
     pub fn stop(&self) {
@@ -193,6 +221,43 @@ mod tests {
         assert_eq!(engine.info().unwrap_err(), "starting");
         engine.fail("boom".into());
         assert_eq!(engine.info().unwrap_err(), "boom");
+    }
+
+    /// A program that announces a port, then ends (or waits when `stays`).
+    fn fake_engine(stays: bool) -> Command {
+        let ready = r#"{"event":"ready","port":4242}"#;
+        if cfg!(windows) {
+            let mut cmd = Command::new("powershell");
+            let wait = if stays { "; Start-Sleep 30" } else { "" };
+            cmd.args(["-NoProfile", "-Command"])
+                .arg(format!("Write-Output '{ready}'{wait}"));
+            cmd
+        } else {
+            let mut cmd = Command::new("sh");
+            let wait = if stays { "; exec sleep 30" } else { "" };
+            cmd.arg("-c").arg(format!("echo '{ready}'{wait}"));
+            cmd
+        }
+    }
+
+    fn wait_for(engine: &Engine, done: impl Fn(&Result<EngineInfo, String>) -> bool) {
+        for _ in 0..300 {
+            if done(&engine.info()) {
+                return;
+            }
+            thread::sleep(std::time::Duration::from_millis(100));
+        }
+        panic!("never happened: {:?}", engine.info());
+    }
+
+    #[test]
+    fn a_dead_engine_is_reported_then_restarted() {
+        let engine = Engine::default();
+        engine.start(fake_engine(false)).unwrap();
+        wait_for(&engine, |info| info.as_ref().is_err_and(|e| e == STOPPED));
+        engine.restart(fake_engine(true)).unwrap();
+        wait_for(&engine, |info| info.as_ref().is_ok_and(|i| i.port == 4242));
+        engine.stop();
     }
 
     #[test]

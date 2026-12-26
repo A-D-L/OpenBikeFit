@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createMemoryRouter, NavLink, Outlet, RouterProvider, type RouteObject, useLocation } from "react-router";
@@ -14,13 +14,15 @@ import { SessionPage } from "./features/session/SessionPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { WelcomePage } from "./features/welcome/WelcomePage";
 import type { EngineClient } from "./shared/api/client";
-import { EngineProvider, useEngineState } from "./shared/api/context";
+import { EngineProvider, useEngineState, useRestartEngine } from "./shared/api/context";
 
 const subLink = ({ isActive }: { isActive: boolean }) => (isActive ? "sub active" : "sub");
 
 function Shell() {
   const { t } = useTranslation();
   const engine = useEngineState();
+  const restart = useRestartEngine();
+  const queryClient = useQueryClient();
   const { pathname } = useLocation();
   // A report is one of the analyses; a sub-page keeps its parent readable in the menu.
   const analyses = pathname.startsWith("/sessions/")
@@ -60,6 +62,22 @@ function Shell() {
           </>
         ) : engine.status === "connecting" ? (
           <p className="muted">{t("app.connecting")}</p>
+        ) : engine.status === "stopped" ? (
+          <div className="card stack" role="alert" data-testid="engine-stopped">
+            <h1>{t("app.engineStopped")}</h1>
+            <p>{t("app.engineStoppedHelp")}</p>
+            <div>
+              <button
+                className="primary"
+                onClick={() => {
+                  queryClient.clear(); // what the old engine answered
+                  restart();
+                }}
+              >
+                {t("app.engineRestart")}
+              </button>
+            </div>
+          </div>
         ) : (
           <div className="card" role="alert">
             <p className="error">{t("app.engineError")}</p>
