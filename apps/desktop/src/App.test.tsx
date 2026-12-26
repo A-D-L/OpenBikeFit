@@ -122,7 +122,8 @@ describe("App", () => {
     expect(post?.body).toMatchObject({
       video_path: "C:/videos/profil.mp4",
       mm_per_px: 0.5,
-      view: "left",
+      view: "auto", // found by the engine on the rider
+      side: null,
       keep_video: true,
       bike_id: bike,
     });

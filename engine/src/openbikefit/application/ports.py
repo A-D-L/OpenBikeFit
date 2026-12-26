@@ -22,6 +22,7 @@ from openbikefit.domain.entities import (
     Session,
     TrackKey,
     Video,
+    View,
 )
 from openbikefit.domain.kinematics import Track
 from openbikefit.domain.skeleton import Pose, SkeletonCapabilities
@@ -257,6 +258,8 @@ class SessionRepository(Protocol):
     def delete_bike(self, bike_id: str) -> None: ...
 
     def set_capture_camera(self, capture_id: str, camera: CameraSetup) -> None: ...
+
+    def set_capture_view(self, capture_id: str, view: View) -> None: ...
 
     def add_capture(self, capture: Capture) -> None: ...
 

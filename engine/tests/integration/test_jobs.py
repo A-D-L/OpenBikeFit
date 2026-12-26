@@ -204,7 +204,7 @@ def test_jobs_over_http(client: TestClient, full_video: Path) -> None:
     body = {"video_path": str(full_video)}
     job = client.post("/analyses", json=body, headers=AUTH_HEADERS).json()
     assert (job["kind"], job["source"], job["name"]) == ("analysis", "file", "rider.avi")
-    assert (job["view"], job["bike_id"]) == ("left", None)
+    assert (job["view"], job["bike_id"]) == (None, None)  # the side is found by the analysis
     assert client.post(f"/jobs/{job['id']}/cancel", headers=AUTH_HEADERS).status_code == 200
     until(
         lambda: (

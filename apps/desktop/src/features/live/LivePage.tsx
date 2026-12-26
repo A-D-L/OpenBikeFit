@@ -8,6 +8,7 @@ import { useEngine } from "../../shared/api/context";
 import type { LiveStatusOut } from "../../shared/api/types";
 import { subscribeEvents, subscribePreview, type PreviewFrame } from "../../shared/api/ws";
 import { drawSkeleton, fitContain, jointAngle, KP, toPoint } from "../../shared/overlay/skeleton";
+import { SIDE_CHOICES, type SideChoice } from "../../shared/side";
 import { Breadcrumb } from "../../shared/ui/Breadcrumb";
 import { defaultBikeId } from "../bikes/bikes";
 import { BikeSelect } from "../bikes/BikeSelect";
@@ -64,7 +65,7 @@ export function LivePage() {
   }, []);
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: engine.profiles });
   const bikes = useQuery({ queryKey: ["bikes"], queryFn: engine.bikes });
-  const [view, setView] = useState<"left" | "right">("left");
+  const [view, setView] = useState<SideChoice>("auto");
   const sessions = useQuery({ queryKey: ["sessions"], queryFn: engine.sessions });
   const [params] = useSearchParams();
   const [pickedBike, setPickedBike] = useState<string | null>(null);
@@ -168,7 +169,7 @@ export function LivePage() {
     duration_s: RECORD_DURATION_S,
     delay_s: delayS,
     view,
-    side: view,
+    side: view === "auto" ? null : view,
     profile_id: profileId,
     bike_id: bikeId === "" ? null : bikeId,
   });
@@ -261,11 +262,14 @@ export function LivePage() {
             value={view}
             disabled={isActive(recState)}
             onChange={(e) => {
-              setView(e.target.value as "left" | "right");
+              setView(e.target.value as SideChoice);
             }}
           >
-            <option value="left">{t("analyze.left")}</option>
-            <option value="right">{t("analyze.right")}</option>
+            {SIDE_CHOICES.map((side) => (
+              <option key={side} value={side}>
+                {t(`analyze.${side}`)}
+              </option>
+            ))}
           </select>
         </label>
         <label>

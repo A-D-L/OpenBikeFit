@@ -68,6 +68,8 @@
     "choose": "Choisir un fichier",
     "pathPlaceholder": "Chemin complet de la vidéo",
     "view": "Côté filmé",
+    "auto": "Automatique",
+    "autoHelp": "L'analyse reconnaît le côté tourné vers la caméra.",
     "left": "Gauche",
     "right": "Droite",
     "profile": "Profil",
@@ -91,6 +93,18 @@
     "cadence": "{{rpm}} tr/min",
     "side": "Côté {{side}}",
     "addSide": "Ajouter l'autre côté",
+    "wrongSide": {
+      "left": "Cette analyse a mesuré la jambe gauche, cachée par l'autre.",
+      "right": "Cette analyse a mesuré la jambe droite, cachée par l'autre.",
+      "filmed": {
+        "left": "La vidéo montre votre côté gauche.",
+        "right": "La vidéo montre votre côté droit."
+      },
+      "fix": {
+        "left": "Mesurer le côté gauche",
+        "right": "Mesurer le côté droit"
+      }
+    },
     "export": "Exporter (JSON)",
     "recalibrate": "Calibrer l'échelle",
     "changeProfile": "Profil de fit",

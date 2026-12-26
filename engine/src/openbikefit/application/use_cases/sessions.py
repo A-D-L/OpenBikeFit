@@ -14,6 +14,7 @@ from openbikefit.application.ports import SessionRepository, TrackStore, VideoSt
 from openbikefit.application.serialization import metric_stats
 from openbikefit.domain.comparison import Difference, asymmetry
 from openbikefit.domain.entities import (
+    SIDE_VIEWS,
     AnalysisRecord,
     Bike,
     Capture,
@@ -24,7 +25,8 @@ from openbikefit.domain.entities import (
     validate_settings,
 )
 from openbikefit.domain.errors import NotFoundError
-from openbikefit.domain.kinematics import AngleSeries, Track, angle_series
+from openbikefit.domain.kinematics import AngleSeries, Track, angle_series, filmed_side
+from openbikefit.domain.skeleton import Side
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,6 +148,14 @@ class SessionQueries:
 
     def track(self, track_id: str) -> Track:
         return self._tracks.read(track_id)
+
+    def filmed_sides(self, detail: SessionDetail) -> dict[str, Side]:
+        """The side each side view really shows, by capture: the analysis may say otherwise."""
+        return {
+            c.capture.id: filmed_side(self._tracks.read(ref.id))
+            for c in detail.captures
+            if c.capture.view in SIDE_VIEWS and (ref := c.latest_track) is not None
+        }
 
     def playback(self, capture_id: str) -> Playback:
         """The capture's playback copy: its frame rate and the source time of each frame."""

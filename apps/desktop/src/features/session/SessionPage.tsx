@@ -250,10 +250,18 @@ function CaptureSection({ sessionId, capture }: { sessionId: string; capture: Ca
     onSuccess: refresh,
   });
   const reanalyze = useMutation({
-    mutationFn: (body: { profile_id?: string; mm_per_px?: number | null }) =>
+    mutationFn: (body: { profile_id?: string; mm_per_px?: number | null; side?: "left" | "right" }) =>
       engine.reanalyze(capture.id, body),
-    onSuccess: refresh,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["angles", capture.id] });
+      for (const key of ["sessions", "bike-analyses"]) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+      await refresh();
+    },
   });
+  const side = capture.analysis?.side;
+  const filmed = capture.filmed_side ?? null;
 
   return (
     <section className="stack" data-testid={`capture-${capture.id}`}>
@@ -298,8 +306,40 @@ function CaptureSection({ sessionId, capture }: { sessionId: string; capture: Ca
             {t("session.deleteVideo")}
           </button>
         )}
+        {side && (
+          <label className="inline">
+            {t("analyze.view")}
+            <select
+              value={side}
+              disabled={reanalyze.isPending}
+              onChange={(e) => {
+                reanalyze.mutate({ side: e.target.value === "right" ? "right" : "left" });
+              }}
+            >
+              <option value="left">{t("analyze.left")}</option>
+              <option value="right">{t("analyze.right")}</option>
+            </select>
+          </label>
+        )}
         {reanalyze.isPending && <span className="muted">{t("session.reanalyzing")}</span>}
       </div>
+      {side && filmed && filmed !== side && (
+        <div className="card row wrong-side" role="alert" data-testid="wrong-side">
+          <span>
+            <strong>{t(`session.wrongSide.${side}`)}</strong>{" "}
+            {t(`session.wrongSide.filmed.${filmed}`)}
+          </span>
+          <button
+            className="primary"
+            disabled={reanalyze.isPending}
+            onClick={() => {
+              reanalyze.mutate({ side: filmed });
+            }}
+          >
+            {t(`session.wrongSide.fix.${filmed}`)}
+          </button>
+        </div>
+      )}
       {reanalyze.error && (
         <p className="error" role="alert">
           {t("common.error", { message: reanalyze.error.message })}

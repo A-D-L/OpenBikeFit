@@ -7,6 +7,7 @@ import { useEngine } from "../../shared/api/context";
 import { isTauri } from "../../shared/api/engine";
 import type { AnalyzeRequest } from "../../shared/api/types";
 import { formatNumber } from "../../shared/format";
+import { SIDE_CHOICES, type SideChoice } from "../../shared/side";
 import { Breadcrumb } from "../../shared/ui/Breadcrumb";
 import { defaultBikeId } from "../bikes/bikes";
 import { BikeSelect } from "../bikes/BikeSelect";
@@ -42,9 +43,10 @@ export function AnalyzePage() {
   const sessionId = params.get("session");
 
   const [videoPath, setVideoPath] = useState("");
-  const [view, setView] = useState<"left" | "right">(
-    params.get("view") === "right" ? "right" : "left",
-  );
+  const [view, setView] = useState<SideChoice>(() => {
+    const asked = params.get("view");
+    return asked === "left" || asked === "right" ? asked : "auto";
+  });
   // The rider's choice, else the bike in the link, of the newest analysis, or the only one.
   const [pickedBike, setPickedBike] = useState<string | null>(null);
   const bikeId =
@@ -68,7 +70,7 @@ export function AnalyzePage() {
     start.mutate({
       video_path: videoPath,
       view,
-      side: view,
+      side: view === "auto" ? null : view,
       profile_id: profileId,
       mm_per_px: parseScale(scale),
       keep_video: keepVideo,
@@ -116,7 +118,7 @@ export function AnalyzePage() {
 
       <fieldset className="row" style={{ border: 0, padding: 0 }}>
         <legend className="muted">{t("analyze.view")}</legend>
-        {(["left", "right"] as const).map((side) => (
+        {SIDE_CHOICES.map((side) => (
           <label key={side} className="inline">
             <input
               type="radio"
@@ -129,6 +131,7 @@ export function AnalyzePage() {
             {t(`analyze.${side}`)}
           </label>
         ))}
+        <span className="muted caption">{t("analyze.autoHelp")}</span>
       </fieldset>
 
       <label>
