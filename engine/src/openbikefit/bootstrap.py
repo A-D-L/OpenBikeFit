@@ -20,7 +20,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 
 import onnxruntime as ort
@@ -55,7 +55,7 @@ from openbikefit.adapters.inference.factory import (
     build_processor,
 )
 from openbikefit.adapters.inference.fake import SimulatedPoseProcessor
-from openbikefit.adapters.inference.onnx import CPU_THREADS
+from openbikefit.adapters.inference.onnx import CPU_THREADS, make_session
 from openbikefit.adapters.inference.providers import (
     AcceleratorMode,
     live_providers,
@@ -70,6 +70,7 @@ from openbikefit.adapters.inference.reference import (
     ReferenceProcessors,
 )
 from openbikefit.adapters.inference.registry import ModelRegistry
+from openbikefit.adapters.inference.turns import GpuTurns
 from openbikefit.adapters.mcp.server import Consultation, create_server
 from openbikefit.adapters.phone_link.relay import (
     DEFAULT_CAMERA_PAGE,
@@ -209,6 +210,8 @@ def build_services(config: Config, secret: str) -> Services:
     events: Hub[EventMessage] = Hub()
     preview: Hub[bytes] = Hub(PREVIEW_QUEUE_SIZE)
 
+    turns = GpuTurns()
+
     def make_reference(providers: tuple[str, ...]) -> PoseFrameProcessor:
         if config.simulated:
             return SimulatedPoseProcessor()
@@ -216,8 +219,9 @@ def build_services(config: Config, secret: str) -> Services:
             raise NotFoundError("model manifest not found")
         threads = reference_cpu_threads(os.cpu_count(), CPU_THREADS)
         log.info("reference analysis on %s, %d CPU thread(s)", ", ".join(providers), threads)
+        maker = turns.sessions(partial(make_session, threads=threads), analysis=True)
         return build_processor(
-            registry, config.model_id, providers, detect_every=1, cpu_threads=threads
+            registry, config.model_id, providers, detect_every=1, session_maker=maker
         )
 
     def make_live() -> PoseFrameProcessor:
@@ -225,7 +229,10 @@ def build_services(config: Config, secret: str) -> Services:
             return SimulatedPoseProcessor()
         if registry is None:
             raise NotFoundError("model manifest not found")
-        return build_processor(registry, config.model_id, preferred=live_choice())
+        maker = turns.sessions(make_session, analysis=False)
+        return build_processor(
+            registry, config.model_id, preferred=live_choice(), session_maker=maker
+        )
 
     reference = ReferenceProcessors(
         make_reference,
@@ -380,6 +387,7 @@ def build_services(config: Config, secret: str) -> Services:
             SummaryPublisher(events),
             recordings,
             shrink=shrink_for_preview,
+            may_process=turns.live_may_run,
         ),
         profiles=profiles,
         advisor=FitAdvisor(repo, sessions, profiles.get),

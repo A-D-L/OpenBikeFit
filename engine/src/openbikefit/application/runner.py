@@ -21,6 +21,7 @@ from openbikefit.application.ports import Frame, FrameSource
 log = logging.getLogger(__name__)
 
 JOIN_TIMEOUT_S = 5.0
+STAND_ASIDE_POLL_S = 0.05
 
 
 @dataclass
@@ -87,7 +88,11 @@ class ThreadedPipelineRunner:
         step: PipelineStep,
         sink: ResultSink,
         clock: Callable[[], float] = time.monotonic,
+        may_process: Callable[[], bool] = lambda: True,
     ) -> None:
+        """``may_process``: False while the processor must stand aside; frames are then dropped,
+        still captured (and recorded)."""
+        self._may_process = may_process
         self._source = source
         self._step = step
         self._sink = sink
@@ -147,6 +152,9 @@ class ThreadedPipelineRunner:
 
     def _process(self) -> None:
         while not self._stop.is_set():
+            if not self._may_process() and not self._slot.closed:
+                self._stop.wait(STAND_ASIDE_POLL_S)
+                continue
             frame = self._slot.take(timeout=0.2)
             if frame is None:
                 if self._slot.closed:

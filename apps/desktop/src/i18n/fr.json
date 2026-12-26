@@ -3,6 +3,9 @@
     "name": "OpenBikeFit",
     "connecting": "Démarrage du moteur…",
     "engineError": "Le moteur d'analyse ne répond pas.",
+    "engineStopped": "Le moteur d'analyse s'est arrêté",
+    "engineStoppedHelp": "L'analyse ou l'enregistrement en cours n'est pas terminé. Vos analyses déjà faites sont intactes.",
+    "engineRestart": "Redémarrer le moteur",
     "engineErrorHelp": "Redémarrez l'application. En développement, lancez « just engine » et renseignez VITE_ENGINE_PORT et VITE_ENGINE_SECRET.",
     "disclaimer": "OpenBikeFit aide à régler un vélo ; il ne remplace pas un avis médical."
   },

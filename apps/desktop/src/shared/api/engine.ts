@@ -33,6 +33,21 @@ export function fromPort(port: number, secret: string): EngineInfo {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** False once the engine started by the shell has died. Always true in a plain browser. */
+export async function engineAlive(): Promise<boolean> {
+  if (!isTauri()) return true;
+  try {
+    await invoke<ShellEngineInfo>("engine_info");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function restartEngine(): Promise<void> {
+  if (isTauri()) await invoke("engine_restart");
+}
+
 export async function resolveEngine(): Promise<EngineInfo> {
   if (isTauri()) {
     // The shell answers once the engine has announced its port.

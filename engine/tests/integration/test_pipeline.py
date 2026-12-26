@@ -125,6 +125,34 @@ def test_live_preview_reports_one_stop_per_session(caplog: pytest.LogCaptureFixt
     assert len(stops) == 2
 
 
+def test_live_stands_aside_without_stopping_the_capture() -> None:
+    """While an analysis uses the GPU (#67), frames are still captured, none is processed."""
+    free = threading.Event()
+    seen: list[int] = []
+    runner = ThreadedPipelineRunner(
+        SyntheticSource(realtime=True),
+        PipelineStep(SimulatedPoseProcessor()),
+        lambda frame, _: seen.append(frame.frame_id),
+        may_process=free.is_set,
+    )
+    runner.start()
+    try:
+        time.sleep(0.4)
+        assert seen == []
+        assert runner.stats.captured > 3
+        free.set()
+        deadline = time.monotonic() + 5
+        while not seen:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        free.clear()
+    finally:
+        started = time.monotonic()
+        runner.stop()  # standing aside does not delay a stop
+    assert time.monotonic() - started < 2
+    assert not runner.running
+
+
 def _use_case(
     tmp_path: Path,
 ) -> tuple[AnalyzeVideo, SqliteRepository, ParquetTrackStore, FileVideoStore]:
