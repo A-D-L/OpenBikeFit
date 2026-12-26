@@ -107,7 +107,8 @@ def plan_recording(
 
     ``make_step`` gives the pipeline step that learns the orientation on the first frames. None
     (every frame then gets its own detection): a one-stage model, a source of unknown length,
-    or a rider whose posture never settles which way is up.
+    or a rider whose posture only settles late which way is up. When it never does, the turn is
+    the one the frames were read with, as without a plan.
     """
     if not isinstance(processor, RiderLocator):
         return None
@@ -122,13 +123,11 @@ def plan_recording(
         with closing(prefetch(frames)) as ahead:
             for i, frame in enumerate(ahead):
                 progress(FIRST_LOOK_SHARE * min(1.0, i / total))
-                if not look.at(i, frame, every):
-                    log.info("orientation still unsure after %d frames", ORIENTATION_PROBES)
-                    return None
+                look.at(i, frame, every)
                 count = i + 1
     finally:
         source.close()
-    if not look.oriented or not look.seen:
+    if not look.settled or not look.seen:
         return None
     crops = steady_plan(look.seen, count)
     if crops is None:
@@ -148,6 +147,7 @@ class _Look:
         self._step = make_step(prober)
         self._probing = True  # the last probe saw the rider: look at the next frame too
         self.probes = 0
+        self._assumed: int | None = None  # the turn kept when the posture does not tell
         self._located = 0
         self.seen: list[tuple[int, Box | None]] = []
 
@@ -160,21 +160,21 @@ class _Look:
         return self._located + self._prober.detections
 
     @property
-    def oriented(self) -> bool:
-        return self._step.oriented
+    def settled(self) -> bool:
+        """The turn is known, or assumed and not contradicted since."""
+        return self._step.oriented if self._assumed is None else self._assumed == self.turns
 
-    def at(self, i: int, frame: Frame, every: int) -> bool:
-        """False once the orientation has taken too many frames."""
+    def at(self, i: int, frame: Frame, every: int) -> None:
         due = i % every == 0
-        if not self.oriented and (self._probing or due):
+        if not self._step.oriented and (due or (self._probing and self._assumed is None)):
             self.probes += 1
             self._probing = self._step.process(frame, 0.0).detected
-            if not self.oriented:
-                return self.probes < ORIENTATION_PROBES
-            due = True  # the first frame known to be upright
-        if due and self.oriented:
+            if self._assumed is None and self.probes >= ORIENTATION_PROBES:
+                log.info("the posture does not tell which way is up: %d turn(s) kept", self.turns)
+                self._assumed = self.turns
+            due = due or self.settled  # the first frame known to be upright
+        if due and self.settled:
             self.seen.append((i, self.locate(frame)))
-        return True
 
     def locate(self, frame: Frame) -> Box | None:
         self._located += 1

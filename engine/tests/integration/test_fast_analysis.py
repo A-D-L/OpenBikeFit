@@ -15,6 +15,7 @@ from openbikefit import simulation
 from openbikefit.adapters.profiles.catalog import ProfileCatalog
 from openbikefit.adapters.storage.files import FileVideoStore, ParquetTrackStore
 from openbikefit.adapters.storage.sqlite import SqliteRepository
+from openbikefit.application import pipeline
 from openbikefit.application.ports import Frame, FrameSource, ProcessorInfo, SourceInfo
 from openbikefit.application.use_cases.analyze_video import AnalyzeVideo, AnalyzeVideoRequest
 from openbikefit.domain.crop import Box, CropMethod
@@ -150,6 +151,35 @@ def test_a_steady_rider_is_located_a_few_times_and_read_on_every_frame(
     assert processor.located <= 20  # of 240 frames
     assert world.progress == sorted(world.progress)
     assert world.progress[-1] == 1.0
+
+
+def test_a_posture_that_does_not_tell_which_way_is_up_stays_fast(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unsure(pose: Pose) -> int | None:
+        return None
+
+    monkeypatch.setattr(pipeline, "quarter_turns", unsure)
+    processor = TopDown()
+    crop, xy, turns = World(tmp_path, Video(), processor).run()
+    assert (crop, turns, len(xy)) == (CropMethod.STEADY, 0, FRAMES)
+    assert processor.located <= 25
+
+
+def test_a_turn_understood_late_restarts_on_every_frame(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The boxes found so far were in pictures lying on their side."""
+    known = pipeline.quarter_turns
+    calls = count()
+
+    def late(pose: Pose) -> int | None:
+        return known(pose) if next(calls) > 62 else None
+
+    monkeypatch.setattr(pipeline, "quarter_turns", late)
+    crop, _, turns = World(tmp_path, Video(1), TopDown()).run()
+    assert crop is CropMethod.EVERY_FRAME
+    assert turns == 3
 
 
 def test_a_moving_rider_is_followed(tmp_path: Path) -> None:
