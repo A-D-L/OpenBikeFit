@@ -18,33 +18,38 @@ export function AnalysisBar() {
   const jobs = useJobs();
   const current = jobs.data?.[0];
   const currentId = current?.id ?? null;
-  // The last job seen, to say how it ended wherever the rider is by then.
+  const analysisId = current?.kind === "analysis" ? current.id : null;
+  // The last analysis seen, to say how it ended wherever the rider is by then. The video to
+  // replay may still be in preparation: the report does not wait for it (issue #64).
   const [seenId, setSeenId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (currentId !== null) setSeenId(currentId);
+    if (analysisId !== null) setSeenId(analysisId);
     // Another job, or none any more: the previous one may have added an analysis.
     return () => {
       if (currentId === null) return;
-      for (const key of ["sessions", "bike-analyses"]) {
+      for (const key of ["sessions", "session", "bike-analyses"]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
     };
-  }, [currentId, queryClient]);
+  }, [currentId, analysisId, queryClient]);
 
-  if (current) {
-    if (pathname === LIST_PATH) return null; // the page lists it, with the same buttons
-    return <CurrentJob key={current.id} job={current} waiting={(jobs.data?.length ?? 1) - 1} />;
-  }
-  if (seenId === null) return null;
   return (
-    <FinishedJob
-      key={seenId}
-      id={seenId}
-      onDismiss={() => {
-        setSeenId(null);
-      }}
-    />
+    <>
+      {seenId !== null && seenId !== currentId && (
+        <FinishedJob
+          key={seenId}
+          id={seenId}
+          onDismiss={() => {
+            setSeenId(null);
+          }}
+        />
+      )}
+      {/* The Analyse page lists it itself, with the same buttons. */}
+      {current && pathname !== LIST_PATH && (
+        <CurrentJob key={current.id} job={current} waiting={(jobs.data?.length ?? 1) - 1} />
+      )}
+    </>
   );
 }
 
@@ -93,7 +98,7 @@ function FinishedJob({ id, onDismiss }: { id: string; onDismiss: () => void }) {
   if (job?.kind !== "analysis" || onReport) return null;
   if (job.status !== "done" && job.status !== "failed") return null;
   return (
-    <section className="job-bar" aria-label={t("jobs.label")} data-testid="job-bar">
+    <section className="job-bar" aria-label={t("jobs.endLabel")} data-testid="job-end">
       <div className="job-bar-row" role="status">
         {job.status === "done" ? (
           <strong>{t("jobs.done")}</strong>

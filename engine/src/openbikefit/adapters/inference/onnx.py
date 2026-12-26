@@ -253,7 +253,19 @@ class RTMPoseProcessor:
         self._frames += 1
         if self._box is None:
             return None
-        crop, center, scale = affine_crop(image, self._box, self.input_size)
+        pose = self.pose_in(frame, self._box)
+        tracked = box_from_pose(pose)
+        if tracked is not None:
+            self._box = tracked
+        return pose
+
+    def locate(self, image: Image) -> Box | None:
+        """The rider's box, from the detector alone (``RiderLocator``)."""
+        return self.detector(image)
+
+    def pose_in(self, frame: Frame, box: Box) -> Pose:
+        """The pose read in ``box``, whatever is being tracked (``RiderLocator``)."""
+        crop, center, scale = affine_crop(frame.image, box, self.input_size)
         rgb = crop[:, :, ::-1].astype(np.float32)
         blob = ((rgb - IMAGENET_MEAN) / IMAGENET_STD).transpose(2, 0, 1)[None]
         simcc_x, simcc_y = run_session(self._sess, {self._input: blob})
@@ -265,11 +277,7 @@ class RTMPoseProcessor:
             center,
             scale,
         )
-        pose = to_canonical(pts, score, self._mapping)
-        tracked = box_from_pose(pose)
-        if tracked is not None:
-            self._box = tracked
-        return pose
+        return to_canonical(pts, score, self._mapping)
 
 
 @dataclass

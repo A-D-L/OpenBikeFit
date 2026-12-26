@@ -10,7 +10,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pytest
-from openbikefit.adapters.capture.playback import OpenCvPlaybackEncoder
+from openbikefit.adapters.capture import playback
+from openbikefit.adapters.capture.playback import OpenSink, WebmEncoder, open_playback_encoder
 from openbikefit.application.ports import PlaybackFormat
 from openbikefit.domain.orientation import (
     apply_affine,
@@ -21,6 +22,8 @@ from openbikefit.domain.orientation import (
 )
 
 pytestmark = pytest.mark.integration
+
+SINKS = [playback._av_sink, playback._cv_sink]
 
 RAW = (720, 1280)  # a phone held sideways: frames on their side
 TURNS, ROLL = 1, -8.0
@@ -33,11 +36,12 @@ def dot_frame(x: int, y: int) -> np.ndarray:
     return image
 
 
-def test_the_copy_shows_the_dot_where_its_keypoint_lands(tmp_path: Path) -> None:
+@pytest.mark.parametrize("sink", SINKS)
+def test_the_copy_shows_the_dot_where_its_keypoint_lands(tmp_path: Path, sink: OpenSink) -> None:
     up_w, up_h = upright_size(*RAW, TURNS)
     out = (960, 540)
     matrix = playback_matrix(*RAW, TURNS, ROLL, *out)
-    encoder = OpenCvPlaybackEncoder(tmp_path, PlaybackFormat(*out, 30.0))
+    encoder = WebmEncoder(tmp_path, PlaybackFormat(*out, 30.0), sink)
     dots = [(200 + 20 * i, 300 + 30 * i) for i in range(FRAMES)]
     for x, y in dots:
         encoder.write(dot_frame(x, y), matrix)
@@ -68,8 +72,19 @@ def test_the_copy_shows_the_dot_where_its_keypoint_lands(tmp_path: Path) -> None
     cap.release()
 
 
-def test_an_aborted_copy_leaves_no_file(tmp_path: Path) -> None:
-    encoder = OpenCvPlaybackEncoder(tmp_path, PlaybackFormat(64, 48, 30.0))
+@pytest.mark.parametrize("sink", SINKS)
+def test_an_aborted_copy_leaves_no_file(tmp_path: Path, sink: OpenSink) -> None:
+    encoder = WebmEncoder(tmp_path, PlaybackFormat(64, 48, 30.0), sink)
     encoder.write(np.zeros((48, 64, 3), np.uint8), playback_matrix(64, 48, 0, 0.0, 64, 48))
     encoder.abort()
     assert list(tmp_path.iterdir()) == []
+
+
+def test_opencv_takes_over_without_libvpx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def missing(path: Path, fmt: PlaybackFormat) -> playback.VideoSink:
+        raise ValueError("no codec libvpx")
+
+    monkeypatch.setattr(playback, "_av_sink", missing)
+    encoder = open_playback_encoder(tmp_path, PlaybackFormat(64, 48, 30.0))
+    encoder.write(np.zeros((48, 64, 3), np.uint8), playback_matrix(64, 48, 0, 0.0, 64, 48))
+    assert encoder.finish().stat().st_size > 0

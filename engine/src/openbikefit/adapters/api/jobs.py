@@ -10,7 +10,7 @@ import logging
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Literal
@@ -47,6 +47,8 @@ Kind = Literal["analysis", "playback"]
 Source = Literal["live", "file"]
 ACTIVE: tuple[Status, ...] = ("queued", "running", "paused")
 PROGRESS_MIN_STEP = 0.01
+DROP_TIMEOUT_S = 10.0
+DROP_POLL_S = 0.02
 
 Progress = Callable[[float], None]
 Work = Callable[[Progress], tuple[str, str]]  # → (session id, capture id)
@@ -65,6 +67,10 @@ class Job:
     error: str | None = None
     session_id: str | None = None
     capture_id: str | None = None
+
+
+def _copy_job(capture_id: str) -> Job:
+    return Job(id=uuid.uuid4().hex, status="queued", kind="playback", capture_id=capture_id)
 
 
 class JobControl:
@@ -115,6 +121,10 @@ class JobManager:
     def submit(self, request: AnalyzeVideoRequest) -> Job:
         def work(progress: Progress) -> tuple[str, str]:
             response = self._analyze().execute(request, progress)
+            # The report is ready: the video to replay follows as a job of its own (#64),
+            # queued before this one ends so that the interface sees no gap.
+            if self._prepare is not None and request.keep_video and request.intrinsics is None:
+                self._queue_copy(response.capture_id, request.timestamps)
             return response.session_id, response.capture_id
 
         live = request.delete_source  # a live recording: its file is ours to remove
@@ -138,13 +148,42 @@ class JobManager:
         if self._prepare is None:
             raise UnavailableError("playback copies are not available in this engine")
         prepare = self._prepare
+        running = self._active_copy(capture_id)
+        if running is not None:
+            return running
         prepare().check(capture_id)
 
         def work(progress: Progress) -> tuple[str, str]:
             capture = prepare().execute(capture_id, progress)
             return capture.session_id, capture.id
 
-        return self._queue(Job(id=uuid.uuid4().hex, status="queued", kind="playback"), work)
+        return self._queue(_copy_job(capture_id), work)
+
+    def _queue_copy(self, capture_id: str, timestamps: tuple[float, ...] | None) -> None:
+        prepare = self._prepare
+        assert prepare is not None
+
+        def work(progress: Progress) -> tuple[str, str]:
+            capture = prepare().after_analysis(capture_id, timestamps, progress)
+            return capture.session_id, capture.id
+
+        self._queue(_copy_job(capture_id), work)
+
+    def _active_copy(self, capture_id: str) -> Job | None:
+        return next(
+            (j for j in self.active() if j.kind == "playback" and j.capture_id == capture_id), None
+        )
+
+    def drop_copies(self, capture_ids: Iterable[str]) -> None:
+        """Ends the copies being made of these captures, before their videos are deleted."""
+        for capture_id in capture_ids:
+            job = self._active_copy(capture_id)
+            if job is None:
+                continue
+            self.cancel(job.id)
+            deadline = time.monotonic() + DROP_TIMEOUT_S
+            while self._active_copy(capture_id) is not None and time.monotonic() < deadline:
+                time.sleep(DROP_POLL_S)  # the file is in use until the current frame is done
 
     def _queue(self, job: Job, work: Work, discard: Callable[[], None] | None = None) -> Job:
         control = JobControl()

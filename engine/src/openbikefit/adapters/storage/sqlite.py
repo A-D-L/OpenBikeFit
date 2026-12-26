@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from openbikefit.domain.camera import CameraSetup, Distortion, Intrinsics, Scale
+from openbikefit.domain.crop import CropMethod
 from openbikefit.domain.entities import (
     AnalysisRecord,
     Bike,
@@ -421,7 +422,8 @@ class SqliteRepository:
         k = track.key
         self._exec(
             "INSERT INTO keypoint_tracks (id, capture_id, model_id, model_sha256, provider,"
-            " precision, params_hash, frames, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " precision, params_hash, crop, frames, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             track.id,
             k.capture_id,
             k.model_id,
@@ -429,6 +431,7 @@ class SqliteRepository:
             k.provider,
             k.precision,
             k.params_hash,
+            k.crop,
             track.frames,
             track.created_at.isoformat(),
         )
@@ -442,6 +445,7 @@ class SqliteRepository:
             r["provider"],
             r["precision"],
             r["params_hash"],
+            CropMethod(r["crop"]),
         )
         return KeypointTrackRef(r["id"], key, r["frames"], datetime.fromisoformat(r["created_at"]))
 

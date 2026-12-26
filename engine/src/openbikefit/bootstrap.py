@@ -46,7 +46,7 @@ from openbikefit.adapters.api.schemas import (
 )
 from openbikefit.adapters.api.security import new_secret
 from openbikefit.adapters.capture.frames import read_frame
-from openbikefit.adapters.capture.playback import OpenCvPlaybackEncoder
+from openbikefit.adapters.capture.playback import open_playback_encoder
 from openbikefit.adapters.capture.recorder import OpenCvRecorder, discard_recording
 from openbikefit.adapters.capture.sources import SyntheticSource, VideoFileSource, WebcamSource
 from openbikefit.adapters.inference.factory import (
@@ -266,7 +266,7 @@ def build_services(config: Config, secret: str) -> Services:
         repo,
         videos,
         VideoFileSource,
-        lambda fmt: OpenCvPlaybackEncoder(config.data_dir / "recordings", fmt),
+        lambda fmt: open_playback_encoder(config.data_dir / "recordings", fmt),
     )
 
     def prepare_playback() -> PreparePlayback:
@@ -291,7 +291,6 @@ def build_services(config: Config, secret: str) -> Services:
             profiles=profiles.get,
             new_id=lambda: uuid.uuid4().hex,
             now=lambda: datetime.now(UTC),
-            playback=playback,
             fallback=reference.fallback,
             guard=reference.guard,
         )

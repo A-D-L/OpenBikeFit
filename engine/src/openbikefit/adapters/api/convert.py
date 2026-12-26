@@ -62,6 +62,7 @@ def provenance_out(c: CaptureDetail) -> s.ProvenanceOut | None:
         model_sha256=track.key.model_sha256,
         provider=track.key.provider,
         precision=track.key.precision,
+        crop=track.key.crop,
         profile_id=analysis.profile_id,
         algorithm_version=analysis.algorithm_version,
         analysed_at=analysis.created_at,

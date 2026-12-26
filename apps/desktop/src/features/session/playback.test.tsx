@@ -109,6 +109,17 @@ describe("replay with the skeleton (issue #42)", () => {
     );
   });
 
+  it("follows the copy the engine makes by itself after an analysis", async () => {
+    const c = capture(false);
+    const job = { id: "auto", kind: "playback", capture_id: c.id, status: "running", progress: 0.7 };
+    renderOverlay(c, {
+      "GET /jobs": () => ({ status: 200, body: [job] }),
+      "GET /jobs/auto": () => ({ status: 200, body: job }),
+    });
+    expect(await screen.findByText("Préparation de la vidéo… 70 %")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Préparer la vidéo" })).not.toBeInTheDocument();
+  });
+
   it("says why the preparation failed", async () => {
     const c = capture(false);
     renderOverlay(c, {

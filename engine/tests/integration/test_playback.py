@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import math
 from collections.abc import Iterator
 from dataclasses import replace
@@ -200,7 +199,6 @@ class World:
             profiles=ProfileCatalog().get,
             new_id=self.new_id,
             now=lambda: datetime.now(UTC),
-            playback=self.maker if copy else None,
         )
         args: dict[str, object] = {
             "timestamps": live_stamps(),
@@ -208,6 +206,9 @@ class World:
             **request,
         }
         response = use_case.execute(AnalyzeVideoRequest(video_path=self.file, **args))  # type: ignore[arg-type]
+        if copy:  # what the job queue does once the analysis is stored
+            stamps = args["timestamps"]
+            self.prepare().after_analysis(response.capture_id, stamps)  # type: ignore[arg-type]
         return response.capture_id
 
     def prepare(self, processor: TiltedPhone | None = None) -> PreparePlayback:
@@ -287,21 +288,36 @@ def test_a_live_capture_gets_an_upright_levelled_copy_on_the_phone_clock(tmp_pat
 
 def test_no_copy_without_keeping_the_video(tmp_path: Path) -> None:
     world = World(tmp_path)
-    capture_id = world.analyze(keep_video=False)
+    capture_id = world.analyze(copy=False, keep_video=False)
+    with pytest.raises(NotFoundError):
+        world.prepare().after_analysis(capture_id, live_stamps())
     assert world.encoders.opened == []
     assert world.repo.get_playback(capture_id) is None
     assert world.videos.used_bytes() == 0
 
 
-def test_a_failing_copy_never_fails_the_analysis(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_a_failing_copy_leaves_the_analysis(tmp_path: Path) -> None:
     world = World(tmp_path, fail=True)
-    with caplog.at_level(logging.WARNING):
-        capture_id = world.analyze()
+    capture_id = world.analyze(copy=False)
+    with pytest.raises(OSError, match="no WebM encoder"):
+        world.prepare().after_analysis(capture_id, live_stamps())
     assert world.repo.get_playback(capture_id) is None
     assert world.repo.list_analyses(world.repo.list_tracks(capture_id)[-1].id)
-    assert any("no playback copy" in r.getMessage() for r in caplog.records)
+
+
+def test_a_capture_deleted_during_its_copy_leaves_no_file(tmp_path: Path) -> None:
+    world = World(tmp_path)
+    capture_id = world.analyze(copy=False)
+    session = world.repo.get_capture(capture_id).session_id
+
+    def delete(_: float) -> None:
+        if world.repo.list_captures(session):
+            SessionCleanup(world.repo, world.videos, world.tracks).delete_session(session)
+
+    with pytest.raises(NotFoundError):
+        world.prepare().after_analysis(capture_id, live_stamps(), delete)
+    assert list((tmp_path / "videos").iterdir()) == []
+    assert list((tmp_path / "recordings").iterdir()) == []
 
 
 def test_deleting_the_video_deletes_its_copy(tmp_path: Path) -> None:
@@ -339,7 +355,7 @@ def test_an_old_capture_finds_its_turn_and_roll_again(tmp_path: Path) -> None:
 
 def test_a_capture_that_stored_its_orientation_needs_no_pose_model(tmp_path: Path) -> None:
     world = World(tmp_path, fail=True)
-    capture_id = world.analyze()  # the copy failed: retry it
+    capture_id = world.analyze(copy=False)  # the copy failed: retry it
     world.encoders.fail = False
     phone = TiltedPhone()
     world.prepare(phone).execute(capture_id)
@@ -395,6 +411,6 @@ def test_a_copy_is_prepared_once(tmp_path: Path) -> None:
 
 def test_no_copy_without_a_video(tmp_path: Path) -> None:
     world = World(tmp_path)
-    capture_id = world.analyze(keep_video=False)
+    capture_id = world.analyze(copy=False, keep_video=False)
     with pytest.raises(NotFoundError):
         world.prepare().check(capture_id)
