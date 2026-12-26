@@ -256,9 +256,7 @@ mod tests {
         engine.start(fake_engine(false)).unwrap();
         wait_for(&engine, |info| info.as_ref().is_err_and(|e| e == STOPPED));
         engine.restart(fake_engine(true)).unwrap();
-        wait_for(&engine, |info| {
-            info.as_ref().is_ok_and(|i| i.port == 4242)
-        });
+        wait_for(&engine, |info| info.as_ref().is_ok_and(|i| i.port == 4242));
         engine.stop();
     }
 
