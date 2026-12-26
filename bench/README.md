@@ -81,6 +81,16 @@ $env:PYTHONPATH = "engine\src"; bench\.venv-dml\Scripts\python -m openbikefit_be
 - Avec `--video <votre vidéo>`, il compare aussi l'analyse complète (métriques et conseils). La vidéo reste sur l'ordinateur ; le résultat (`…__video.json`) ne garde que son empreinte, pas son nom.
 - Ce résultat vaut pour ce GPU, ce pilote et cette version d'onnxruntime-directml (1.24.4, celle de l'installateur) : il ne dit rien des pilotes AMD ou Intel.
 
+## Vitesse de l'analyse (issue #64)
+
+Compare les façons de placer le recadrage (détecteur à chaque image, suivi, boîte fixe, boîte interpolée) et les réglages de l'encodeur de la vidéo à rejouer, sur les images Zenodo :
+
+```powershell
+.venv\Scripts\python -m openbikefit_bench.speedup --out bench\results\speedup__rtmpose-m-halpe26__cpu.json
+```
+
+Les écarts d'angle ne dépendent pas de la machine ; les temps, si. Le résultat commité vient d'un CPU 4 cœurs de GitHub.
+
 ## Données utilisées
 
 - *Cycling Pose Estimation Dataset*, M. Vella et K. Guillaumier, Université de Malte, 2026, DOI [10.5281/zenodo.20800829](https://doi.org/10.5281/zenodo.20800829), CC BY 4.0. Les fichiers de `results/` contiennent des angles et des erreurs calculés à partir de ses annotations, aucune image.

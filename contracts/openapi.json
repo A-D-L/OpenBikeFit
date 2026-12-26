@@ -941,6 +941,16 @@
         "title": "ComparisonOut",
         "type": "object"
       },
+      "CropMethod": {
+        "description": "How the crops of a keypoint track were chosen; stored with the track.",
+        "enum": [
+          "every-frame",
+          "steady",
+          "following"
+        ],
+        "title": "CropMethod",
+        "type": "string"
+      },
       "DifferenceOut": {
         "additionalProperties": false,
         "properties": {
@@ -2678,6 +2688,10 @@
             "title": "Analysed At",
             "type": "string"
           },
+          "crop": {
+            "$ref": "#/components/schemas/CropMethod",
+            "description": "Where the pose model looked for the rider"
+          },
           "model_id": {
             "title": "Model Id",
             "type": "string"
@@ -2704,6 +2718,7 @@
           "model_sha256",
           "provider",
           "precision",
+          "crop",
           "profile_id",
           "algorithm_version",
           "analysed_at"

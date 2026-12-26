@@ -137,6 +137,7 @@ class PlaybackMaker:
         finally:
             source.close()
         try:
+            self._repo.get_capture(capture.id)  # deleted meanwhile: nothing to keep
             video = self._videos.import_file(path)
         finally:
             path.unlink(missing_ok=True)
@@ -276,6 +277,18 @@ class PreparePlayback:
                 progress(FIND_ORIENTATION_SHARE + (1.0 - FIND_ORIENTATION_SHARE) * p)
 
         self._maker.make(capture, path, timestamps, copy_progress)
+        return capture
+
+    def after_analysis(
+        self,
+        capture_id: str,
+        timestamps: Sequence[float] | None,
+        progress: ProgressCallback | None = None,
+    ) -> Capture:
+        """The copy of a capture just analysed: its orientation and timestamps are known."""
+        capture = self.check(capture_id)
+        path = self._videos.path(self._repo.get_video(capture.video_id or ""))
+        self._maker.make(capture, path, timestamps, progress)
         return capture
 
     def _detect(self, path: Path, find_turns: bool) -> _Detections:

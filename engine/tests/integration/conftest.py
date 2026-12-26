@@ -51,6 +51,19 @@ def wait_job(client: TestClient) -> WaitJob:
     return wait
 
 
+def wait_copies(client: TestClient, timeout: float = 60.0) -> None:
+    """The video to replay is prepared by a job of its own, after the report (issue #64)."""
+    deadline = time.monotonic() + timeout
+    while client.get("/jobs", headers=AUTH_HEADERS).json():
+        assert time.monotonic() < deadline, "jobs still running"
+        time.sleep(0.1)
+
+
+@pytest.fixture
+def wait_idle(client: TestClient) -> Callable[[], None]:
+    return lambda: wait_copies(client)
+
+
 @pytest.fixture(scope="session")
 def full_video(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Eight seconds of the simulated rider, drawn at full size."""

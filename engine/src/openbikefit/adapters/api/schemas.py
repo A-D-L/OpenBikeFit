@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from openbikefit.application.use_cases.live_recording import MAX_START_DELAY_S, START_DELAY_S
 from openbikefit.domain.advice import Adjust, Support
+from openbikefit.domain.crop import CropMethod
 from openbikefit.domain.fit import Area, Basis, Evidence
 from openbikefit.domain.symptoms import (
     BodySide,
@@ -382,6 +383,7 @@ class ProvenanceOut(Model):
     model_sha256: str
     provider: str
     precision: str
+    crop: CropMethod = Field(description="Where the pose model looked for the rider")
     profile_id: str
     algorithm_version: str
     analysed_at: datetime

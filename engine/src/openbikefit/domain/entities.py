@@ -11,6 +11,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from openbikefit.domain.camera import CameraSetup
+from openbikefit.domain.crop import CropMethod
 from openbikefit.domain.errors import InvalidSettingsError
 
 
@@ -148,6 +149,7 @@ class TrackKey:
     provider: str
     precision: str
     params_hash: str
+    crop: CropMethod = CropMethod.EVERY_FRAME  # where the pose model looked (issue #64)
 
 
 @dataclass(frozen=True, slots=True)

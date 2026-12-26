@@ -84,6 +84,8 @@ class PipelineStep:
     # Put a turned rider upright (phone held sideways, rotation lock on). Off with intrinsics:
     # undistortion works in the camera's own pixel grid.
     auto_orient: bool = True
+    # Quarter turns already learnt on this recording: applied from the first frame, for good.
+    known_turns: int | None = None
     _filters: dict[str, OneEuroFilter] = field(default_factory=lambda: {}, init=False)
     _votes: Counter[int] = field(default_factory=Counter[int], init=False)
     _turns: int = field(default=0, init=False)
@@ -92,14 +94,25 @@ class PipelineStep:
     _roll: float = field(default=0.0, init=False)
     _sensor_turns: int | None = field(default=None, init=False)
 
+    def __post_init__(self) -> None:
+        self._forget_turns()
+
+    def _forget_turns(self) -> None:
+        self._turns, self._locked = self.known_turns or 0, self.known_turns is not None
+
     def reset(self) -> None:
         self.processor.reset()
         for f in self._filters.values():
             f.reset()
         self._votes.clear()
-        self._turns, self._locked = 0, False
+        self._forget_turns()
         self._sensed, self._roll = False, 0.0
         self._sensor_turns = None
+
+    @property
+    def oriented(self) -> bool:
+        """The orientation will not change any more."""
+        return self._locked or not self._orienting
 
     @property
     def _orienting(self) -> bool:

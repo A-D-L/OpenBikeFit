@@ -98,10 +98,22 @@ describe("AnalysisBar", () => {
     state.ended = { ...LIVE, status: "done", progress: 1, session_id: SESSION.session.id };
     state.jobs = [];
     const link = await screen.findByRole("link", { name: "Voir le rapport →" }, { timeout: 3000 });
-    expect(screen.getByTestId("job-bar")).toHaveTextContent("Analyse terminée");
+    expect(screen.getByTestId("job-end")).toHaveTextContent("Analyse terminée");
     fireEvent.click(link);
     expect(await screen.findByRole("button", { name: "Renommer" })).toBeInTheDocument();
-    expect(screen.queryByTestId("job-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("job-end")).not.toBeInTheDocument();
+  });
+
+  it("offers the report while the video to replay is still being prepared", async () => {
+    const { client, state } = engineWith([LIVE]);
+    render(<App client={client} initialPath="/bikes" />);
+    await screen.findByText("42 %");
+    state.ended = { ...LIVE, status: "done", progress: 1, session_id: SESSION.session.id };
+    state.jobs = [{ ...LIVE, id: "copy", kind: "playback", source: null, progress: 0.1 }];
+    expect(
+      await screen.findByRole("link", { name: "Voir le rapport →" }, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("job-bar")).toHaveTextContent("Préparation de la vidéo à rejouer");
   });
 
   it("leaves the job to the Analyse page, which lists it with the same buttons", async () => {
@@ -141,6 +153,6 @@ describe("AnalysisBar", () => {
       await screen.findByText("L'analyse a échoué : no rider", {}, { timeout: 3000 }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
-    expect(screen.queryByTestId("job-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("job-end")).not.toBeInTheDocument();
   });
 });

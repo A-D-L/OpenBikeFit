@@ -37,6 +37,7 @@
   },
   "jobs": {
     "label": "Analyse en cours",
+    "endLabel": "Fin de l'analyse",
     "live": "Analyse de l'enregistrement",
     "file": "Analyse de {{name}}",
     "playback": "Préparation de la vidéo à rejouer",
@@ -392,7 +393,12 @@
     "chartLabel": "Flexion du genou au fil du temps, avec la plage visée et les points morts bas",
     "chartEmpty": "Courbe indisponible pour cette capture.",
     "video": "Vidéo et squelette",
-    "provenance": "Reproductible : modèle {{model}} ({{sha}}) · {{precision}} · {{provider}} · algorithme {{algorithm}} · profil {{profile}} · analysé le {{date}}.",
+    "provenance": "Reproductible : modèle {{model}} ({{sha}}) · {{precision}} · {{provider}} · recadrage {{crop}} · algorithme {{algorithm}} · profil {{profile}} · analysé le {{date}}.",
+    "crop": {
+      "every-frame": "à chaque image",
+      "steady": "fixe",
+      "following": "suivi"
+    },
     "medical": "En cas de douleur, consultez un professionnel de la santé.",
     "explain": {
       "knee_bdc_flexion": "Flexion du genou quand la pédale est en bas. Trop faible, la jambe est presque tendue et la selle est souvent trop haute (bascule du bassin, arrière du genou). Trop forte, la selle est souvent trop basse (avant du genou).",

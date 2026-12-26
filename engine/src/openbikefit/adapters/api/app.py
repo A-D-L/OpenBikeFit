@@ -493,6 +493,7 @@ def create_app(svc: Services) -> FastAPI:
 
     @app.delete("/sessions/{session_id}", status_code=204, dependencies=protected)
     def delete_session(session_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]
+        svc.jobs.drop_copies(c.capture.id for c in svc.sessions.detail(session_id).captures)
         svc.cleanup.delete_session(session_id)
         return Response(status_code=204)
 
@@ -507,6 +508,7 @@ def create_app(svc: Services) -> FastAPI:
 
     @app.delete("/captures/{capture_id}/video", status_code=204, dependencies=protected)
     def delete_video(capture_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]
+        svc.jobs.drop_copies([capture_id])
         svc.cleanup.delete_video(capture_id)
         return Response(status_code=204)
 

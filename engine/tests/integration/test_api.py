@@ -139,12 +139,17 @@ def test_analysis_flow(client: TestClient, wait_job: WaitJob, full_video: Path) 
 
 
 def test_replay_with_the_skeleton(
-    client: TestClient, wait_job: WaitJob, full_video: Path, tmp_path: Path
+    client: TestClient,
+    wait_job: WaitJob,
+    wait_idle: Callable[[], None],
+    full_video: Path,
+    tmp_path: Path,
 ) -> None:
     """Issue #42: the interface replays a WebM copy, frame k drawn with the track's row ts[k]."""
     job = wait_job(
         client.post("/analyses", headers=AUTH, json={"video_path": str(full_video)}).json()["id"]
     )
+    wait_idle()
     (capture,) = client.get(f"/sessions/{job['session_id']}", headers=AUTH).json()["captures"]
     assert capture["has_playback"]
     playback = client.get(f"/captures/{capture['id']}/playback", headers=AUTH).json()

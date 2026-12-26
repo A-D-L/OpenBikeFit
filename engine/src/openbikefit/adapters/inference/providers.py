@@ -114,8 +114,8 @@ FP32_REFERENCE_PROVIDERS = frozenset({CUDA, DIRECTML})
 
 # (provider, model) pairs whose GPU/CPU gap was measured by ``obf-bench parity`` and passed:
 # the result is committed as bench/results/parity__<model>__<device>.json. A test refuses any
-# pair here without such a passing result. Empty until a measurement is committed.
-REFERENCE_VALIDATED: frozenset[tuple[str, str]] = frozenset()
+# pair here without such a passing result. DirectML was measured on one card (GTX 970).
+REFERENCE_VALIDATED: frozenset[tuple[str, str]] = frozenset({(DIRECTML, "rtmpose-m-halpe26")})
 
 # Accelerators that run on a device that can fail on its own (driver reset, device removed).
 ACCELERATORS = frozenset({CUDA, TENSORRT, DIRECTML, COREML, OPENVINO})

@@ -11,6 +11,7 @@ from openbikefit import simulation as sim
 from openbikefit.adapters.storage.files import FileVideoStore, ParquetTrackStore
 from openbikefit.adapters.storage.sqlite import SqliteRepository, camera_from_json, camera_to_json
 from openbikefit.domain.camera import CameraSetup, Distortion, Intrinsics, Scale
+from openbikefit.domain.crop import CropMethod
 from openbikefit.domain.entities import (
     AnalysisRecord,
     Bike,
@@ -76,7 +77,9 @@ def test_repository_crud_and_cascade(tmp_path: Path) -> None:
     repo.add_session(Session("s1", NOW, note="premier essai"))
     repo.add_video(Video("v1", "a" * 64, "a.mp4", 10))
     repo.add_capture(Capture("c1", "s1", View.LEFT, CAMERA, NOW, "v1"))
-    key = TrackKey("c1", "rtmpose-m", "f" * 64, "CPUExecutionProvider", "fp32", "p")
+    key = TrackKey(
+        "c1", "rtmpose-m", "f" * 64, "CPUExecutionProvider", "fp32", "p", CropMethod.STEADY
+    )
     repo.add_track(KeypointTrackRef("t1", key, 100, NOW))
     repo.add_analysis(AnalysisRecord("a1", "t1", "road-endurance", "1.0.0", NOW, "{}"))
 

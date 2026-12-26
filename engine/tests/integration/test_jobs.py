@@ -7,6 +7,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -165,6 +166,36 @@ def test_a_stopped_analysis_leaves_nothing(tmp_path: Path, full_video: Path, liv
     with pytest.raises(CancelledByRiderError):
         services.jobs._analyze().execute(request, stop_at_third)
     assert sorted(videos.iterdir()) == stored
+
+
+def test_the_report_comes_before_the_video_to_replay(client: TestClient, full_video: Path) -> None:
+    job = client.post("/analyses", json={"video_path": str(full_video)}, headers=AUTH_HEADERS)
+    first = job.json()["id"]
+
+    def get(path: str) -> Any:
+        return client.get(path, headers=AUTH_HEADERS).json()
+
+    until(lambda: get(f"/jobs/{first}")["status"] == "done", timeout=60)
+    done = get(f"/jobs/{first}")
+    capture = done["capture_id"]
+    assert get(f"/sessions/{done['session_id']}")["captures"][0]["analysis"] is not None
+    copies = [j for j in get("/jobs") if j["kind"] == "playback"]
+    if copies:  # not over yet: asking again follows the same job
+        assert copies[0]["capture_id"] == capture
+        again = client.post(f"/captures/{capture}/playback", headers=AUTH_HEADERS)
+        assert again.status_code == 409 or again.json()["id"] == copies[0]["id"]
+    until(lambda: get("/jobs") == [], timeout=60)
+    assert get(f"/captures/{capture}/playback")["fps"] > 0
+
+
+def test_deleting_an_analysis_ends_its_copy_first(client: TestClient, full_video: Path) -> None:
+    job = client.post("/analyses", json={"video_path": str(full_video)}, headers=AUTH_HEADERS)
+    path = f"/jobs/{job.json()['id']}"
+    until(lambda: client.get(path, headers=AUTH_HEADERS).json()["status"] == "done", timeout=60)
+    session = client.get(path, headers=AUTH_HEADERS).json()["session_id"]
+    assert client.delete(f"/sessions/{session}", headers=AUTH_HEADERS).status_code == 204
+    assert client.get("/jobs", headers=AUTH_HEADERS).json() == []
+    assert client.get("/storage", headers=AUTH_HEADERS).json()["videos_bytes"] == 0
 
 
 def test_jobs_over_http(client: TestClient, full_video: Path) -> None:

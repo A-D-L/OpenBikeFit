@@ -6,12 +6,13 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 import numpy as np
 from numpy.typing import NDArray
 
 from openbikefit.domain.camera import CameraSetup
+from openbikefit.domain.crop import Box
 from openbikefit.domain.entities import (
     AnalysisRecord,
     Bike,
@@ -143,6 +144,19 @@ class PoseFrameProcessor(Protocol):
     def reset(self) -> None:
         """Forget tracking state before a new, unrelated stream."""
         ...
+
+
+@runtime_checkable
+class RiderLocator(Protocol):
+    """A top-down processor whose two halves can run apart: find the rider, then the pose.
+
+    Lets an analysis detect on a few frames only (issue #64). One-stage models do not have it.
+    Both may raise ``AcceleratorLostError`` and leave the tracking state alone.
+    """
+
+    def locate(self, image: NDArray[np.uint8]) -> Box | None: ...
+
+    def pose_in(self, frame: Frame, box: Box) -> Pose | None: ...
 
 
 @dataclass(frozen=True, slots=True)

@@ -222,6 +222,7 @@ function Provenance({ p, profileName }: { p: ProvenanceOut; profileName: string 
         sha: `${p.model_sha256.slice(0, SHORT_SHA)}…`,
         precision: p.precision.toUpperCase(),
         provider: p.provider,
+        crop: t(`report.crop.${p.crop}`),
         algorithm: p.algorithm_version,
         profile: profileName,
         date: formatDate(p.analysed_at),
