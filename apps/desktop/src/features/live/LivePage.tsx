@@ -387,7 +387,7 @@ export function LivePage() {
         <aside className="stack" aria-label={t("live.side")}>
           {source === "phone" && <PhonePairing locked={isActive(recState)} />}
           {running && !recorderReady && recorder}
-          <LiveSummaryView summary={running ? summary : null} />
+          <LiveSummaryView summary={running ? summary : null} started={running} />
           <p className="muted caption">{t("live.indicative")}</p>
         </aside>
       </div>

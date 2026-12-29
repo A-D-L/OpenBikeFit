@@ -791,7 +791,8 @@ a {
   gap: var(--space-1);
 }
 
-.live-grid aside p {
+.live-grid aside p,
+.live-grid aside h2 {
   margin: 0;
 }
 

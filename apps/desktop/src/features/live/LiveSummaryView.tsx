@@ -70,7 +70,14 @@ function Tile({
 const TILES = ["hip_closed_angle", "back_angle", "elbow_flexion", "ankle_bdc_angle"] as const;
 
 /** Beside the video: knee at the bottom of the stroke, then the other values. */
-export function LiveSummaryView({ summary }: { summary: LiveSummary | null }) {
+export function LiveSummaryView({
+  summary,
+  started = true,
+}: {
+  summary: LiveSummary | null;
+  /** Nothing to wait for before live mode starts. */
+  started?: boolean;
+}) {
   const { t } = useTranslation();
   const note = (v: LiveValue) =>
     v.status === "none" ? (
@@ -82,7 +89,7 @@ export function LiveSummaryView({ summary }: { summary: LiveSummary | null }) {
     );
   return (
     <div className="stack" aria-live="off">
-      {summary === null && <p className="muted">{t("live.waiting")}</p>}
+      {started && summary === null && <p className="muted">{t("live.waiting")}</p>}
       <KneeCard v={liveValue(summary, "knee_bdc_flexion")} />
       <div className="tiles two">
         <Tile

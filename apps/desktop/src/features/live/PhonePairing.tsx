@@ -157,14 +157,14 @@ export function PhonePairing({ locked = false }: { locked?: boolean }) {
       {pending && data?.qr && (
         <div className="qr-row">
           <QrCode rows={data.qr} label={t("pairing.qrLabel")} />
-          <ol className="muted">
+          <ol className="muted caption">
             <li>{t("pairing.step1")}</li>
             <li>{t("pairing.step2")}</li>
             <li>{t("pairing.step3")}</li>
           </ol>
         </div>
       )}
-      {pending && <p className="muted">{t("pairing.firewall")}</p>}
+      {pending && <p className="muted caption">{t("pairing.firewall")}</p>}
       {state === "idle" && <p className="muted">{t("pairing.privacy")}</p>}
       {state === "failed" && data?.error === "relay_unreachable" && (
         <p className="error" role="alert">
