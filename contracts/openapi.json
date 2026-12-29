@@ -1022,6 +1022,11 @@
               }
             ],
             "title": "Threshold"
+          },
+          "unit": {
+            "default": "deg",
+            "title": "Unit",
+            "type": "string"
           }
         },
         "required": [

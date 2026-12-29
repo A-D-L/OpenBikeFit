@@ -29,6 +29,8 @@ The reference is [docs/BIKEFITTING.md](../../../docs/BIKEFITTING.md) (literature
 7. **Below the quality threshold, nothing is checked** (`Measurement.reliable`), so no saddle direction is proposed.
 8. **Agents never get video.** The MCP server shares numbers, the questionnaire and the advice only: no video, image or file path. A new MCP tool goes into `TOOLS` in `tests/integration/test_mcp.py`.
 
+9. **Measures without a target stay without one** (`MEASURES_WITHOUT_TARGET`, BIKEFITTING.md §6): no colour, no verdict, no advice, until a study and a marker ground truth back a range.
+
 ## Adding a cause or a school
 
 - New cause: add a `Cause` to the zone in `KNOWLEDGE`, with `supports` / `contradicts` checks on metrics the analysis produces, its `needs_view` when the side video cannot see it, and its evidence. Its code must read well on its own: the agent gets it as is. Add a unit test in `engine/tests/unit/test_advice.py`.

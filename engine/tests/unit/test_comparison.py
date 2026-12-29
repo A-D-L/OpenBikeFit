@@ -53,6 +53,14 @@ def test_noisy_measurements_raise_the_threshold() -> None:
     assert not d.notable
 
 
+def test_each_unit_has_its_own_floor_and_units_never_mix() -> None:
+    mm = MetricStats(10.0, math.nan, 40, "mm")
+    d = difference("hip_vertical_travel", mm, MetricStats(14.0, math.nan, 40, "mm"))
+    assert d is not None
+    assert (d.unit, d.threshold, d.notable) == ("mm", 5.0, False)
+    assert difference("hip_vertical_travel", mm, MetricStats(3.0, math.nan, 40, "%")) is None
+
+
 def test_unmeasured_sides_are_skipped() -> None:
     assert difference("x", MetricStats(math.nan, 1, 10), MetricStats(30, 1, 10)) is None
     assert compare({"a": MetricStats(1, 1, 5)}, {"b": MetricStats(1, 1, 5)}) == []

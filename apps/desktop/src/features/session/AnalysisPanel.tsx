@@ -144,6 +144,15 @@ function FindingCard({ finding, metric }: { finding: FindingOut; metric: MetricO
   );
 }
 
+/** Measures few riders need, folded away; none has a target range (issue #74). */
+const DETAILS = new Set([
+  "ankle_min_angle",
+  "ankle_max_angle",
+  "hip_open_angle",
+  "hip_range_of_motion",
+  "hip_vertical_travel",
+]);
+
 /** A measure without a target range in the profile: shown for information only. */
 function InfoCard({ metric }: { metric: MetricOut }) {
   const { t } = useTranslation();
@@ -155,7 +164,7 @@ function InfoCard({ metric }: { metric: MetricOut }) {
       </div>
       <div className="metric">
         {formatNumber(metric.median)}
-        <span className="unit">{metric.unit === "deg" ? "°" : metric.unit}</span>
+        <span className="unit">{t(`unitAfter.${metric.unit}`)}</span>
       </div>
       {metric.sd != null && (
         <p className="muted" style={{ marginBottom: 0 }}>
@@ -179,6 +188,7 @@ export function AnalysisPanel({
   const { t } = useTranslation();
   const ranged = new Set(analysis.findings.map((f) => f.metric));
   const others = Object.values(analysis.metrics).filter((m) => !ranged.has(m.name));
+  const details = others.filter((m) => DETAILS.has(m.name) && m.median != null);
   return (
     <div className="stack">
       <div className="split">
@@ -191,10 +201,23 @@ export function AnalysisPanel({
           {analysis.findings.map((f) => (
             <FindingCard key={f.metric} finding={f} metric={analysis.metrics[f.metric]} />
           ))}
-          {others.map((m) => (
-            <InfoCard key={m.name} metric={m} />
-          ))}
+          {others
+            .filter((m) => !DETAILS.has(m.name))
+            .map((m) => (
+              <InfoCard key={m.name} metric={m} />
+            ))}
         </div>
+        {details.length > 0 && (
+          <details className="more" data-testid="more-measures">
+            <summary>{t("report.more", { count: details.length })}</summary>
+            <p className="muted">{t("report.moreHelp")}</p>
+            <div className="grid">
+              {details.map((m) => (
+                <InfoCard key={m.name} metric={m} />
+              ))}
+            </div>
+          </details>
+        )}
       </section>
     </div>
   );

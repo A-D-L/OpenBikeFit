@@ -32,6 +32,9 @@ SMOOTHING_POLYORDER = 3
 DEFAULT_STROKE_S = 60.0 / 90.0
 # A real knee moves about 4 % of the thigh length per frame at 90 rpm and 30 fps.
 JUMP_THRESHOLD_THIGH = 0.25
+CYCLE_HARMONICS = 3  # of the pedalling: enough for the smooth movement of the hip
+CYCLE_MIN_SAMPLES = 60
+OUTLIER_MEDIANS = 6.0  # about 4 standard deviations of normal noise
 
 
 def savgol_filter(values: FloatArray, window: int, polyorder: int) -> FloatArray:
@@ -142,6 +145,8 @@ class AngleSeries:
     back: FloatArray  # torso above horizontal
     elbow: FloatArray  # shoulder-elbow-wrist
     ankle: FloatArray  # knee-ankle-toe; NaN when the model has no toe
+    shoulder: FloatArray  # hip-shoulder-wrist: how far the arms reach
+    foot: FloatArray  # shin (ankle to knee) against the sole (heel to toe); larger = toes down
 
 
 def angle_series(track: Track, side: Side, min_conf: float = CONF_THRESHOLD) -> AngleSeries:
@@ -156,9 +161,11 @@ def angle_series(track: Track, side: Side, min_conf: float = CONF_THRESHOLD) -> 
         incline_to_horizontal(p(ids.hip), p(ids.shoulder)),
         joint_angle(p(ids.shoulder), p(ids.elbow), p(ids.wrist)),
         joint_angle(p(ids.knee), p(ids.ankle), p(ids.toe)),
+        joint_angle(p(ids.hip), p(ids.shoulder), p(ids.wrist)),
+        joint_angle(p(ids.knee), p(ids.ankle), p(ids.ankle) + p(ids.toe) - p(ids.heel)),
     )
-    knee, hip, back, elbow, ankle = (fill_short_gaps(track.ts, s) for s in raw)
-    return AngleSeries(side, track.ts, knee, hip, back, elbow, ankle)
+    knee, hip, back, elbow, ankle, shoulder, foot = (fill_short_gaps(track.ts, s) for s in raw)
+    return AngleSeries(side, track.ts, knee, hip, back, elbow, ankle, shoulder, foot)
 
 
 def stroke_peaks(ts: FloatArray, knee: FloatArray) -> IntArray:
@@ -201,6 +208,43 @@ def stroke_troughs(values: FloatArray, peaks: IntArray) -> IntArray:
         if not np.isnan(values[a:b]).all()
     ]
     return np.asarray(out, dtype=np.intp)
+
+
+def cyclic_travel(ts: FloatArray, values: FloatArray, peaks: IntArray) -> float:
+    """Peak-to-peak of the part of ``values`` that repeats at every stroke.
+
+    A plain maximum minus minimum grows with the keypoint noise (about 4 mm for 2 mm of noise),
+    as much as the movement itself. Here slow drift is removed first (the mean of each stroke),
+    then a few harmonics of the pedalling are fitted over all strokes: the noise averages out.
+    """
+    if peaks.size < 2:
+        return float("nan")
+    phase = np.interp(ts, ts[peaks], np.arange(peaks.size), left=np.nan, right=np.nan)
+    ok = ~np.isnan(phase) & ~np.isnan(values)
+    centres: list[float] = []
+    means: list[float] = []
+    for i in range(peaks.size - 1):
+        stroke = ok & (phase >= i) & (phase < i + 1)
+        if stroke.any():
+            centres.append(i + 0.5)
+            means.append(float(values[stroke].mean()))
+    if not means or ok.sum() < CYCLE_MIN_SAMPLES:
+        return float("nan")
+    x = 2.0 * np.pi * phase[ok]
+    y = values[ok] - np.interp(phase[ok], centres, means)
+
+    def basis(angle: FloatArray) -> FloatArray:
+        waves = [f(k * angle) for k in range(1, CYCLE_HARMONICS + 1) for f in (np.cos, np.sin)]
+        return np.stack([np.ones_like(angle), *waves], axis=1)
+
+    design = basis(x)
+    coefficients = np.linalg.lstsq(design, y, rcond=None)[0]
+    residual = np.abs(y - design @ coefficients)
+    kept = residual <= OUTLIER_MEDIANS * np.median(residual) + np.finfo(np.float64).eps
+    if kept.sum() >= CYCLE_MIN_SAMPLES:  # a jumping keypoint must not bend the cycle
+        coefficients = np.linalg.lstsq(design[kept], y[kept], rcond=None)[0]
+    cycle = basis(np.linspace(0.0, 2.0 * np.pi, 180, endpoint=False)) @ coefficients
+    return float(np.ptp(cycle))
 
 
 def cadence_rpm(ts: FloatArray, peaks: IntArray) -> float:

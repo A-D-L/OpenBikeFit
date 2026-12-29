@@ -160,6 +160,29 @@ Si l'un de ces signaux est présent, l'appli ne donne **aucun** conseil de régl
   - pied (varus, voûte) ;
   - longueur de jambe réelle.
 
+## 6. Mesures sans cible
+
+Ajoutées par l'issue #74 après une recherche et une contre-vérification. Elles servent à **comparer avant / après** (même caméra, mêmes mains), jamais à juger une valeur ni à proposer un réglage.
+
+| Mesure | Définition | À ne pas en conclure |
+| --- | --- | --- |
+| Angle de l'épaule | hanche-épaule-poignet, médiane | « portée trop longue ou trop courte » : il suit l'angle du dos et la position des mains |
+| Cheville, mini et maxi | tibia contre semelle (talon → pointe), par coup de pédale | que la technique est mauvaise ; ne se compare pas à l'angle genou-cheville-pointe |
+| Hanche ouverte, amplitude de la hanche | maximum, et maximum moins minimum, de tronc-cuisse | un manque de souplesse |
+| Mouvement vertical de la hanche | crête à crête du cycle moyen, dérive retirée, au moins 15 coups | que le bassin bascule ou que la selle est trop haute |
+
+**Pourquoi aucune plage.** Les plages courantes (épaule 65-75°, genou en haut 107-113°, cheville 65-75° et 90-100°, hanche ouverte 110-120°) viennent d'un seul tableau, attribué au fabricant du système Retül (Scoz et coll. 2021) : ce sont des usages de fitters, pas des seuils de santé, et le type de vélo n'est pas précisé. Elles font 5 à 10° de large, alors que nos points ont un décalage de 4 à 7° selon l'articulation (spike S7).
+
+**Mouvement de la hanche.** Un marqueur sur la peau bouge d'environ 40 mm quand l'articulation en bouge de 13 à 18 (Neptune et Hull 1996). Un simple maximum moins minimum gonfle avec le bruit : on ajuste donc le cycle moyen.
+
+**Écartées pour l'instant** : genou par rapport au pied (position de l'axe de pédale inconnue, erreur de placement d'environ 12 mm), glissement sur la selle (se confond avec un téléphone déplacé), dérive du dos (demande au moins 60 s, l'enregistrement en dure 30), amplitude du genou (déjà donnée par ses deux extrêmes).
+
+**Impossibles avec une vue de côté** : genou qui rentre, bascule latérale du bassin (vues de face ou de dos) ; pressions, force aux pédales (capteurs) ; rotation du bassin et du pied, souplesse, longueur des jambes (examen).
+
+**À revoir** : les seuils `KNEE_TDC_HIGH` (115°) et `HIP_CLOSED_LOW` (45°) d'`advice.py` souffrent du même décalage ; ils se déclenchent sans doute trop rarement. Il faut une vérité terrain par marqueurs avant de les changer.
+
+Sources : Branco et coll. 2022 (fiabilité et usage du système Retül) ; Scoz et coll. 2021, *BMJ Open SEM*, PMC8407214 ; Neptune et Hull 1996.
+
 ## Références
 
 **Comité de lecture (résumé ou texte lu) :**
