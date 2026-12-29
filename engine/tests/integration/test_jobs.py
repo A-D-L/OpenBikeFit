@@ -214,3 +214,18 @@ def test_jobs_over_http(client: TestClient, full_video: Path) -> None:
     assert client.get("/jobs", headers=AUTH_HEADERS).json() == []
     assert client.post("/jobs/nope/pause", headers=AUTH_HEADERS).status_code == 404
     assert client.post(f"/jobs/{job['id']}/pause", headers=AUTH_HEADERS).status_code == 409
+
+
+def test_a_bike_is_not_deleted_under_a_running_analysis(
+    client: TestClient, full_video: Path
+) -> None:
+    """Its analysis would end without the bike it is added to, and be lost."""
+    bike = client.post("/bikes", headers=AUTH_HEADERS, json={"name": "Route"}).json()["id"]
+    request = {"video_path": str(full_video), "bike_id": bike}
+    job = client.post("/analyses", headers=AUTH_HEADERS, json=request).json()["id"]
+    for query in ("", "?analyses=true"):
+        refused = client.delete(f"/bikes/{bike}{query}", headers=AUTH_HEADERS)
+        assert (refused.status_code, refused.json()["code"]) == (409, "conflict")
+    client.post(f"/jobs/{job}/cancel", headers=AUTH_HEADERS)
+    until(lambda: client.get("/jobs", headers=AUTH_HEADERS).json() == [])
+    assert client.delete(f"/bikes/{bike}", headers=AUTH_HEADERS).status_code == 204

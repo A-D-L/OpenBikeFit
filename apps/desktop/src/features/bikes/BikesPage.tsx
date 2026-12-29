@@ -7,38 +7,21 @@ import { useEngine } from "../../shared/api/context";
 import type { BikeOut, SessionListItem } from "../../shared/api/types";
 import { formatDate } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
+import { DeleteBike } from "./DeleteBike";
 
 function BikeCard({ bike, analyses }: { bike: BikeOut; analyses: SessionListItem[] }) {
   const { t } = useTranslation();
-  const engine = useEngine();
-  const queryClient = useQueryClient();
-  const remove = useMutation({
-    mutationFn: () => engine.deleteBike(bike.id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["bikes"] });
-      await queryClient.invalidateQueries({ queryKey: ["sessions"] });
-    },
-  });
   const latest = analyses[0]; // newest first
   return (
     <section className="card stack" data-testid={`bike-${bike.id}`}>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2>{bike.name}</h2>
-        <button
-          className="danger"
-          onClick={() => {
-            if (window.confirm(t("bikes.confirmDelete"))) remove.mutate();
-          }}
-        >
-          {t("bikes.delete")}
-        </button>
-      </div>
+      <h2>{bike.name}</h2>
       <p className="muted">
         {t("bikes.count", { count: analyses.length })}
         {latest && ` · ${t("bikes.latest", { date: formatDate(latest.session.created_at) })}`}
       </p>
-      <div>
+      <div className="row spread">
         <Link to={`/bikes/${bike.id}`}>{t("bikes.open")}</Link>
+        <DeleteBike bike={bike} analyses={analyses.length} />
       </div>
     </section>
   );
@@ -93,7 +76,7 @@ export function BikesPage() {
           list.length === 0 ? (
             <p className="muted">{t("bikes.empty")}</p>
           ) : (
-            <div className="stack">
+            <div className="card-grid">
               {list.map((bike) => (
                 <BikeCard
                   key={bike.id}

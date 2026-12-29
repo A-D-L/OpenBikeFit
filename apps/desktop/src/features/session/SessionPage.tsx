@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useAnalysisTitle } from "../../shared/analysisTitle";
 import { useEngine } from "../../shared/api/context";
 import type { CaptureOut, ProvenanceOut, SessionDetailOut } from "../../shared/api/types";
+import { useDeleteAnalysis } from "../../shared/deleteAnalysis";
 import { formatDate, formatSetting, formatStamp } from "../../shared/format";
 import { DifferenceList } from "../../shared/ui/DifferenceList";
 import { QueryState } from "../../shared/ui/QueryState";
@@ -386,20 +387,13 @@ export function SessionPage() {
   const { t } = useTranslation();
   const { sessionId = "" } = useParams();
   const engine = useEngine();
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const detail = useQuery({
     queryKey: ["session", sessionId],
     queryFn: () => engine.session(sessionId),
   });
-  const deleteSession = useMutation({
-    mutationFn: () => engine.deleteSession(sessionId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["sessions"] });
-      await navigate("/analyses");
-    },
-  });
+  const deleteSession = useDeleteAnalysis(() => navigate("/analyses"));
   const exportSession = useMutation({
     mutationFn: () => engine.exportSession(sessionId),
     onSuccess: (doc) => {
@@ -445,12 +439,17 @@ export function SessionPage() {
                 <button
                   className="danger"
                   onClick={() => {
-                    if (window.confirm(t("session.confirmDelete"))) deleteSession.mutate();
+                    deleteSession.ask(sessionId);
                   }}
                 >
                   {t("session.deleteSession")}
                 </button>
               </div>
+              {deleteSession.error && (
+                <p className="error" role="alert">
+                  {t("common.error", { message: deleteSession.error.message })}
+                </p>
+              )}
             </header>
             <BikeCard detail={data} />
             {asymmetry.length > 0 && (

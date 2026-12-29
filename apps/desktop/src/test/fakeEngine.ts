@@ -132,6 +132,7 @@ export const ADVICE: AdviceOut = {
 export interface Recorded {
   method: string;
   path: string;
+  search: string;
   headers: Record<string, string>;
   body: unknown;
 }
@@ -180,6 +181,7 @@ export function fakeEngine(overrides: Record<string, Handler> = {}) {
     calls.push({
       method,
       path: url.pathname,
+      search: url.search,
       headers: (init?.headers ?? {}) as Record<string, string>,
       body,
     });

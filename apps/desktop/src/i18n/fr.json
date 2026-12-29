@@ -36,7 +36,9 @@
   },
   "sessions": {
     "empty": "Aucune analyse pour l'instant. Analysez une vidéo de profil pour commencer.",
-    "open": "Ouvrir"
+    "open": "Ouvrir",
+    "delete": "Supprimer",
+    "deleteNamed": "Supprimer « {{title}} »"
   },
   "jobs": {
     "label": "Analyse en cours",
@@ -91,7 +93,7 @@
     "noVideo": "Vidéo supprimée : les mesures restent disponibles.",
     "deleteVideo": "Supprimer la vidéo",
     "deleteSession": "Supprimer l'analyse",
-    "confirmDelete": "Supprimer définitivement cette analyse et ses mesures ?",
+    "confirmDelete": "Supprimer définitivement cette analyse, ses mesures et ses vidéos ?",
     "strokes": "{{count}} coups de pédale",
     "cadence": "{{rpm}} tr/min",
     "side": "Côté {{side}}",
@@ -251,11 +253,16 @@
     "name": "Nom du vélo",
     "add": "Ajouter le vélo",
     "delete": "Supprimer le vélo",
-    "confirmDelete": "Supprimer ce vélo ? Ses analyses sont conservées, sans vélo.",
     "count_one": "{{count}} analyse",
     "count_other": "{{count}} analyses",
     "latest": "dernière le {{date}}",
-    "open": "Voir les analyses"
+    "open": "Voir les analyses",
+    "askDelete": "Supprimer « {{name}} » ?",
+    "askDeleteHelp": "Supprimer aussi ses analyses efface leurs mesures et leurs vidéos, définitivement.",
+    "deleteAll_one": "Supprimer avec son analyse",
+    "deleteAll_other": "Supprimer avec ses {{count}} analyses",
+    "deleteOnly": "Garder les analyses, sans vélo",
+    "deleteBusy": "Une analyse de ce vélo est en cours. Attendez la fin ou arrêtez-la, puis réessayez."
   },
   "bike": {
     "empty": "Aucune analyse avec ce vélo pour l'instant.",

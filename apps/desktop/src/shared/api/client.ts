@@ -139,7 +139,9 @@ export class EngineClient {
   createBike = (name: string) => this.request<BikeOut>("POST", "/bikes", { name });
   renameBike = (id: string, name: string) =>
     this.request<undefined>("POST", `/bikes/${enc(id)}/name`, { name });
-  deleteBike = (id: string) => this.request<undefined>("DELETE", `/bikes/${enc(id)}`);
+  /** The bike alone (its analyses stay, without a bike), or with its analyses (issue #70). */
+  deleteBike = (id: string, withAnalyses: boolean) =>
+    this.request<undefined>("DELETE", `/bikes/${enc(id)}${withAnalyses ? "?analyses=true" : ""}`);
   /** The bike's analyses, oldest first, each compared with the previous one (issue #41). */
   bikeAnalyses = (bikeId: string) =>
     this.request<BikeHistoryOut>("GET", `/bikes/${enc(bikeId)}/analyses`);
