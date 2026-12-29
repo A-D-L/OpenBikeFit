@@ -60,10 +60,10 @@ function Shell() {
       </nav>
       <main>
         {engine.status === "ready" ? (
-          <>
+          <div className="page">
             <AnalysisBar />
             <Outlet />
-          </>
+          </div>
         ) : engine.status === "connecting" ? (
           <p className="muted">{t("app.connecting")}</p>
         ) : engine.status === "stopped" ? (

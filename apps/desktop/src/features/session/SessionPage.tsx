@@ -358,25 +358,27 @@ function CaptureSection({ sessionId, capture }: { sessionId: string; capture: Ca
         />
       )}
       {capture.analysis ? (
-        <>
-          <AnalysisPanel
-            analysis={capture.analysis}
-            mmPerPx={capture.camera.mm_per_px}
-            profileName={profileName}
-          />
-          {capture.track_id && <KneeChart captureId={capture.id} band={kneeBand} />}
-        </>
+        <AnalysisPanel
+          analysis={capture.analysis}
+          mmPerPx={capture.camera.mm_per_px}
+          profileName={profileName}
+        />
       ) : (
         <p className="muted">{t("session.noAnalysis")}</p>
       )}
-      <section className="stack">
-        <h2>{t("report.video")}</h2>
-        {capture.has_video ? (
-          <VideoOverlay capture={capture} />
-        ) : (
-          <p className="muted">{t("session.noVideo")}</p>
+      <div className="report-visuals">
+        {capture.analysis && capture.track_id && (
+          <KneeChart captureId={capture.id} band={kneeBand} />
         )}
-      </section>
+        <section className="card">
+          <h2>{t("report.video")}</h2>
+          {capture.has_video ? (
+            <VideoOverlay capture={capture} />
+          ) : (
+            <p className="muted">{t("session.noVideo")}</p>
+          )}
+        </section>
+      </div>
       {capture.provenance && <Provenance p={capture.provenance} profileName={profileName} />}
     </section>
   );
