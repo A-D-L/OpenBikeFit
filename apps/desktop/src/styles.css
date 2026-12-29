@@ -746,7 +746,7 @@ a {
 }
 
 .live-head .field-grid {
-  flex: 1 1 36rem;
+  flex: 1 1 46rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
 }
 
@@ -755,16 +755,24 @@ a {
   min-width: 0;
 }
 
-.live-actions,
-.record-ready {
+.live-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--space-2) var(--space-3);
 }
 
+/* The start delay reads above the button, like the labels of the fields beside it. */
+.record-ready {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.record-ready .caption {
+  order: -1;
+}
+
 .record-ready .error {
-  flex-basis: 100%;
   margin: 0;
 }
 
@@ -799,8 +807,15 @@ a {
 
 /* The video takes what is left above the curve: no scrolling in full screen (issue #73). */
 .live-stage {
-  max-height: max(16rem, calc(100vh - 27rem));
+  max-height: max(16rem, calc(100vh - 28rem));
   width: 100%;
+}
+
+/* The buttons go under the fields: one more row. */
+@media (max-width: 1500px) {
+  .live-stage {
+    max-height: max(16rem, calc(100vh - 32rem));
+  }
 }
 
 .stage-note {
@@ -1047,6 +1062,25 @@ blockquote {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
 }
 
+ul.differences {
+  display: grid;
+  column-gap: var(--space-8);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+
+ul.differences > li {
+  border-top: 1px solid var(--line);
+  flex-wrap: nowrap;
+}
+
+ul.differences .badge {
+  flex: none;
+}
+
+.card.stack > label {
+  max-width: 32rem;
+}
+
 /* Curve and video side by side once each stays readable. */
 .report-visuals {
   display: grid;
@@ -1212,6 +1246,9 @@ svg.posture {
   fill: var(--ink);
   font-family: var(--font-metric);
   font-size: 7px; /* in drawing units: scales with the sketch */
+  paint-order: stroke;
+  stroke: var(--surface-sunken);
+  stroke-width: 3px;
 }
 
 ol.order {

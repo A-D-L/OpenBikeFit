@@ -26,7 +26,7 @@ export function PostureSketch({ profile }: { profile: ProfileOut }) {
   const labels: [P, string | null, number, number, "start" | "end"][] = [
     [p.knee, range("knee_bdc_flexion"), 6, 2, "start"],
     [p.hip, range("back_angle"), -7, -5, "end"],
-    [p.elbow, range("elbow_flexion"), 6, 9, "start"],
+    [p.elbow, range("elbow_flexion"), 6, -4, "start"],
   ];
   return (
     <svg

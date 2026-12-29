@@ -84,7 +84,7 @@ export function LiveChart({
               height={scale.y(band[0]) - scale.y(band[1])}
             />
           )}
-          {ticks(scale, 3).map((v) => (
+          {(series.ts.length ? ticks(scale, 3) : []).map((v) => (
             <text key={v} className="chart-label" x={box.left - 6} y={scale.y(v) + 4} textAnchor="end">
               {v}°
             </text>

@@ -14,7 +14,7 @@ export function DifferenceList({
 }) {
   const { t } = useTranslation();
   return (
-    <ul className="plain">
+    <ul className="plain differences">
       {differences.map((d) => (
         <li key={d.metric} className="row" style={{ justifyContent: "space-between" }}>
           <span>
