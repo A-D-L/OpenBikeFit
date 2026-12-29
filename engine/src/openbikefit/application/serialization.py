@@ -97,7 +97,12 @@ def metric_stats(result: JsonDict) -> dict[str, MetricStats]:
     """The comparable part of a stored analysis: median, spread and count per metric."""
     metrics: dict[str, JsonDict] = result.get("metrics", {})
     return {
-        name: MetricStats(_float(m.get("median")), _float(m.get("sd")), int(m.get("n", 0)))
+        name: MetricStats(
+            _float(m.get("median")),
+            _float(m.get("sd")),
+            int(m.get("n", 0)),
+            str(m.get("unit", "deg")),
+        )
         for name, m in metrics.items()
     }
 
@@ -110,4 +115,5 @@ def difference_to_dict(d: Difference) -> JsonDict:
         "change": num(d.change),
         "threshold": num(d.threshold),
         "notable": d.notable,
+        "unit": d.unit,
     }

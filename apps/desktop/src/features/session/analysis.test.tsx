@@ -44,6 +44,18 @@ describe("an analysis", () => {
     });
   });
 
+  it("folds the measures without a target away, with their own unit", async () => {
+    const { client } = fakeEngine();
+    render(<App client={client} initialPath={PAGE} />);
+    const more = await screen.findByTestId("more-measures");
+    expect(more).not.toHaveAttribute("open");
+    expect(within(more).getByText("5 mesures de plus")).toBeInTheDocument();
+    expect(within(more).getByTestId("info-hip_vertical_travel")).toHaveTextContent("0 mm");
+    // The reach stays in view, for information only.
+    expect(within(more).queryByTestId("info-shoulder_angle")).toBeNull();
+    expect(screen.getByTestId("info-shoulder_angle")).toHaveTextContent("Information");
+  });
+
   it("shows its bike, its settings and the before / after", async () => {
     const { client } = fakeEngine();
     render(<App client={client} initialPath={PAGE} />);

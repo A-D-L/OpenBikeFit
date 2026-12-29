@@ -16,6 +16,9 @@ from openbikefit.domain.analysis import ANKLE_BDC, ANKLE_ROM, HIP_CLOSED, KNEE_B
 # (spike S7, docs/spikes/S7-modeles-de-pose.md). Conservative until session-to-session
 # repeatability is measured (issue #35).
 MEASUREMENT_FLOOR_DEG = 3.0
+# Hip travel: the hip point slides over the skin, in step with the pedalling (issue #74); the
+# same 5 mm for a thigh of about 420 mm, without a scale.
+MEASUREMENT_FLOOR = {"deg": MEASUREMENT_FLOOR_DEG, "mm": 5.0, "%": 1.2}
 SIGNIFICANCE_Z = 2.0
 
 # Metrics that belong to one leg, hence comparable left against right.
@@ -29,6 +32,7 @@ class MetricStats:
     median: float
     sd: float
     n: int
+    unit: str = "deg"
 
     @property
     def standard_error(self) -> float:
@@ -45,19 +49,28 @@ class Difference:
     change: float  # after - before
     threshold: float  # smallest change considered real
     notable: bool
+    unit: str = "deg"
 
 
 def difference(metric: str, before: MetricStats, after: MetricStats) -> Difference | None:
-    """Change of one metric, or None when either side was not measured."""
+    """Change of one metric, or None when either side was not measured (or in another unit)."""
+    if before.unit != after.unit:
+        return None
     if not (math.isfinite(before.median) and math.isfinite(after.median)):
         return None
     change = after.median - before.median
     se = math.hypot(before.standard_error, after.standard_error)
-    threshold = MEASUREMENT_FLOOR_DEG
+    threshold = MEASUREMENT_FLOOR.get(before.unit, MEASUREMENT_FLOOR_DEG)
     if math.isfinite(se):
         threshold = max(threshold, SIGNIFICANCE_Z * se)
     return Difference(
-        metric, before.median, after.median, change, threshold, abs(change) > threshold
+        metric,
+        before.median,
+        after.median,
+        change,
+        threshold,
+        abs(change) > threshold,
+        before.unit,
     )
 
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from openbikefit.domain import advice as a
+from openbikefit.domain import analysis as measures
 from openbikefit.domain.fit import DEFAULT_ORDER, Evidence
 
 EVIDENCE_MEANING = {
@@ -22,6 +23,22 @@ SUPPORT_MEANING = {
     a.Support.NOT_SUPPORTED.value: "measured, and normal: look elsewhere first",
     a.Support.CONTRADICTED.value: "measured, and the opposite: do not make this change",
     a.Support.UNTESTED.value: "the side video cannot check it (another view, the feet...)",
+}
+
+
+# No range on purpose: the published ones are vendor data, narrower than our keypoint offset.
+MEASURES_WITHOUT_TARGET = {
+    measures.SHOULDER: "hip-shoulder-wrist angle, how far the arms reach. Changes with the hand "
+    "position (tops, hoods, drops) and with the back angle: compare like with like.",
+    measures.ANKLE_MIN: "smallest angle between the shin and the sole during the stroke (heel "
+    "lowest). Not the same definition as ankle_bdc_angle: never compare the two.",
+    measures.ANKLE_MAX: "largest angle between the shin and the sole during the stroke (toes "
+    "lowest).",
+    measures.HIP_OPEN: "most open torso-thigh angle of the stroke; follows the back angle.",
+    measures.HIP_ROM: "most open minus most closed hip angle.",
+    measures.HIP_TRAVEL: "up-and-down movement of the hip point per stroke, in mm (or % of the "
+    "thigh without a scale). Mostly skin and thigh movement: it does not show pelvic rocking, "
+    "which needs a rear view, nor a saddle that is too high.",
 }
 
 
@@ -63,6 +80,11 @@ def rules() -> dict[str, Any]:
             "elbow_locked_deg": a.ELBOW_LOCKED,
             "back_low_deg": a.BACK_LOW,
             "ankle_range_of_motion_high_deg": a.ANKLE_ROM_HIGH,
+        },
+        "measures_without_target": {
+            "how_to_use": "Before / after with the same camera and hand position only. Never call "
+            "a value good or bad, and never decide an adjustment from it.",
+            "measures": MEASURES_WITHOUT_TARGET,
         },
         "default_area_order": [x.value for x in DEFAULT_ORDER],
         "moves": {

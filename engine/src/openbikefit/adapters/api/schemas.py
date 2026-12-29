@@ -424,6 +424,7 @@ class DifferenceOut(Model):
     change: float | None
     threshold: float | None
     notable: bool
+    unit: str = "deg"
 
 
 class ComparisonOut(Model):

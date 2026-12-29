@@ -13,6 +13,7 @@ export function DifferenceList({
   kind: "change" | "asymmetry";
 }) {
   const { t } = useTranslation();
+  const unit = (d: DifferenceOut) => t(`unitAfter.${d.unit}`);
   return (
     <ul className="plain differences">
       {differences.map((d) => (
@@ -27,11 +28,13 @@ export function DifferenceList({
                     after: formatNumber(d.after),
                     change: signed(d.change ?? 0),
                     threshold: formatNumber(d.threshold),
+                    unit: unit(d),
                   })
                 : t("analysis.change", {
                     before: formatNumber(d.before),
                     after: formatNumber(d.after),
                     change: signed(d.change ?? 0),
+                    unit: unit(d),
                   })}
             </span>
           </span>

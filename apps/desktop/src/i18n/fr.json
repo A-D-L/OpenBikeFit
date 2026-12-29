@@ -140,7 +140,13 @@
     "ankle_bdc_angle": "Angle de cheville au point mort bas",
     "ankle_range_of_motion": "Amplitude de la cheville",
     "target": "Plage visée : {{low}}–{{high}}°",
-    "spread": "± {{sd}}° d'un coup à l'autre"
+    "spread": "± {{sd}}° d'un coup à l'autre",
+    "shoulder_angle": "Angle de l'épaule",
+    "ankle_min_angle": "Cheville, angle mini",
+    "ankle_max_angle": "Cheville, angle maxi",
+    "hip_open_angle": "Angle de hanche ouvert",
+    "hip_range_of_motion": "Amplitude de la hanche",
+    "hip_vertical_travel": "Mouvement vertical de la hanche"
   },
   "verdict": {
     "in_range": "Dans la plage",
@@ -257,7 +263,7 @@
     "help": "Droite moins gauche. Un écart n'est signalé que s'il dépasse l'incertitude de la mesure.",
     "notable": "Écart réel",
     "noise": "Dans l'incertitude",
-    "row": "Gauche {{before}}° · droite {{after}}° · écart {{change}}° (seuil {{threshold}}°)"
+    "row": "Gauche {{before}}{{unit}} · droite {{after}}{{unit}} · écart {{change}}{{unit}} (seuil {{threshold}}{{unit}})"
   },
   "bikes": {
     "title": "Vélos",
@@ -301,7 +307,7 @@
     "effects": "Effet sur les mesures",
     "effectsHelp": "Comparé à l'analyse précédente de ce vélo, même côté filmé et même profil de fit.",
     "first": "Première analyse de ce vélo avec ce côté et ce profil : rien à comparer pour l'instant.",
-    "change": "{{before}}° → {{after}}° ({{change}}°)"
+    "change": "{{before}}{{unit}} → {{after}}{{unit}} ({{change}}{{unit}})"
   },
   "settingKeys": {
     "saddle_height": "Hauteur de selle",
@@ -444,11 +450,20 @@
       "back_angle": "Inclinaison du dos par rapport à l'horizontale. Elle dépend surtout de la hauteur et de la portée du cintre, et de votre souplesse.",
       "elbow_flexion": "Flexion du coude. Des bras tendus transmettent les chocs aux épaules et à la nuque ; un coude un peu fléchi les amortit.",
       "ankle_bdc_angle": "Angle de la cheville quand la pédale est en bas. Il dépend de votre style de pédalage et influence la hauteur de selle utile.",
-      "ankle_range_of_motion": "Amplitude de la cheville sur un coup de pédale. Une amplitude très grande peut compenser une selle trop haute."
+      "ankle_range_of_motion": "Amplitude de la cheville sur un coup de pédale. Une amplitude très grande peut compenser une selle trop haute.",
+      "shoulder_angle": "Angle entre le tronc et la ligne épaule-poignet : il montre jusqu'où vont vos bras. Il change avec la position des mains et l'inclinaison du dos ; comparez toujours les mêmes mains.",
+      "ankle_min_angle": "Angle entre le tibia et la semelle quand le talon est le plus bas. Il se mesure autrement que l'angle de cheville au point mort bas : ne comparez pas les deux.",
+      "ankle_max_angle": "Angle entre le tibia et la semelle quand la pointe du pied est la plus basse.",
+      "hip_open_angle": "Angle le plus ouvert entre le tronc et la cuisse, en bas du coup de pédale. Il suit surtout l'inclinaison du dos.",
+      "hip_range_of_motion": "Écart entre la hanche la plus ouverte et la plus fermée sur un coup de pédale.",
+      "hip_vertical_travel": "Montée et descente du point de la hanche à chaque coup de pédale. Une bonne part vient de la peau et de la cuisse : ce n'est pas la bascule du bassin, qui se voit de dos."
     },
     "agentTitle": "Un inconfort, une question ?",
     "agentHelp": "Un agent IA peut relier ce que vous ressentez à ces mesures.",
-    "agentLink": "Brancher un agent"
+    "agentLink": "Brancher un agent",
+    "more_one": "Une mesure de plus",
+    "more_other": "{{count}} mesures de plus",
+    "moreHelp": "Sans plage visée : elles servent à comparer avant et après un réglage, avec la même position de caméra et de mains."
   },
   "models": {
     "installed": "Modèle de pose installé ({{id}})",
@@ -615,5 +630,10 @@
     "sources": "Sources",
     "noRange": "Pas de plage visée",
     "scale": "Échelle de {{min}}° à {{max}}°. Cliquez sur un profil pour l'ouvrir."
+  },
+  "unitAfter": {
+    "deg": "°",
+    "mm": " mm",
+    "%": " % de la cuisse"
   }
 }

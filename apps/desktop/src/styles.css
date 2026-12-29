@@ -1317,3 +1317,8 @@ ol.steps {
   margin: 0;
   padding-left: 1.4rem;
 }
+
+details.more > summary {
+  color: var(--info);
+  cursor: pointer;
+}

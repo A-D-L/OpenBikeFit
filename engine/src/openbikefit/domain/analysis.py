@@ -27,6 +27,7 @@ from openbikefit.domain.kinematics import (
     Track,
     angle_series,
     cadence_rpm,
+    cyclic_travel,
     filmed_side,
     jitter,
     jump_rate,
@@ -40,7 +41,7 @@ from openbikefit.domain.kinematics import (
 from openbikefit.domain.quality import QualityInputs, QualityReport, assess
 from openbikefit.domain.skeleton import LEGS, Side
 
-ALGORITHM_VERSION = "1.0.0"
+ALGORITHM_VERSION = "1.1.0"  # 1.1.0: shoulder, foot, hip travel (issue #74)
 MIN_FRAMES = 10
 
 FloatArray = NDArray[np.float64]
@@ -52,6 +53,17 @@ BACK = "back_angle"
 ELBOW = "elbow_flexion"
 ANKLE_BDC = "ankle_bdc_angle"
 ANKLE_ROM = "ankle_range_of_motion"
+# Measured for information, without a target range: none is backed by a study, and the usual ones
+# are narrower than our keypoint offset (docs/BIKEFITTING.md §6).
+SHOULDER = "shoulder_angle"
+ANKLE_MIN = "ankle_min_angle"
+ANKLE_MAX = "ankle_max_angle"
+HIP_OPEN = "hip_open_angle"
+HIP_ROM = "hip_range_of_motion"
+HIP_TRAVEL = "hip_vertical_travel"
+
+HIP_TRAVEL_MIN_STROKES = 15
+UNIT_THIGH_PERCENT = "%"  # of the thigh length, when the image has no scale
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,6 +118,8 @@ def _per_stroke(values: FloatArray, peaks: NDArray[np.intp], reducer: str) -> Fl
             out.append(float("nan"))
         elif reducer == "min":
             out.append(float(np.nanmin(chunk)))
+        elif reducer == "max":
+            out.append(float(np.nanmax(chunk)))
         else:
             out.append(float(np.nanmax(chunk) - np.nanmin(chunk)))
     return np.asarray(out, dtype=np.float64)
@@ -137,7 +151,30 @@ def compute_metrics(angles: AngleSeries, peaks: NDArray[np.intp]) -> dict[str, M
         ELBOW: _summary(ELBOW, "deg", 180.0 - angles.elbow),
         ANKLE_BDC: _summary(ANKLE_BDC, "deg", ankle_at_bdc),
         ANKLE_ROM: _summary(ANKLE_ROM, "deg", _per_stroke(angles.ankle, peaks, "range")),
+        SHOULDER: _summary(SHOULDER, "deg", angles.shoulder),
+        ANKLE_MIN: _summary(ANKLE_MIN, "deg", _per_stroke(angles.foot, peaks, "min")),
+        ANKLE_MAX: _summary(ANKLE_MAX, "deg", _per_stroke(angles.foot, peaks, "max")),
+        HIP_OPEN: _summary(HIP_OPEN, "deg", _per_stroke(angles.hip, peaks, "max")),
+        HIP_ROM: _summary(HIP_ROM, "deg", _per_stroke(angles.hip, peaks, "range")),
     }
+
+
+def hip_travel(
+    track: Track, side: Side, peaks: NDArray[np.intp], thigh_px: float, scale: Scale | None
+) -> MetricSummary:
+    """Up-and-down movement of the hip point at each stroke, in mm or in % of the thigh.
+
+    One value for the whole recording (the average cycle), hence no spread.
+    """
+    travel = float("nan")
+    if peaks.size >= HIP_TRAVEL_MIN_STROKES:
+        travel = cyclic_travel(track.ts, masked(track, LEGS[side].hip)[:, 1], peaks)
+    if scale is not None:
+        unit, value = "mm", travel * scale.mm_per_px
+    else:
+        unit, value = UNIT_THIGH_PERCENT, 100.0 * travel / thigh_px
+    n = int(peaks.size) - 1 if np.isfinite(value) else 0
+    return MetricSummary(HIP_TRAVEL, unit, value, float("nan"), n, ())
 
 
 def analyze(
@@ -155,6 +192,7 @@ def analyze(
     peaks = stroke_peaks(track.ts, angles.knee)
     metrics = compute_metrics(angles, peaks)
     thigh, shin, leg = _segment_lengths(track, side)
+    metrics[HIP_TRAVEL] = hip_travel(track, side, peaks, thigh, scale)
 
     leg_conf = track.conf[:, [ids.hip, ids.knee, ids.ankle]]
     quality = assess(

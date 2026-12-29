@@ -1,10 +1,10 @@
 {
   "session": {
-    "id": "59877cc6331440cfa43aceef52475e3c",
-    "created_at": "2026-12-22T01:54:36.645225Z",
+    "id": "680362c0b5854405b44f8489eb7832bd",
+    "created_at": "2026-12-29T16:51:31.052588Z",
     "title": null,
     "note": "",
-    "bike_id": "5b4ea4a145fd457ebcdea1f4bb7bff53",
+    "bike_id": "5db612c35a7f41d598f952c02169dcf9",
     "settings": {
       "crank_length": 172.5,
       "saddle_height": 726.0
@@ -12,9 +12,9 @@
   },
   "captures": [
     {
-      "id": "6b9de2a0bc3f437f8486c1047942c1da",
+      "id": "b69a7610e3024914bfe1dfd2575cfc34",
       "view": "left",
-      "created_at": "2026-12-22T01:54:36.645225Z",
+      "created_at": "2026-12-29T16:51:31.053587Z",
       "camera": {
         "device": "file:avi",
         "width": 1600,
@@ -23,10 +23,10 @@
         "mm_per_px": 0.5
       },
       "has_video": true,
-      "has_playback": true,
-      "track_id": "fefaa97014b3450ea59fc8a4a50f76d9",
+      "has_playback": false,
+      "track_id": "3ee2ac2ef7bb4d8c97d39164ac1f6927",
       "analysis": {
-        "algorithm_version": "1.0.0",
+        "algorithm_version": "1.1.0",
         "side": "left",
         "frames": 300,
         "duration_s": 9.966666666666667,
@@ -138,6 +138,84 @@
               50.648020260487115,
               50.648020260487115
             ]
+          },
+          "shoulder_angle": {
+            "name": "shoulder_angle",
+            "unit": "deg",
+            "median": 109.62582784490685,
+            "sd": 4.2703796549741926e-14,
+            "n": 300,
+            "values": [
+              109.62582784490685,
+              109.62582784490685,
+              109.62582784490685,
+              109.62582784490685,
+              109.62582784490685
+            ]
+          },
+          "ankle_min_angle": {
+            "name": "ankle_min_angle",
+            "unit": "deg",
+            "median": 43.61533036835188,
+            "sd": 7.373650442769571e-15,
+            "n": 14,
+            "values": [
+              43.61533036835188,
+              43.61533036835188,
+              43.61533036835188,
+              43.61533036835188,
+              43.61533036835188
+            ]
+          },
+          "ankle_max_angle": {
+            "name": "ankle_max_angle",
+            "unit": "deg",
+            "median": 94.26335062883899,
+            "sd": 2.2641515522982772e-14,
+            "n": 14,
+            "values": [
+              94.26335062883896,
+              94.26335062883899,
+              94.26335062883898,
+              94.26335062883898,
+              94.26335062883898
+            ]
+          },
+          "hip_open_angle": {
+            "name": "hip_open_angle",
+            "unit": "deg",
+            "median": 100.68326145109575,
+            "sd": 1.9706909747626934e-14,
+            "n": 14,
+            "values": [
+              100.68326145109573,
+              100.68326145109573,
+              100.68326145109575,
+              100.68326145109573,
+              100.68326145109573
+            ]
+          },
+          "hip_range_of_motion": {
+            "name": "hip_range_of_motion",
+            "unit": "deg",
+            "median": 48.950320955325026,
+            "sd": 2.6292296959489522e-14,
+            "n": 14,
+            "values": [
+              48.95032095532503,
+              48.950320955325026,
+              48.95032095532504,
+              48.950320955325026,
+              48.95032095532502
+            ]
+          },
+          "hip_vertical_travel": {
+            "name": "hip_vertical_travel",
+            "unit": "mm",
+            "median": 0.0,
+            "sd": null,
+            "n": 14,
+            "values": []
           }
         },
         "quality": {
@@ -199,22 +277,23 @@
         "precision": "fp64",
         "crop": "every-frame",
         "profile_id": "road-endurance",
-        "algorithm_version": "1.0.0",
-        "analysed_at": "2026-12-22T01:54:36.658007Z"
-      }
+        "algorithm_version": "1.1.0",
+        "analysed_at": "2026-12-29T16:51:31.067691Z"
+      },
+      "filmed_side": "left"
     }
   ],
   "bike": {
-    "id": "5b4ea4a145fd457ebcdea1f4bb7bff53",
+    "id": "5db612c35a7f41d598f952c02169dcf9",
     "name": "Route"
   },
   "comparison": {
     "previous": {
-      "id": "5d3d105e7b2d46f7bd4fac274decef38",
-      "created_at": "2026-12-22T01:54:27.927182Z",
+      "id": "d2d5457c56ef4c41802329b5773b29ee",
+      "created_at": "2026-12-29T16:51:25.789864Z",
       "title": null,
       "note": "",
-      "bike_id": "5b4ea4a145fd457ebcdea1f4bb7bff53",
+      "bike_id": "5db612c35a7f41d598f952c02169dcf9",
       "settings": {
         "crank_length": 172.5,
         "saddle_height": 720.0
@@ -230,7 +309,26 @@
         "after": 104.51030136704827,
         "change": 0.0,
         "threshold": 3.0,
-        "notable": false
+        "notable": false,
+        "unit": "deg"
+      },
+      {
+        "metric": "ankle_max_angle",
+        "before": 94.26335062883899,
+        "after": 94.26335062883899,
+        "change": 0.0,
+        "threshold": 3.0,
+        "notable": false,
+        "unit": "deg"
+      },
+      {
+        "metric": "ankle_min_angle",
+        "before": 43.61533036835188,
+        "after": 43.61533036835188,
+        "change": 0.0,
+        "threshold": 3.0,
+        "notable": false,
+        "unit": "deg"
       },
       {
         "metric": "ankle_range_of_motion",
@@ -238,7 +336,8 @@
         "after": 50.648020260487115,
         "change": 0.0,
         "threshold": 3.0,
-        "notable": false
+        "notable": false,
+        "unit": "deg"
       },
       {
         "metric": "back_angle",
@@ -246,7 +345,8 @@
         "after": 40.0,
         "change": 0.0,
         "threshold": 3.0,
-        "notable": false
+        "notable": false,
+        "unit": "deg"
       },
       {
         "metric": "elbow_flexion",
@@ -254,7 +354,8 @@
         "after": 20.00000000000003,
         "change": 0.0,
         "threshold": 3.0,
-        "notable": false
+        "notable": false,
+        "unit": "deg"
       },
       {
         "metric": "hip_closed_angle",
@@ -262,7 +363,35 @@
         "after": 51.73294049577071,
         "change": 0.0,
         "threshold": 3.0,
-        "notable": false
+        "notable": false,
+        "unit": "deg"
+      },
+      {
+        "metric": "hip_open_angle",
+        "before": 100.68326145109575,
+        "after": 100.68326145109575,
+        "change": 0.0,
+        "threshold": 3.0,
+        "notable": false,
+        "unit": "deg"
+      },
+      {
+        "metric": "hip_range_of_motion",
+        "before": 48.950320955325026,
+        "after": 48.950320955325026,
+        "change": 0.0,
+        "threshold": 3.0,
+        "notable": false,
+        "unit": "deg"
+      },
+      {
+        "metric": "hip_vertical_travel",
+        "before": 0.0,
+        "after": 0.0,
+        "change": 0.0,
+        "threshold": 5.0,
+        "notable": false,
+        "unit": "mm"
       },
       {
         "metric": "knee_bdc_flexion",
@@ -270,7 +399,8 @@
         "after": 36.42246711882774,
         "change": 0.0,
         "threshold": 3.0,
-        "notable": false
+        "notable": false,
+        "unit": "deg"
       },
       {
         "metric": "knee_tdc_flexion",
@@ -278,7 +408,17 @@
         "after": 114.51006371118127,
         "change": 0.0,
         "threshold": 3.0,
-        "notable": false
+        "notable": false,
+        "unit": "deg"
+      },
+      {
+        "metric": "shoulder_angle",
+        "before": 109.62582784490685,
+        "after": 109.62582784490685,
+        "change": 0.0,
+        "threshold": 3.0,
+        "notable": false,
+        "unit": "deg"
       }
     ]
   },
