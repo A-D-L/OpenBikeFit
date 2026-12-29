@@ -14,6 +14,7 @@ const FEATURE_LINKS = {
   jobs: [],
   live: ["bikes", "session"],
   models: [],
+  profiles: [],
   session: ["bikes", "calibration", "jobs"],
   settings: ["models"],
   welcome: ["models"],

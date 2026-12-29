@@ -16,7 +16,8 @@
     "file": "D'un fichier",
     "settings": "Réglages",
     "bikes": "Vélos",
-    "agent": "Agent IA"
+    "agent": "Agent IA",
+    "profiles": "Profils de fit"
   },
   "analyses": {
     "title": "Analyse",
@@ -227,8 +228,6 @@
     "installed": "Installé",
     "notInstalled": "Non installé",
     "license": "Licence des poids : {{license}}",
-    "profiles": "Profils de fit",
-    "sources": "Sources",
     "storage": "Espace disque des vidéos : {{size}}",
     "version": "Moteur {{engine}} · protocole {{protocol}} · algorithme {{algorithm}}",
     "default": "Utilisé par le moteur"
@@ -569,5 +568,39 @@
       "reliable": "« Est-ce que ma mesure est assez fiable pour toucher à la selle ? »"
     },
     "asksBack": "Il pose d'abord quelques questions, enregistre vos réponses avec l'analyse, puis s'appuie sur les règles du moteur."
+  },
+  "profiles": {
+    "title": "Profils de fit",
+    "intro": "Un profil dit quelles plages viser et par quoi commencer. Vous le choisissez à chaque analyse.",
+    "view": "Affichage",
+    "views": {
+      "one": "Un profil",
+      "compare": "Comparer"
+    },
+    "choose": "Choisir un profil",
+    "compared": "Mesure comparée",
+    "sketch": "Posture visée par le profil {{name}} (illustration)",
+    "evidence": "Preuve",
+    "evidenceLevel": {
+      "S": "études",
+      "CR": "revue clinique",
+      "PL": "pratique de terrain"
+    },
+    "converted": "Valeurs statiques converties (+{{offset}}°)",
+    "needs": {
+      "rear": "Demande aussi une vue de dos",
+      "front": "Demande aussi une vue de face"
+    },
+    "order": "Ordre des réglages",
+    "area": {
+      "feet": "Pieds et taquets",
+      "saddle": "Selle",
+      "cockpit": "Poste de pilotage",
+      "cranks": "Manivelles",
+      "riding": "Façon de rouler"
+    },
+    "sources": "Sources",
+    "noRange": "Pas de plage visée",
+    "scale": "Échelle de {{min}}° à {{max}}°. Cliquez sur un profil pour l'ouvrir."
   }
 }
