@@ -182,7 +182,7 @@
   },
   "live": {
     "title": "En direct",
-    "indicative": "Valeurs indicatives. Ajustez entre deux séries pour voir l'effet ; les recommandations en mm viennent de la mesure de référence.",
+    "indicative": "Valeurs indicatives. Les recommandations en mm viennent de l'enregistrement.",
     "source": "Source",
     "webcam": "Webcam",
     "synthetic": "Cycliste de démonstration",
@@ -191,7 +191,7 @@
     "latency": "Latence {{ms}} ms",
     "phone": "Téléphone",
     "profile": "Profil de fit",
-    "bikeMode": "Mode vélo (plein écran)",
+    "bikeMode": "Mode vélo",
     "bikeTitle": "Direct · valeurs indicatives",
     "exitBikeMode": "Quitter (Échap)",
     "waiting": "En attente de quelques coups de pédale…",
@@ -199,12 +199,13 @@
     "reliability": "Fiabilité",
     "strokes_one": "{{count}} coup de pédale",
     "strokes_other": "{{count}} coups de pédale",
-    "spark": "Genou, 10 dernières secondes",
     "target": "cible {{low}}–{{high}}°",
     "short": {
       "knee_bdc_flexion": "Genou au point mort bas",
       "hip_closed_angle": "Hanche fermée",
-      "back_angle": "Dos"
+      "back_angle": "Dos",
+      "elbow_flexion": "Coude",
+      "ankle_bdc_angle": "Cheville en bas"
     },
     "status": {
       "ok": "✓ Dans la plage",
@@ -220,7 +221,19 @@
       "knee_bdc_flexion": "Genou (bas)",
       "hip_closed_angle": "Hanche",
       "back_angle": "Dos"
-    }
+    },
+    "noTarget": "sans cible",
+    "chart": "{{angle}}, 10 dernières secondes",
+    "curves": "Angle affiché",
+    "curve": {
+      "knee": "Genou",
+      "hip": "Hanche",
+      "back": "Dos",
+      "ankle": "Cheville"
+    },
+    "side": "Téléphone et mesures",
+    "stagePhone": "La vidéo du téléphone s'affichera ici. Jumelez-le à droite.",
+    "stageStart": "La vidéo s'affichera ici. Cliquez sur « Démarrer »."
   },
   "settings": {
     "title": "Réglages",
@@ -318,8 +331,7 @@
     "cancel": "Fermer"
   },
   "framing": {
-    "title": "Cadrage",
-    "ok": "Cadrage correct : vous pouvez enregistrer.",
+    "ok": "Cadrage correct",
     "no_rider": "Aucun cycliste détecté : placez-vous dans le champ, de profil.",
     "camera_not_side_on": "Tournez la caméra pour qu'elle soit perpendiculaire au vélo.",
     "too_close_to_edge": "Une partie du corps sort de l'image : reculez la caméra ou centrez le vélo.",
@@ -345,23 +357,24 @@
     "fallback": "Si la connexion directe échoue (Wi-Fi invité, appareils isolés), filmez avec l'appareil photo du téléphone et importez la vidéo.",
     "relayUnreachable": "Impossible de joindre les relais de jumelage : vérifiez la connexion Internet de l'ordinateur.",
     "privacy": "La mise en relation passe par des relais publics, chiffrée avec la clé du code QR. La vidéo ne passe jamais par Internet : elle va directement du téléphone à l'ordinateur.",
-    "received": "Reçu : {{width}}×{{height}} · {{fps}} images/s",
+    "received": "{{width}}×{{height}} · {{fps}} images/s",
     "slow": "Trop peu d'images par seconde (il en faut au moins {{min}}) : rapprochez le téléphone du routeur Wi-Fi et fermez ses autres applications. L'enregistrement ne donnerait pas de conseils.",
     "motion": {
       "pending": "Niveau : en attente du capteur de mouvement du téléphone…",
-      "level": "Niveau mesuré par le téléphone : droit.",
-      "tilted": "Niveau mesuré par le téléphone : penché de {{roll}}°.",
+      "level": "Niveau mesuré par le téléphone : droit",
+      "tilted": "Niveau mesuré par le téléphone : penché de {{roll}}°",
       "missing": "Aucune mesure de niveau reçue du téléphone (capteurs de mouvement refusés ou indisponibles : voir l'écran du téléphone). Son inclinaison ne sera pas corrigée : posez-le bien droit."
     },
     "state": {
       "idle": "Le téléphone filme, l'ordinateur analyse. La vidéo passe directement par votre réseau local.",
       "waiting": "En attente du téléphone…",
       "connecting": "Téléphone trouvé, connexion en cours…",
-      "connected": "Téléphone connecté : vous pouvez démarrer le direct.",
       "failed": "La connexion a échoué.",
       "expired": "Le code a expiré (5 minutes) : générez-en un nouveau.",
       "closed": "Téléphone déconnecté."
-    }
+    },
+    "connected": "Téléphone connecté",
+    "stopShort": "Déconnecter"
   },
   "home": {
     "title": "Accueil",
@@ -474,9 +487,9 @@
   },
   "recording": {
     "view": "Côté filmé",
-    "arm": "Enregistrer la mesure de référence ({{seconds}} s)",
+    "arm": "Enregistrer {{seconds}} s",
     "spaceHint": "Espace : enregistrer la mesure de référence",
-    "delay": "Délai avant l'enregistrement",
+    "delay": "Délai de départ",
     "delayNone": "Aucun",
     "delayOption": "{{seconds}} s",
     "delayCaption": "Départ après {{seconds}} s pour vous installer · Espace",

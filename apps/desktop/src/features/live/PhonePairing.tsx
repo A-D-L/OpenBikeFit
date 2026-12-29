@@ -29,8 +29,7 @@ export function QrCode({ rows, label }: { rows: string[]; label: string }) {
       role="img"
       aria-label={label}
       viewBox={`0 0 ${String(size)} ${String(size)}`}
-      width={240}
-      height={240}
+      className="qr"
       shapeRendering="crispEdges"
       data-testid="pairing-qr"
     >
@@ -70,7 +69,10 @@ function PhoneLevel({ motion, roll }: { motion: Motion; roll: number | null | un
     text = t(`pairing.motion.${motion}`);
   }
   return (
-    <p data-testid="pairing-motion" className={motion === "missing" ? "tone-warn" : "muted"}>
+    <p
+      data-testid="pairing-motion"
+      className={motion === "missing" ? "tone-warn caption" : "muted caption"}
+    >
       {text}
     </p>
   );
@@ -101,29 +103,59 @@ export function PhonePairing({ locked = false }: { locked?: boolean }) {
   }
   const state = data?.state ?? "idle";
   const pending = PENDING.includes(state);
+  if (state === "connected") {
+    // Paired: one line is enough, the room goes to the video and the measures (issue #73).
+    return (
+      <section className="card phone-line" aria-live="polite" data-testid="pairing">
+        <div className="row spread">
+          <span>
+            <strong>
+              <span className="tone-ok" aria-hidden="true">
+                ●
+              </span>{" "}
+              {t("pairing.connected")}
+            </strong>
+            {data?.width != null && data.height != null && (
+              <span className="muted caption phone-received" data-testid="pairing-received">
+                {t("pairing.received", {
+                  width: data.width,
+                  height: data.height,
+                  fps: data.fps != null ? Math.round(data.fps) : "…",
+                })}
+              </span>
+            )}
+          </span>
+          <button
+            aria-label={t("pairing.stop")}
+            disabled={locked || stop.isPending}
+            title={locked ? t("pairing.lockedHint") : undefined}
+            onClick={() => {
+              if (window.confirm(t("pairing.confirmStop"))) stop.mutate();
+            }}
+          >
+            {t("pairing.stopShort")}
+          </button>
+        </div>
+        {data?.motion != null && <PhoneLevel motion={data.motion} roll={data.roll_deg} />}
+        {data?.fps != null && data.fps < MIN_FPS && (
+          <p className="error" role="alert">
+            {t("pairing.slow", { min: MIN_FPS })}
+          </p>
+        )}
+        {stop.error && (
+          <p className="error" role="alert">
+            {t("common.error", { message: stop.error.message })}
+          </p>
+        )}
+      </section>
+    );
+  }
   return (
     <section className="card stack" aria-live="polite" data-testid="pairing">
       <h2>{t("pairing.title")}</h2>
       <p>{t(`pairing.state.${state}`)}</p>
-      {state === "connected" && data?.width != null && data.height != null && (
-        <p className="muted" data-testid="pairing-received">
-          {t("pairing.received", {
-            width: data.width,
-            height: data.height,
-            fps: data.fps != null ? Math.round(data.fps) : "…",
-          })}
-        </p>
-      )}
-      {state === "connected" && data?.motion != null && (
-        <PhoneLevel motion={data.motion} roll={data.roll_deg} />
-      )}
-      {state === "connected" && data?.fps != null && data.fps < MIN_FPS && (
-        <p className="error" role="alert">
-          {t("pairing.slow", { min: MIN_FPS })}
-        </p>
-      )}
       {pending && data?.qr && (
-        <div className="row">
+        <div className="qr-row">
           <QrCode rows={data.qr} label={t("pairing.qrLabel")} />
           <ol className="muted">
             <li>{t("pairing.step1")}</li>
@@ -153,17 +185,7 @@ export function PhonePairing({ locked = false }: { locked?: boolean }) {
         </p>
       )}
       <div className="row">
-        {state === "connected" ? (
-          <button
-            disabled={locked}
-            title={locked ? t("pairing.lockedHint") : undefined}
-            onClick={() => {
-              if (window.confirm(t("pairing.confirmStop"))) stop.mutate();
-            }}
-          >
-            {t("pairing.stop")}
-          </button>
-        ) : pending ? (
+        {pending ? (
           <button
             onClick={() => {
               stop.mutate();
