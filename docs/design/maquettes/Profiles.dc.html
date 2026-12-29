@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Profils de fit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0F1215}
+a{color:#8DB4FF}a:hover{color:#B5CEFF}
+</style>
+</helmet>
+<div style="min-height: 1040px; background: #0F1215; color: #E8ECEF; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+<nav aria-label="Navigation" style="flex: 0 0 200px; box-sizing: border-box; background: #171B20; border-right: 1px solid #2A3038; padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px">
+<strong style="font-size: 17px; padding: 0 10px 20px">OpenBikeFit</strong>
+<a href="#" style="padding: 9px 10px 9px 10px; border-radius: 8px; text-decoration: none; color: #9AA3AD; background: transparent">Accueil</a>
+<a href="#" style="padding: 9px 10px 9px 10px; border-radius: 8px; text-decoration: none; color: #9AA3AD; background: transparent">Analyse</a>
+<a href="Main.dc.html" style="padding: 9px 10px 9px 26px; border-radius: 8px; text-decoration: none; color: #9AA3AD; background: transparent">En direct</a>
+<a href="#" style="padding: 9px 10px 9px 26px; border-radius: 8px; text-decoration: none; color: #9AA3AD; background: transparent">D'un fichier</a>
+<a href="#" style="padding: 9px 10px 9px 10px; border-radius: 8px; text-decoration: none; color: #9AA3AD; background: transparent">Vélos</a>
+<a href="Profils.dc.html" style="padding: 9px 10px 9px 10px; border-radius: 8px; text-decoration: none; color: #E8ECEF; background: #283112">Profils de fit</a>
+<a href="#" style="padding: 9px 10px 9px 10px; border-radius: 8px; text-decoration: none; color: #9AA3AD; background: transparent">Agent IA</a>
+<a href="#" style="padding: 9px 10px 9px 10px; border-radius: 8px; text-decoration: none; color: #9AA3AD; background: transparent">Réglages</a>
+</nav>
+<main style="flex: 999 1 640px; min-width: 0; box-sizing: border-box; padding: 28px 32px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px"><div style="display: flex; flex-direction: column; gap: 6px"><h1 style="margin: 0; font-size: 26px">Profils de fit</h1><span style="font-size: 15px; color: #9AA3AD">Un profil dit quelles plages viser et par quoi commencer. Vous le choisissez à chaque analyse.</span></div>
+<div role="group" aria-label="Affichage" style="display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: #080A0C"><button onClick="{{ showOne }}" aria-pressed="{{ one }}" style="{{ oneStyle }}">Un profil</button><button onClick="{{ showAll }}" aria-pressed="{{ all }}" style="{{ allStyle }}">Comparer</button></div></div>
+<sc-if value="{{ one }}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="Choisir un profil" style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ profiles }}" as="p" hint-placeholder-count="6"><button onClick="{{ p.pick }}" aria-pressed="{{ p.on }}" style="{{ p.style }}">{{ p.name }}</button></sc-for></div>
+<div style="background: #171B20; border: 1px solid #2A3038; border-radius: 10px; border-radius: 14px; display: flex; flex-wrap: wrap; overflow: hidden">
+<div style="flex: 1 1 360px; min-width: 0; background: #080A0C; display: flex; align-items: center"><svg viewBox="-85 -125 195 160" role="img" aria-label="Silhouette d'exemple dans la posture du profil" style="width: 100%; max-height: 380px">
+<g fill="none" stroke="#3A424C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="-41" cy="-7" r="33"></circle><circle cx="60" cy="-7" r="33"></circle><path d="{{ bike }}"></path><circle cx="0" cy="0" r="8"></circle><path d="M0 0V17"></path></g>
+<path d="{{ body }}" fill="none" stroke="#3DD6F5" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="{{ hx }}" cy="{{ hy }}" r="8" fill="none" stroke="#3DD6F5" stroke-width="3"></circle>
+<sc-for list="{{ joints }}" as="j" hint-placeholder-count="4"><circle cx="{{ j.x }}" cy="{{ j.y }}" r="3" fill="#C8F03C"></circle><text x="{{ j.tx }}" y="{{ j.ty }}" fill="#C8F03C" font-family="JetBrains Mono, monospace" font-size="7" font-weight="600">{{ j.t }}</text></sc-for></svg></div>
+<div style="flex: 1 1 400px; min-width: 0; box-sizing: border-box; padding: 24px 28px; display: flex; flex-direction: column; gap: 14px; justify-content: center">
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><span style="padding: 4px 10px; border-radius: 6px; background: #283112; color: #C8F03C; font-size: 13px; font-weight: 600">Preuve : {{ cur.ev }}</span><sc-if value="{{ cur.static }}" hint-placeholder-val="{{ false }}"><span style="padding: 4px 10px; border-radius: 6px; background: #3A2C0E; color: #F5B841; font-size: 13px; font-weight: 600">Valeurs statiques converties</span></sc-if><sc-if value="{{ cur.rear }}" hint-placeholder-val="{{ false }}"><span style="padding: 4px 10px; border-radius: 6px; background: #3A2C0E; color: #F5B841; font-size: 13px; font-weight: 600">Demande aussi une vue de dos</span></sc-if></div>
+<h2 style="margin: 0; font-size: 28px; line-height: 34px">{{ cur.name }}</h2>
+<p style="margin: 0; font-size: 16px; line-height: 24px">{{ cur.desc }}</p>
+<p style="margin: 0; font-size: 14px; line-height: 21px; color: #9AA3AD">{{ cur.phil }}</p>
+<div style="display: flex; flex-direction: column; gap: 8px"><span style="font-size: 13px; color: #9AA3AD">Ordre des réglages</span><ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ cur.order }}" as="o" hint-placeholder-count="5"><li style="padding: 6px 10px; border: 1px solid #4A535E; border-radius: 8px; font-size: 13px">{{ o }}</li></sc-for></ol></div>
+</div></div>
+<div style="display: flex; flex-direction: column; gap: 10px"><sc-for list="{{ measures }}" as="m" hint-placeholder-count="3"><section style="background: #171B20; border: 1px solid #2A3038; border-radius: 10px">
+<button onClick="{{ m.toggle }}" aria-expanded="{{ m.open }}" style="font: inherit; color: #E8ECEF; background: transparent; border: 0; width: 100%; padding: 14px 20px; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; text-align: left"><span style="flex: 1 1 220px; font-size: 15px; font-weight: 600">{{ m.label }}</span><span style="flex: 2 1 260px; position: relative; height: 12px; border-radius: 6px; background: #080A0C"><span style="{{ m.bar }}"></span></span><span style="flex: 0 0 96px; font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 600; text-align: right">{{ m.range }}</span><span style="flex: 0 0 60px; font-size: 13px; color: #8DB4FF; text-align: right">{{ m.more }}</span></button>
+<sc-if value="{{ m.open }}" hint-placeholder-val="{{ false }}"><div style="padding: 0 20px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 21px"><span>{{ m.note }}</span><ul style="margin: 0; padding-left: 18px; color: #9AA3AD; font-size: 13px"><sc-for list="{{ m.sources }}" as="s" hint-placeholder-count="2"><li>{{ s }}</li></sc-for></ul></div></sc-if>
+</section></sc-for></div>
+</sc-if>
+<sc-if value="{{ all }}" hint-placeholder-val="{{ false }}">
+<div role="group" aria-label="Mesure comparée" style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ metrics }}" as="p" hint-placeholder-count="3"><button onClick="{{ p.pick }}" aria-pressed="{{ p.on }}" style="{{ p.style }}">{{ p.name }}</button></sc-for></div>
+<div style="background: #171B20; border: 1px solid #2A3038; border-radius: 10px; border-radius: 14px; padding: 12px 24px 20px; display: flex; flex-direction: column"><sc-for list="{{ rows }}" as="r" hint-placeholder-count="6"><button onClick="{{ r.open }}" style="font: inherit; color: #E8ECEF; background: transparent; border: 0; border-bottom: 1px solid #2A3038; padding: 18px 0; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; text-align: left"><span style="flex: 0 1 220px; font-size: 15px; font-weight: 600">{{ r.name }}</span><span style="flex: 1 1 260px; position: relative; height: 16px; border-radius: 8px; background: #080A0C"><span style="{{ r.bar }}"></span></span><span style="flex: 0 0 96px; font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 600; text-align: right">{{ r.range }}</span></button></sc-for><span style="padding-top: 14px; font-size: 13px; color: #9AA3AD">Échelle de {{ sMin }}° à {{ sMax }}°. Cliquez sur un profil pour l'ouvrir.</span></div>
+</sc-if>
+</main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  D = [{"name": "Route, endurance", "desc": "Position confortable pour les longues sorties. Plages dynamiques (mesurées en pédalant), à intensité modérée.", "phil": "Mesures en pédalant comparées à des plages dynamiques issues de la recherche, à intensité modérée. La hauteur de selle d'abord, puis les pieds et le poste de pilotage.", "ev": "Études", "rear": false, "static": false, "order": ["Selle", "Pieds", "Poste de pilotage", "Manivelles", "Façon de rouler"], "r": {"knee_bdc_flexion": [33, 43, "Plage dynamique à faible intensité. L'angle statique au goniomètre est différent.", ["Swart J., Holliday W. (2019). Cycling biomechanics optimization: the (R)evolution of bicycle fitting. Curr Sports Med Rep 18(12): 490-496.", "Millour G. et al. (2019). Comparison of static and dynamic methods based on knee kinematics to determine optimal saddle height in cycling. Acta Bioeng Biomech 21(4): 93-99.", "Bini R., Priego-Quesada J. I. (2022). Methods to determine saddle height in cycling: a systematic review. J Sports Sci 40(4): 386-400."]], "back_angle": [40, 55, "Indicatif : dépend de la souplesse et du confort.", ["Pratique courante des fitters ; pas de consensus scientifique."]], "elbow_flexion": [15, 30, "Indicatif.", ["Pratique courante des fitters ; pas de consensus scientifique."]]}}, {"name": "Route, performance", "desc": "Position plus basse pour l'effort. Plages dynamiques à haute intensité.", "phil": "Plages dynamiques à haute intensité : on tend davantage le genou quand l'effort monte. Filmer à l'intensité réelle de course.", "ev": "Études", "rear": false, "static": false, "order": ["Selle", "Pieds", "Poste de pilotage", "Manivelles", "Façon de rouler"], "r": {"knee_bdc_flexion": [30, 40, "Plage dynamique à haute intensité.", ["Swart J., Holliday W. (2019). Cycling biomechanics optimization: the (R)evolution of bicycle fitting. Curr Sports Med Rep 18(12): 490-496.", "Holliday W. et al. (2023). Sports Biomech 22(5): 660-674."]], "back_angle": [30, 45, "Indicatif.", ["Pratique courante des fitters ; pas de consensus scientifique."]], "elbow_flexion": [15, 35, "Indicatif.", ["Pratique courante des fitters ; pas de consensus scientifique."]]}}, {"name": "Holmes (statique converti)", "desc": "Méthode clinique au goniomètre : 25-35° de flexion du genou à l'arrêt, convertis en dynamique (+5°, approximatif).", "phil": "Approche clinique de prévention des blessures (Holmes, Pruitt & Whalen 1994). Les valeurs d'origine sont statiques ; la vidéo lit environ 5 à 8° de plus en pédalant.", "ev": "Études", "rear": false, "static": true, "order": ["Selle", "Pieds", "Poste de pilotage", "Manivelles", "Façon de rouler"], "r": {"knee_bdc_flexion": [30, 40, "25-35° statique + 5°. Conversion approximative, dépend de la cheville.", ["Holmes J. C., Pruitt A. L., Whalen N. J. (1994). Lower extremity overuse in bicycling. Clin Sports Med 13(1): 187-205.", "Millour G. et al. (2019). Comparison of static and dynamic methods based on knee kinematics to determine optimal saddle height in cycling. Acta Bioeng Biomech 21(4): 93-99."]], "back_angle": [35, 55, "Indicatif.", ["Pratique courante des fitters ; pas de consensus scientifique."]], "elbow_flexion": [15, 30, "Indicatif.", ["Pratique courante des fitters ; pas de consensus scientifique."]]}}, {"name": "Confort / physiothérapie", "desc": "Position redressée et genou un peu plus fléchi ; guidée par les symptômes et la souplesse.", "phil": "Approche prudente menée par les symptômes : moitié « fléchie » de la plage sûre, buste plus redressé, poste de pilotage et selle d'abord. La souplesse (ischio-jambiers, lombaires) compte et la vidéo ne la voit pas.", "ev": "Revue clinique", "rear": false, "static": false, "order": ["Poste de pilotage", "Selle", "Pieds", "Manivelles", "Façon de rouler"], "r": {"knee_bdc_flexion": [36, 43, "Moitié fléchie de la plage dynamique à faible intensité.", ["Swart J., Holliday W. (2019). Cycling biomechanics optimization: the (R)evolution of bicycle fitting. Curr Sports Med Rep 18(12): 490-496.", "Holliday W., Swart J. (2021). Anthropometrics, flexibility and training history as determinants for bicycle configuration. Sports Med Health Sci 3(2): 93-100."]], "back_angle": [45, 65, "Buste plus redressé.", ["Pratique courante des fitters ; pas de consensus scientifique.", "Streisfeld G. M. et al. (2017). Sports Health 9(1): 75-79."]], "elbow_flexion": [15, 35, "Coudes souples.", ["Pratique courante des fitters ; pas de consensus scientifique."]]}}, {"name": "Stabilité du bassin (Hogg)", "desc": "Le pied d'abord, puis la selle la plus haute possible sans bascule du bassin.", "phil": "Un bassin stable est la base (Steve Hogg). Rejette les formules et le KOPS. Ordre : taquets et pieds, hauteur de selle (la plus haute sans bascule ni cheville forcée), recul par le test d'équilibre. Une vue de dos montre la bascule.", "ev": "Pratique de terrain", "rear": true, "static": false, "order": ["Pieds", "Selle", "Poste de pilotage", "Manivelles", "Façon de rouler"], "r": {"knee_bdc_flexion": [32, 40, "Pas de chiffre chez Hogg : plage dynamique, le haut de la selle limité par la bascule.", ["Swart J., Holliday W. (2019). Cycling biomechanics optimization: the (R)evolution of bicycle fitting. Curr Sports Med Rep 18(12): 490-496.", "Hogg S. Pelvic stability as the basis for bicycle position (cycling-inform.com)."]], "back_angle": [35, 55, "Indicatif.", ["Pratique courante des fitters ; pas de consensus scientifique."]], "elbow_flexion": [15, 30, "Indicatif.", ["Pratique courante des fitters ; pas de consensus scientifique."]]}}, {"name": "Aéro (CLM, triathlon)", "desc": "Buste bas selon la vitesse, selle avancée ; contraintes UCI à vérifier à part.", "phil": "Réduire la traînée sans perdre trop de puissance. Un buste plus bas coûte de la puissance ; l'aéro ne l'emporte qu'au-dessus d'environ 46 km/h (Fintelman 2014). Buste et appuis d'abord.", "ev": "Études", "rear": false, "static": false, "order": ["Poste de pilotage", "Selle", "Pieds", "Manivelles", "Façon de rouler"], "r": {"knee_bdc_flexion": [30, 40, "Plage dynamique à haute intensité ; selle avancée.", ["Swart J., Holliday W. (2019). Cycling biomechanics optimization: the (R)evolution of bicycle fitting. Curr Sports Med Rep 18(12): 490-496."]], "back_angle": [10, 30, "Selon la vitesse : 0° n'est jamais optimal.", ["Fintelman D. M. et al. (2014). Optimal cycling time trial position models. J Biomech 47(8): 1894-1898."]], "elbow_flexion": [60, 110, "Avant-bras sur les appuis : indicatif.", ["Pratique courante des fitters ; pas de consensus scientifique."]]}}];
+  M = {"knee_bdc_flexion": ["Flexion du genou en bas du coup de pédale", 20, 55], "back_angle": ["Angle du dos", 0, 75], "elbow_flexion": ["Flexion du coude", 0, 120]};
+  state = { p: 0, view: 'one', open: 'knee_bdc_flexion', metric: 'knee_bdc_flexion' };
+  posture(r) {
+    const mid = (k) => (r[k][0] + r[k][1]) / 2, rad = Math.PI / 180;
+    const flex = mid('knee_bdc_flexion') * rad, back = mid('back_angle') * rad, elbow = mid('elbow_flexion') * rad;
+    const add = (p, len, a) => [p[0] + len * Math.cos(a), p[1] - len * Math.sin(a)]; // angle above the horizontal
+    const ankle = [0, 14], leg = 105 * rad;
+    const hip = add(ankle, 2 * 42 * Math.cos(flex / 2), leg);
+    const knee = add(ankle, 42, leg - flex / 2);
+    const shoulder = add(hip, 50, back);
+    const reach = -48 * rad;
+    const elb = add(shoulder, 28, reach - elbow / 2), wrist = add(elb, 27, reach + elbow / 2);
+    const head = add(shoulder, 17, back + 22 * rad);
+    const P = (p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    const seat = [hip[0], hip[1] + 8], lab = (p, t, dx, dy) => ({ x: p[0], y: p[1], tx: p[0] + dx, ty: p[1] + dy, t });
+    const T = (k) => r[k][0] + '–' + r[k][1] + '°';
+    return {
+      body: 'M' + P(shoulder) + 'L' + P(hip) + 'L' + P(knee) + 'L' + P(ankle) + 'L12 19M' + P(shoulder) + 'L' + P(elb) + 'L' + P(wrist),
+      bike: 'M' + P(seat) + 'L0 0L48 -42L-16 -52L-41 -7L0 0M60 -7L46 -54L' + P(wrist) + 'M' + (seat[0] - 9) + ' ' + seat[1] + 'h20',
+      hx: head[0], hy: head[1],
+      joints: [lab(knee, T('knee_bdc_flexion'), 6, 2), lab(hip, 'dos ' + T('back_angle'), -44, -8), lab(elb, T('elbow_flexion'), 6, 9)]
+    };
+  }
+  renderVals() {
+    const s = this.state, cur = this.D[s.p];
+    const pill = (on) => 'font: inherit; font-size: 14px; min-height: 44px; padding: 0 16px; border-radius: 10px; cursor: pointer; ' + (on ? 'border: 1px solid #C8F03C; background: #283112; color: #E8ECEF; font-weight: 600' : 'border: 1px solid #2A3038; background: #171B20; color: #9AA3AD');
+    const seg = (on) => 'font: inherit; font-size: 14px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; cursor: pointer; ' + (on ? 'background: #2A3038; color: #E8ECEF; font-weight: 600' : 'background: transparent; color: #9AA3AD');
+    const bar = (k, r) => { const [, a, b] = this.M[k]; return 'position: absolute; top: 0; bottom: 0; border-radius: 8px; background: #C8F03C; left: ' + (r[0] - a) / (b - a) * 100 + '%; width: ' + (r[1] - r[0]) / (b - a) * 100 + '%'; };
+    const T = (r) => r[0] + '–' + r[1] + '°';
+    return {
+      ...this.posture(cur.r), cur, one: s.view === 'one', all: s.view === 'all', oneStyle: seg(s.view === 'one'), allStyle: seg(s.view === 'all'),
+      showOne: () => this.setState({ view: 'one' }), showAll: () => this.setState({ view: 'all' }),
+      profiles: this.D.map((p, i) => ({ name: p.name, on: i === s.p, pick: () => this.setState({ p: i }), style: pill(i === s.p) })),
+      measures: Object.keys(this.M).map((k) => ({ label: this.M[k][0], range: T(cur.r[k]), bar: bar(k, cur.r[k]), note: cur.r[k][2], sources: cur.r[k][3], open: s.open === k, more: s.open === k ? 'Fermer' : 'Détail', toggle: () => this.setState({ open: s.open === k ? '' : k }) })),
+      metrics: Object.keys(this.M).map((k) => ({ name: this.M[k][0], on: k === s.metric, pick: () => this.setState({ metric: k }), style: pill(k === s.metric) })),
+      rows: this.D.map((p, i) => ({ name: p.name, range: T(p.r[s.metric]), bar: bar(s.metric, p.r[s.metric]), open: () => this.setState({ p: i, view: 'one', open: s.metric }) })),
+      sMin: this.M[s.metric][1], sMax: this.M[s.metric][2]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -25,7 +25,8 @@ En bref : fond graphite `#0F1215`, un seul accent fort lime `#C8F03C`, squelette
 | 1 | Accueil | [Main.dc.html](maquettes/Main.dc.html) |
 | 2 | Nouvelle session – cadrage | [Session.dc.html](maquettes/Session.dc.html) |
 | 3 | Appairer le téléphone (QR) | [Pairing.dc.html](maquettes/Pairing.dc.html) |
-| 4 | En direct (valeurs indicatives) | [Live.dc.html](maquettes/Live.dc.html) |
+| 4 | En direct : téléphone à jumeler | [Live.dc.html](maquettes/Live.dc.html) |
+| 4 b | En direct : téléphone connecté | [LiveConnected.dc.html](maquettes/LiveConnected.dc.html) |
 | 5 | Rapport d'analyse | [Report.dc.html](maquettes/Report.dc.html) |
 | 6 | Historique avant / après | [History.dc.html](maquettes/History.dc.html) |
 | 7 | Réglages et matériel | [Settings.dc.html](maquettes/Settings.dc.html) |
@@ -37,6 +38,7 @@ En bref : fond graphite `#0F1215`, un seul accent fort lime `#C8F03C`, squelette
 | 13 | Mode vélo (lisible à 3 m) | [BikeMode.dc.html](maquettes/BikeMode.dc.html) |
 | 14 | Premier lancement | [FirstRun.dc.html](maquettes/FirstRun.dc.html) |
 | 15 | États d'erreur | [Errors.dc.html](maquettes/Errors.dc.html) |
+| 16 | Profils de fit | [Profiles.dc.html](maquettes/Profiles.dc.html) |
 | – | Composant : barre latérale | [Sidebar.dc.html](maquettes/Sidebar.dc.html) |
 | – | Composant : scène vidéo + squelette | [VideoStage.dc.html](maquettes/VideoStage.dc.html) |
 
@@ -44,6 +46,8 @@ Parcours principal : premier lancement → cadrage → calibration → direct (o
 
 ## Règles tirées des maquettes
 
+- Les tailles sont en `rem` et la taille de base suit la largeur de la fenêtre ; les pages s'adaptent à la place qu'elles reçoivent (requêtes de conteneur), pas à la fenêtre.
+- En direct et en plein écran, réglages, vidéo, courbe et mesures sont visibles ensemble, sans défiler.
 - Le direct affiche des valeurs **indicatives** ; les recommandations en mm viennent seulement du rapport de référence (ARCHITECTURE.md, D11).
 - Sous le seuil de fiabilité (70 % dans les maquettes, à calibrer), **pas de recommandation** : causes et correction à la place.
 - Toute recommandation en mm affiche sa plage (ex. « environ 10 mm, 5 à 15 mm »).
