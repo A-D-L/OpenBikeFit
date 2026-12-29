@@ -2,7 +2,6 @@ import type { EngineInfo } from "./engine";
 import type {
   AccelerationOut,
   AgentOut,
-  AdviceOut,
   AnalysisOut,
   AnglesOut,
   AnalyzeRequest,
@@ -25,7 +24,6 @@ import type {
   SessionDetailOut,
   SessionListItem,
   StorageOut,
-  SymptomReportIO,
   TrackOut,
   VersionInfo,
   VideoTicket,
@@ -124,15 +122,6 @@ export class EngineClient {
     this.request<AnalysisOut>("POST", `/captures/${enc(captureId)}/reanalyze`, body);
   exportSession = (id: string) =>
     this.request<SessionExport>("GET", `/sessions/${enc(id)}/export`);
-  symptoms = (id: string) =>
-    this.request<SymptomReportIO>("GET", `/sessions/${enc(id)}/symptoms`);
-  saveSymptoms = (id: string, body: SymptomReportIO) =>
-    this.request<undefined>("PUT", `/sessions/${enc(id)}/symptoms`, body);
-  advice = (id: string, profileId: string) =>
-    this.request<AdviceOut>(
-      "GET",
-      `/sessions/${enc(id)}/advice?profile_id=${enc(profileId)}`,
-    );
   calibrate = (body: ScaleRequest) => this.request<ScaleOut>("POST", "/calibration/scale", body);
   bikeSettings = () => this.request<SettingOut[]>("GET", "/bike-settings");
   bikes = () => this.request<BikeOut[]>("GET", "/bikes");

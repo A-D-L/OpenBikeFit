@@ -14,7 +14,6 @@ import { BikeSelect } from "../bikes/BikeSelect";
 import { ComparisonView, useSettingUnits } from "../bikes/ComparisonView";
 import { SettingsForm } from "../bikes/SettingsForm";
 import { CalibrationPanel } from "../calibration/CalibrationPanel";
-import { FitReview } from "../fit/FitReview";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { KneeChart } from "./KneeChart";
 import { VideoOverlay } from "./VideoOverlay";
@@ -462,7 +461,15 @@ export function SessionPage() {
             {data.captures.map((capture) => (
               <CaptureSection key={capture.id} sessionId={sessionId} capture={capture} />
             ))}
-            <FitReview sessionId={sessionId} />
+            <section className="card row spread" data-testid="agent-link">
+              <span>
+                <strong>{t("report.agentTitle")}</strong>{" "}
+                <span className="muted">{t("report.agentHelp")}</span>
+              </span>
+              <Link className="button" to="/agent">
+                {t("report.agentLink")}
+              </Link>
+            </section>
           </div>
         );
       }}

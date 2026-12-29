@@ -29,7 +29,9 @@ Ces règles sont appliquées **par le moteur** (`get_advice`), pas seulement dem
 
 ## Brancher un agent
 
-Dans l'application : **Réglages › Consultation avec un agent IA**, bouton « Copier ». Le bloc ressemble à ceci :
+Le questionnaire d'inconfort et le conseil complet ne sont plus dans l'interface : c'est l'agent qui les mène (issue #71).
+
+Dans l'application : page **Agent IA**, bouton « Copier » (bloc JSON, ou commande pour Claude Code). Le bloc ressemble à ceci :
 
 ```json
 {
