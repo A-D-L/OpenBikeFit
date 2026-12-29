@@ -75,6 +75,11 @@ class BikeCatalog:
         """The bike's analyses stay, without a bike."""
         self._repo.delete_bike(bike_id)
 
+    def session_ids(self, bike_id: str) -> tuple[str, ...]:
+        """The bike's analyses, oldest first; NotFoundError for an unknown bike."""
+        self._repo.get_bike(bike_id)
+        return tuple(s.id for s in self._repo.list_sessions_for_bike(bike_id))
+
     def history(self, bike_id: str) -> BikeHistory:
         bike = self._repo.get_bike(bike_id)
         details = [self._sessions.detail(s.id) for s in self._repo.list_sessions_for_bike(bike_id)]

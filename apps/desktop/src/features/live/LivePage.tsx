@@ -6,14 +6,16 @@ import { useSearchParams } from "react-router";
 import { ApiError } from "../../shared/api/client";
 import { useEngine } from "../../shared/api/context";
 import type { LiveStatusOut } from "../../shared/api/types";
-import { subscribeEvents, subscribePreview, type PreviewFrame } from "../../shared/api/ws";
-import { drawSkeleton, fitContain, jointAngle, KP, toPoint } from "../../shared/overlay/skeleton";
+import { subscribeEvents, subscribePreview } from "../../shared/api/ws";
+import { drawSkeleton, fitContain } from "../../shared/overlay/skeleton";
 import { SIDE_CHOICES, type SideChoice } from "../../shared/side";
-import { Breadcrumb } from "../../shared/ui/Breadcrumb";
+import { Badge } from "../../shared/ui/Badge";
 import { defaultBikeId } from "../bikes/bikes";
 import { BikeSelect } from "../bikes/BikeSelect";
+import { type Curve, CURVE_NAMES, liveAngles } from "./angles";
 import { BikeMode } from "./BikeMode";
 import { FramingVote, type FramingIssue } from "./framing";
+import { type CurveSeries, LiveChart } from "./LiveChart";
 import { LiveSummaryView } from "./LiveSummaryView";
 import { PhonePairing, usePairing } from "./PhonePairing";
 import {
@@ -27,22 +29,19 @@ import {
 import { RecordingPanel } from "./RecordingPanel";
 import { RollingSeries, type LiveSummary } from "./summary";
 
-const SPARK_REFRESH_MS = 200;
+const CHART_REFRESH_MS = 200;
 const DEFAULT_PROFILE = "road-endurance";
 
 type Source = "webcam:0" | "phone" | "synthetic";
 
-/** Knee flexion of the filmed side, computed from the preview's points (indicative only). */
-export function liveKneeFlexion(frame: PreviewFrame): number | null {
-  const points = frame.header.points;
-  if (!points) return null;
-  const left = frame.header.side !== "right";
-  const hip = toPoint(points[left ? KP.leftHip : KP.rightHip]);
-  const knee = toPoint(points[left ? KP.leftKnee : KP.rightKnee]);
-  const ankle = toPoint(points[left ? KP.leftAnkle : KP.rightAnkle]);
-  const angle = jointAngle(hip, knee, ankle);
-  return angle === null ? null : 180 - angle;
-}
+const NO_SERIES: CurveSeries = { ts: [], values: [] };
+
+const newSeries = (): Record<Curve, RollingSeries> => ({
+  knee: new RollingSeries(),
+  hip: new RollingSeries(),
+  back: new RollingSeries(),
+  ankle: new RollingSeries(),
+});
 
 export function LivePage() {
   const { t } = useTranslation();
@@ -55,10 +54,8 @@ export function LivePage() {
   const [profileId, setProfileId] = useState(DEFAULT_PROFILE);
   const [framing, setFraming] = useState<FramingIssue[] | null>(null);
   const [summary, setSummary] = useState<LiveSummary | null>(null);
-  const [spark, setSpark] = useState<{ ts: number[]; values: (number | null)[] }>({
-    ts: [],
-    values: [],
-  });
+  const [curve, setCurve] = useState<Curve>("knee");
+  const [curves, setCurves] = useState<Partial<Record<Curve, CurveSeries>>>({});
   const [bikeMode, setBikeMode] = useState(false);
   const exitBikeMode = useCallback(() => {
     setBikeMode(false);
@@ -108,17 +105,24 @@ export function LivePage() {
     if (!status?.running) return;
     let bitmapBusy = false;
     const vote = new FramingVote();
-    const series = new RollingSeries();
-    let lastSpark = 0;
+    const series = newSeries();
+    let lastChart = 0;
     const events = subscribeEvents(engine.info, (event) => {
       if (event.type === "live.summary") setSummary(event.payload);
     });
     const sub = subscribePreview(engine.info, (frame) => {
-      series.push(frame.header.ts_source, liveKneeFlexion(frame));
+      const angles = liveAngles(frame);
+      for (const c of CURVE_NAMES) series[c].push(frame.header.ts_source, angles[c]);
       const now = performance.now();
-      if (now - lastSpark >= SPARK_REFRESH_MS) {
-        lastSpark = now;
-        setSpark({ ts: [...series.ts], values: [...series.values] });
+      if (now - lastChart >= CHART_REFRESH_MS) {
+        lastChart = now;
+        const copy = ({ ts, values }: RollingSeries) => ({ ts: [...ts], values: [...values] });
+        setCurves({
+          knee: copy(series.knee),
+          hip: copy(series.hip),
+          back: copy(series.back),
+          ankle: copy(series.ankle),
+        });
       }
       const issues = vote.push(frame.header.framing ?? []);
       setFraming((prev) => (prev?.join() === issues.join() ? prev : issues));
@@ -214,95 +218,137 @@ export function LivePage() {
     };
   }, [running, recState]);
 
+  const recorder = (
+    <RecordingPanel
+      recording={rec.recording}
+      job={rec.job}
+      actions={actions}
+      startDelay={startDelay}
+    />
+  );
+  // Ready to record: a button beside the settings. Then the panel needs room: over the measures.
+  const recorderReady = recState === undefined || recState === "idle" || recState === "failed";
+
   return (
-    <div className="stack">
-      <header className="page-header">
-        <Breadcrumb here={t("live.title")} />
+    <div className="stack live-page">
+      <header className="live-head">
         <h1>{t("live.title")}</h1>
-        <p className="muted">{t("live.indicative")}</p>
+        <div className="field-grid">
+          <label>
+            {t("live.source")}
+            <select
+              value={source}
+              disabled={running}
+              onChange={(e) => {
+                sourceTouched.current = true;
+                setSource(e.target.value as Source);
+              }}
+            >
+              <option value="webcam:0">{t("live.webcam")}</option>
+              <option value="phone">{t("live.phone")}</option>
+              <option value="synthetic">{t("live.synthetic")}</option>
+            </select>
+          </label>
+          <label>
+            {t("live.profile")}
+            <select
+              value={profileId}
+              disabled={running}
+              onChange={(e) => {
+                setProfileId(e.target.value);
+              }}
+            >
+              {(profiles.data?.length
+                ? profiles.data
+                : [{ id: DEFAULT_PROFILE, name: DEFAULT_PROFILE }]
+              ).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t("recording.view")}
+            <select
+              value={view}
+              disabled={isActive(recState)}
+              onChange={(e) => {
+                setView(e.target.value as SideChoice);
+              }}
+            >
+              {SIDE_CHOICES.map((side) => (
+                <option key={side} value={side}>
+                  {t(`analyze.${side}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t("analysis.bike")}
+            <BikeSelect
+              bikes={bikes.data ?? []}
+              value={bikeId}
+              disabled={isActive(recState)}
+              onChange={setPickedBike}
+            />
+          </label>
+          <label>
+            {t("recording.delay")}
+            <select
+              value={startDelay}
+              disabled={isActive(recState)}
+              onChange={(e) => {
+                const seconds = Number(e.target.value);
+                setStartDelay(seconds);
+                saveStartDelay(seconds);
+                e.currentTarget.blur(); // so that the next Space press arms the recording
+              }}
+            >
+              {START_DELAY_OPTIONS.map((seconds) => (
+                <option key={seconds} value={seconds}>
+                  {seconds === 0
+                    ? t("recording.delayNone")
+                    : t("recording.delayOption", { seconds })}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {running ? (
+          <div className="live-actions">
+            {recorderReady && recorder}
+            <div className="row">
+              <button
+                onClick={() => {
+                  setBikeMode(true);
+                }}
+              >
+                {t("live.bikeMode")}
+              </button>
+              <button
+                onClick={() => {
+                  stop.mutate();
+                }}
+              >
+                {t("live.stop")}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="live-actions">
+            <button
+              className="primary"
+              disabled={source === "phone" && !phoneReady}
+              onClick={() => {
+                start.mutate();
+              }}
+            >
+              {t("live.start")}
+            </button>
+          </div>
+        )}
       </header>
-      <div className="field-grid">
-        <label>
-          {t("live.source")}
-          <select
-            value={source}
-            disabled={running}
-            onChange={(e) => {
-              sourceTouched.current = true;
-              setSource(e.target.value as Source);
-            }}
-          >
-            <option value="webcam:0">{t("live.webcam")}</option>
-            <option value="phone">{t("live.phone")}</option>
-            <option value="synthetic">{t("live.synthetic")}</option>
-          </select>
-        </label>
-        <label>
-          {t("live.profile")}
-          <select
-            value={profileId}
-            disabled={running}
-            onChange={(e) => {
-              setProfileId(e.target.value);
-            }}
-          >
-            {(profiles.data?.length
-              ? profiles.data
-              : [{ id: DEFAULT_PROFILE, name: DEFAULT_PROFILE }]
-            ).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("recording.view")}
-          <select
-            value={view}
-            disabled={isActive(recState)}
-            onChange={(e) => {
-              setView(e.target.value as SideChoice);
-            }}
-          >
-            {SIDE_CHOICES.map((side) => (
-              <option key={side} value={side}>
-                {t(`analyze.${side}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("analysis.bike")}
-          <BikeSelect
-            bikes={bikes.data ?? []}
-            value={bikeId}
-            disabled={isActive(recState)}
-            onChange={setPickedBike}
-          />
-        </label>
-        <label>
-          {t("recording.delay")}
-          <select
-            value={startDelay}
-            disabled={isActive(recState)}
-            onChange={(e) => {
-              const seconds = Number(e.target.value);
-              setStartDelay(seconds);
-              saveStartDelay(seconds);
-              e.currentTarget.blur(); // so that the next Space press arms the recording
-            }}
-          >
-            {START_DELAY_OPTIONS.map((seconds) => (
-              <option key={seconds} value={seconds}>
-                {seconds === 0
-                  ? t("recording.delayNone")
-                  : t("recording.delayOption", { seconds })}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
       {liveError && (
         <p className="error" role="alert">
           {liveError instanceof ApiError && liveError.code === "phone_not_connected"
@@ -310,66 +356,40 @@ export function LivePage() {
             : t("common.error", { message: liveError.message })}
         </p>
       )}
-      {running ? (
-        <div className="record-row">
-          <RecordingPanel
-            recording={rec.recording}
-            job={rec.job}
-            actions={actions}
-            startDelay={startDelay}
-          />
-          <div className="row">
-            <button
-              onClick={() => {
-                setBikeMode(true);
-              }}
-            >
-              {t("live.bikeMode")}
-            </button>
-            <button
-              onClick={() => {
-                stop.mutate();
-              }}
-            >
-              {t("live.stop")}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div>
-          <button
-            className="primary"
-            disabled={source === "phone" && !phoneReady}
-            onClick={() => {
-              start.mutate();
-            }}
-          >
-            {t("live.start")}
-          </button>
-        </div>
-      )}
-      {source === "phone" && <PhonePairing locked={isActive(recState)} />}
       <div className="live-grid">
         <div className="stack">
-          <div className="stage">
+          <div className="stage live-stage">
             <canvas ref={canvasRef} />
+            {!running && (
+              <p className="stage-note muted">
+                {t(source === "phone" && !phoneReady ? "live.stagePhone" : "live.stageStart")}
+              </p>
+            )}
+            {running && framing && (
+              <div className="stage-framing" aria-live="polite" data-testid="framing">
+                {framing.length === 0 ? (
+                  <Badge tone="ok" label={t("framing.ok")} />
+                ) : (
+                  framing.map((issue) => (
+                    <Badge key={issue} tone="warn" label={t(`framing.${issue}`)} />
+                  ))
+                )}
+              </div>
+            )}
           </div>
-          {running && framing && (
-            <section className="card" aria-live="polite" data-testid="framing">
-              <h2>{t("framing.title")}</h2>
-              {framing.length === 0 ? (
-                <p className="badge ok">{t("framing.ok")}</p>
-              ) : (
-                <ul>
-                  {framing.map((issue) => (
-                    <li key={issue}>{t(`framing.${issue}`)}</li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
+          <LiveChart
+            curve={curve}
+            onCurve={setCurve}
+            series={(running ? curves[curve] : undefined) ?? NO_SERIES}
+            summary={running ? summary : null}
+          />
         </div>
-        <LiveSummaryView summary={running ? summary : null} spark={spark} />
+        <aside className="stack" aria-label={t("live.side")}>
+          {source === "phone" && <PhonePairing locked={isActive(recState)} />}
+          {running && !recorderReady && recorder}
+          <LiveSummaryView summary={running ? summary : null} started={running} />
+          <p className="muted caption">{t("live.indicative")}</p>
+        </aside>
       </div>
       {bikeMode && running && (
         <BikeMode

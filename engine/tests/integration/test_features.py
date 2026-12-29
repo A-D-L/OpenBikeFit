@@ -83,6 +83,27 @@ def test_reanalyze_with_a_scale_then_another_profile(
     assert client.post("/captures/missing/reanalyze", headers=AUTH, json={}).status_code == 404
 
 
+def test_deleting_a_bike_with_its_analyses(
+    client: TestClient, wait_job: WaitJob, full_video: Path
+) -> None:
+    ids = [
+        client.post("/bikes", headers=AUTH, json={"name": n}).json()["id"] for n in ("Route", "CLM")
+    ]
+    gone = analyse(client, wait_job, full_video, bike_id=ids[0])["session_id"]
+    kept = analyse(client, wait_job, full_video, bike_id=ids[1])["session_id"]
+
+    assert client.delete(f"/bikes/{ids[0]}?analyses=true", headers=AUTH).status_code == 204
+
+    assert client.get(f"/sessions/{gone}", headers=AUTH).status_code == 404
+    assert [b["id"] for b in client.get("/bikes", headers=AUTH).json()] == [ids[1]]
+    # The two analyses share the same video: the one that stays keeps it.
+    assert client.get(f"/sessions/{kept}", headers=AUTH).json()["captures"][0]["has_video"]
+    assert client.delete(f"/bikes/{ids[1]}?analyses=true", headers=AUTH).status_code == 204
+    assert client.get("/storage", headers=AUTH).json()["videos_bytes"] == 0
+    missing = client.delete(f"/bikes/{ids[1]}?analyses=true", headers=AUTH)
+    assert missing.status_code == 404
+
+
 def put(client: TestClient, url: str, body: dict[str, Any]) -> int:
     return client.put(url, headers=AUTH, json=body).status_code
 

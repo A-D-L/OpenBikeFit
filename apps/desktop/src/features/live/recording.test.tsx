@@ -81,7 +81,7 @@ describe("reference recording", () => {
 
   it("arms, then waits for a steady cadence", () => {
     const a = show(null);
-    fireEvent.click(screen.getByRole("button", { name: "Enregistrer la mesure de référence (30 s)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer 30 s" }));
     expect(a.onArm).toHaveBeenCalledOnce();
     expect(screen.getByText("Départ après 10 s pour vous installer · Espace")).toBeInTheDocument();
   });

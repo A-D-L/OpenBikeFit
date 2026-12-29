@@ -2,7 +2,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
 import "../../i18n";
+import type { Keypoint } from "../../shared/api/types";
+import type { PreviewFrame } from "../../shared/api/ws";
+import { KP } from "../../shared/overlay/skeleton";
+import { liveAngles } from "./angles";
 import { BikeMode } from "./BikeMode";
+import { LiveChart } from "./LiveChart";
 import { LiveSummaryView } from "./LiveSummaryView";
 import { liveValue, RollingSeries, type LiveSummary } from "./summary";
 
@@ -43,14 +48,41 @@ describe("live summary", () => {
   });
 
   it("shows the live values and waits for strokes", () => {
-    const { rerender } = render(<LiveSummaryView summary={null} spark={{ ts: [], values: [] }} />);
+    const { rerender } = render(<LiveSummaryView summary={null} />);
     expect(screen.getByText(/En attente de quelques coups de pédale/)).toBeInTheDocument();
-    rerender(<LiveSummaryView summary={SUMMARY} spark={{ ts: [0, 1], values: [100, 40] }} />);
+    rerender(<LiveSummaryView summary={SUMMARY} />);
     expect(screen.getByTestId("live-knee")).toHaveTextContent("39");
     expect(screen.getByTestId("live-knee")).toHaveTextContent("Dans la plage");
     expect(screen.getByTestId("live-cadence")).toHaveTextContent("88");
-    expect(screen.getByTestId("live-back")).toHaveTextContent("Sous la plage · cible 40–55°");
+    expect(screen.getByTestId("live-back_angle")).toHaveTextContent("Sous la plage · cible 40–55°");
+    expect(screen.getByTestId("live-hip_closed_angle")).toHaveTextContent("sans cible");
     expect(screen.getByText("15 coups de pédale")).toBeInTheDocument();
+  });
+
+  it("computes the curves on the filmed side, whichever way the rider faces", () => {
+    const points = Array.from({ length: 19 }, () => [null, null, 0] as Keypoint);
+    points[KP.rightShoulder] = [100, 0, 1]; // facing left, back at 45 degrees
+    points[KP.rightHip] = [200, 100, 1];
+    points[KP.rightKnee] = [200, 200, 1];
+    points[KP.rightAnkle] = [200, 300, 1]; // straight leg
+    points[KP.rightToe] = [100, 300, 1];
+    const frame = { header: { points, side: "right" } } as unknown as PreviewFrame;
+    const angles = liveAngles(frame);
+    expect(angles.knee).toBeCloseTo(0);
+    expect(angles.hip).toBeCloseTo(135);
+    expect(angles.back).toBeCloseTo(45);
+    expect(angles.ankle).toBeCloseTo(90);
+  });
+
+  it("lets the rider choose the curve, with its target range", () => {
+    const onCurve = vi.fn();
+    const series = { ts: [0, 1], values: [100, 40] };
+    render(<LiveChart curve="knee" onCurve={onCurve} series={series} summary={SUMMARY} />);
+    const chart = screen.getByTestId("live-chart");
+    expect(chart).toHaveTextContent("Genou, 10 dernières secondes");
+    expect(chart.querySelector(".chart-band")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Dos" }));
+    expect(onCurve).toHaveBeenCalledWith("back");
   });
 });
 

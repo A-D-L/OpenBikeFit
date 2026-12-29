@@ -181,8 +181,10 @@ export function AnalysisPanel({
   const others = Object.values(analysis.metrics).filter((m) => !ranged.has(m.name));
   return (
     <div className="stack">
-      <QualityCard quality={analysis.quality} analysis={analysis} mmPerPx={mmPerPx} />
-      <Recommendations items={analysis.recommendations} />
+      <div className="split">
+        <QualityCard quality={analysis.quality} analysis={analysis} mmPerPx={mmPerPx} />
+        <Recommendations items={analysis.recommendations} />
+      </div>
       <section className="stack">
         <h2>{t("report.measures", { profile: profileName ?? "–" })}</h2>
         <div className="grid">

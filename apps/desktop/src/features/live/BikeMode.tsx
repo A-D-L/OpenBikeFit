@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import type { RecordingOut } from "../../shared/api/types";
@@ -45,7 +46,8 @@ export function BikeMode({
     };
   }, [onExit]);
 
-  return (
+  // Out of the page: its size container would hold back a full-screen element.
+  return createPortal(
     <div className="bike-mode" role="dialog" aria-modal="true" aria-label={t("live.bikeMode")}>
       <header className="bike-head">
         <span>{t("live.bikeTitle")}</span>
@@ -126,6 +128,7 @@ export function BikeMode({
         </span>
         {summary === null && <span>{t("live.waiting")}</span>}
       </footer>
-    </div>
+    </div>,
+    document.body,
   );
 }

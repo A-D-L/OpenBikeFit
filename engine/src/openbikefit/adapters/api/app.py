@@ -401,8 +401,16 @@ def create_app(svc: Services) -> FastAPI:
         return Response(status_code=204)
 
     @app.delete("/bikes/{bike_id}", status_code=204, dependencies=protected)
-    def delete_bike(bike_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]
-        svc.bikes.delete_bike(bike_id)
+    def delete_bike(bike_id: str, analyses: bool = False) -> Response:  # pyright: ignore[reportUnusedFunction]
+        """The bike alone (its analyses stay, without a bike), or with its analyses: their
+        measures and videos are deleted too. Refused while an analysis of the bike is under way."""
+        session_ids = svc.bikes.session_ids(bike_id)
+        if any(job.bike_id == bike_id for job in svc.jobs.active()):
+            raise ConflictError(f"an analysis of bike {bike_id} is under way")
+        if analyses:
+            for session_id in session_ids:
+                remove_session(session_id)
+        svc.bikes.delete_bike(bike_id)  # last: what fails before can be tried again
         return Response(status_code=204)
 
     @app.get("/bikes/{bike_id}/analyses", response_model=s.BikeHistoryOut, dependencies=protected)
@@ -496,9 +504,13 @@ def create_app(svc: Services) -> FastAPI:
 
     @app.delete("/sessions/{session_id}", status_code=204, dependencies=protected)
     def delete_session(session_id: str) -> Response:  # pyright: ignore[reportUnusedFunction]
+        remove_session(session_id)
+        return Response(status_code=204)
+
+    def remove_session(session_id: str) -> None:
+        """The analysis, its measures and its videos; a copy being made is stopped first."""
         svc.jobs.drop_copies(c.capture.id for c in svc.sessions.detail(session_id).captures)
         svc.cleanup.delete_session(session_id)
-        return Response(status_code=204)
 
     @app.get("/tracks/{track_id}", response_model=s.TrackOut, dependencies=protected)
     def get_track(track_id: str) -> s.TrackOut:  # pyright: ignore[reportUnusedFunction]

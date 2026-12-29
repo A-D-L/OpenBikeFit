@@ -36,7 +36,7 @@ export function RecordingPanel({
 
   if (state === "idle" || state === "failed") {
     return (
-      <section className="card stack" data-testid="recording">
+      <section className="record-ready" data-testid="recording">
         {state === "failed" && recording?.error && (
           <p className="error" role="alert">
             {t("recording.failed", {
@@ -44,16 +44,14 @@ export function RecordingPanel({
             })}
           </p>
         )}
-        <div className="row">
-          <button className="primary" onClick={actions.onArm}>
-            {t("recording.arm", { seconds: recording?.duration_s ?? 30 })}
-          </button>
-          <span className="muted caption">
-            {startDelay > 0
-              ? t("recording.delayCaption", { seconds: startDelay })
-              : t("recording.spaceHint")}
-          </span>
-        </div>
+        <button className="primary" onClick={actions.onArm}>
+          {t("recording.arm", { seconds: recording?.duration_s ?? 30 })}
+        </button>
+        <span className="muted caption">
+          {startDelay > 0
+            ? t("recording.delayCaption", { seconds: startDelay })
+            : t("recording.spaceHint")}
+        </span>
       </section>
     );
   }

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createMemoryRouter, NavLink, Outlet, RouterProvider, type RouteObject, useLocation } from "react-router";
 
+import { AgentPage } from "./features/agent/AgentPage";
 import { AnalysesPage } from "./features/analyses/AnalysesPage";
 import { AnalyzePage } from "./features/analyze/AnalyzePage";
 import { BikePage } from "./features/bikes/BikePage";
@@ -10,6 +11,7 @@ import { BikesPage } from "./features/bikes/BikesPage";
 import { HomePage } from "./features/home/HomePage";
 import { AnalysisBar } from "./features/jobs/AnalysisBar";
 import { LivePage } from "./features/live/LivePage";
+import { ProfilesPage } from "./features/profiles/ProfilesPage";
 import { SessionPage } from "./features/session/SessionPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { WelcomePage } from "./features/welcome/WelcomePage";
@@ -51,15 +53,17 @@ function Shell() {
           {t("nav.file")}
         </NavLink>
         <NavLink to="/bikes">{t("nav.bikes")}</NavLink>
+        <NavLink to="/profiles">{t("nav.profiles")}</NavLink>
+        <NavLink to="/agent">{t("nav.agent")}</NavLink>
         <NavLink to="/settings">{t("nav.settings")}</NavLink>
         <p className="disclaimer">{t("app.disclaimer")}</p>
       </nav>
       <main>
         {engine.status === "ready" ? (
-          <>
+          <div className="page">
             <AnalysisBar />
             <Outlet />
-          </>
+          </div>
         ) : engine.status === "connecting" ? (
           <p className="muted">{t("app.connecting")}</p>
         ) : engine.status === "stopped" ? (
@@ -100,6 +104,8 @@ export const routes: RouteObject[] = [
       { path: "sessions/:sessionId", element: <SessionPage /> },
       { path: "bikes", element: <BikesPage /> },
       { path: "bikes/:bikeId", element: <BikePage /> },
+      { path: "profiles", element: <ProfilesPage /> },
+      { path: "agent", element: <AgentPage /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "welcome", element: <WelcomePage /> },
     ],

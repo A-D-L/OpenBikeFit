@@ -1,13 +1,10 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { linePath, makeScale, ticks, type Box } from "../../shared/chart/series";
 import { formatNumber } from "../../shared/format";
 import { RangeBar } from "../../shared/ui/RangeBar";
 import { Badge } from "../../shared/ui/Badge";
 import { liveValue, type LiveSummary, type LiveValue } from "./summary";
-
-const SPARK: Box = { width: 300, height: 90, left: 34, top: 6, bottom: 6 };
 
 function Unit({ children }: { children: string }) {
   return <span className="unit">{children}</span>;
@@ -70,66 +67,30 @@ function Tile({
   );
 }
 
-export function KneeSparkline({
-  ts,
-  values,
-  band,
-}: {
-  ts: number[];
-  values: (number | null)[];
-  band: [number, number] | null;
-}) {
-  const { t } = useTranslation();
-  const scale = makeScale(ts, values, band, SPARK, 20);
-  return (
-    <svg
-      viewBox={`0 0 ${String(SPARK.width)} ${String(SPARK.height)}`}
-      className="chart"
-      role="img"
-      aria-label={t("live.spark")}
-    >
-      {band && (
-        <rect
-          className="chart-band"
-          x={SPARK.left}
-          width={SPARK.width - SPARK.left}
-          y={scale.y(band[1])}
-          height={scale.y(band[0]) - scale.y(band[1])}
-        />
-      )}
-      {ticks(scale, 2).map((v) => (
-        <text key={v} className="chart-label" x={SPARK.left - 6} y={scale.y(v) + 4} textAnchor="end">
-          {v}°
-        </text>
-      ))}
-      <path className="chart-line" d={linePath(ts, values, scale)} />
-    </svg>
-  );
-}
+const TILES = ["hip_closed_angle", "back_angle", "elbow_flexion", "ankle_bdc_angle"] as const;
 
-/** Right-hand column of live mode: knee at the bottom of the stroke, then the other values. */
+/** Beside the video: knee at the bottom of the stroke, then the other values. */
 export function LiveSummaryView({
   summary,
-  spark,
+  started = true,
 }: {
   summary: LiveSummary | null;
-  spark: { ts: number[]; values: (number | null)[] };
+  /** Nothing to wait for before live mode starts. */
+  started?: boolean;
 }) {
   const { t } = useTranslation();
-  const knee = liveValue(summary, "knee_bdc_flexion");
-  const hip = liveValue(summary, "hip_closed_angle");
-  const back = liveValue(summary, "back_angle");
-  const band: [number, number] | null = knee.finding ? [knee.finding.low, knee.finding.high] : null;
-  const status = (v: LiveValue) =>
-    v.status === "none" ? null : (
+  const note = (v: LiveValue) =>
+    v.status === "none" ? (
+      t("live.noTarget")
+    ) : (
       <>
         {t(`live.status.${v.status}`)} · <TargetText v={v} />
       </>
     );
   return (
     <div className="stack" aria-live="off">
-      {summary === null && <p className="muted">{t("live.waiting")}</p>}
-      <KneeCard v={knee} />
+      {started && summary === null && <p className="muted">{t("live.waiting")}</p>}
+      <KneeCard v={liveValue(summary, "knee_bdc_flexion")} />
       <div className="tiles two">
         <Tile
           label={t("live.cadence")}
@@ -137,21 +98,20 @@ export function LiveSummaryView({
           unit={` ${t("units.rpm")}`}
           testId="live-cadence"
         />
-        <Tile
-          label={t("live.short.hip_closed_angle")}
-          value={formatNumber(hip.value)}
-          unit="°"
-          note={status(hip)}
-          tone={hip.tone}
-        />
-        <Tile
-          label={t("live.short.back_angle")}
-          value={formatNumber(back.value)}
-          unit="°"
-          note={status(back)}
-          tone={back.tone}
-          testId="live-back"
-        />
+        {TILES.map((metric) => {
+          const v = liveValue(summary, metric);
+          return (
+            <Tile
+              key={metric}
+              label={t(`live.short.${metric}`)}
+              value={formatNumber(v.value)}
+              unit="°"
+              note={summary && note(v)}
+              tone={v.tone}
+              testId={`live-${metric}`}
+            />
+          );
+        })}
         <Tile
           label={t("live.reliability")}
           value={summary?.quality_score == null ? "–" : formatNumber(summary.quality_score * 100)}
@@ -159,10 +119,6 @@ export function LiveSummaryView({
           note={summary ? t("live.strokes", { count: summary.strokes }) : null}
         />
       </div>
-      <section className="card stack tight">
-        <span className="muted caption">{t("live.spark")}</span>
-        <KneeSparkline ts={spark.ts} values={spark.values} band={band} />
-      </section>
     </div>
   );
 }

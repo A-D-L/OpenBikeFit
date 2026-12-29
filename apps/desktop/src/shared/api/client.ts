@@ -2,7 +2,6 @@ import type { EngineInfo } from "./engine";
 import type {
   AccelerationOut,
   AgentOut,
-  AdviceOut,
   AnalysisOut,
   AnglesOut,
   AnalyzeRequest,
@@ -25,7 +24,6 @@ import type {
   SessionDetailOut,
   SessionListItem,
   StorageOut,
-  SymptomReportIO,
   TrackOut,
   VersionInfo,
   VideoTicket,
@@ -124,22 +122,15 @@ export class EngineClient {
     this.request<AnalysisOut>("POST", `/captures/${enc(captureId)}/reanalyze`, body);
   exportSession = (id: string) =>
     this.request<SessionExport>("GET", `/sessions/${enc(id)}/export`);
-  symptoms = (id: string) =>
-    this.request<SymptomReportIO>("GET", `/sessions/${enc(id)}/symptoms`);
-  saveSymptoms = (id: string, body: SymptomReportIO) =>
-    this.request<undefined>("PUT", `/sessions/${enc(id)}/symptoms`, body);
-  advice = (id: string, profileId: string) =>
-    this.request<AdviceOut>(
-      "GET",
-      `/sessions/${enc(id)}/advice?profile_id=${enc(profileId)}`,
-    );
   calibrate = (body: ScaleRequest) => this.request<ScaleOut>("POST", "/calibration/scale", body);
   bikeSettings = () => this.request<SettingOut[]>("GET", "/bike-settings");
   bikes = () => this.request<BikeOut[]>("GET", "/bikes");
   createBike = (name: string) => this.request<BikeOut>("POST", "/bikes", { name });
   renameBike = (id: string, name: string) =>
     this.request<undefined>("POST", `/bikes/${enc(id)}/name`, { name });
-  deleteBike = (id: string) => this.request<undefined>("DELETE", `/bikes/${enc(id)}`);
+  /** The bike alone (its analyses stay, without a bike), or with its analyses (issue #70). */
+  deleteBike = (id: string, withAnalyses: boolean) =>
+    this.request<undefined>("DELETE", `/bikes/${enc(id)}${withAnalyses ? "?analyses=true" : ""}`);
   /** The bike's analyses, oldest first, each compared with the previous one (issue #41). */
   bikeAnalyses = (bikeId: string) =>
     this.request<BikeHistoryOut>("GET", `/bikes/${enc(bikeId)}/analyses`);

@@ -21,23 +21,24 @@
   --info: #8db4ff;
   --focus-ring: #c8f03c;
 
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --sidebar: 232px;
+  --space-1: 0.286rem;
+  --space-2: 0.571rem;
+  --space-3: 0.857rem;
+  --space-4: 1.143rem;
+  --space-6: 1.714rem;
+  --space-8: 2.286rem;
+  --radius-sm: 0.286rem;
+  --radius-md: 0.571rem;
+  --radius-lg: 0.857rem;
+  --sidebar: 16.571rem;
 
   --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-metric: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
 
   color-scheme: dark;
   font-family: var(--font-ui);
-  font-size: 14px;
+  /* Everything is in rem: text, spacing and cards grow together with the window. */
+  font-size: clamp(13.5px, 11px + 0.25vw, 18px);
   line-height: 1.5;
   color: var(--ink);
   background: var(--surface);
@@ -81,7 +82,7 @@ body {
 
 .layout {
   display: grid;
-  grid-template-columns: var(--sidebar) 1fr;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -96,7 +97,7 @@ body {
 
 .sidebar .brand {
   font-weight: 700;
-  font-size: 18px;
+  font-size: 1.286rem;
   margin-bottom: var(--space-6);
 }
 
@@ -118,27 +119,74 @@ body {
 
 .sidebar a.sub {
   padding-left: var(--space-8);
-  font-size: 13px;
+  font-size: 0.929rem;
 }
 
 .sidebar .disclaimer {
   margin-top: auto;
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: 0.857rem;
 }
 
 main {
   padding: var(--space-8);
-  max-width: 1200px;
+  min-width: 0;
+}
+
+/* The pages adapt to the room they get, not to the window (issue #69). */
+.page {
+  container: page / inline-size;
+}
+
+p,
+li {
+  max-width: 75ch;
+}
+
+ul.plain > li,
+ol.advice-list > li,
+ul.facts > li {
+  max-width: none;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .layout > .sidebar {
+    flex-flow: row wrap;
+    align-items: center;
+    padding: var(--space-2) var(--space-4);
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .layout .brand {
+    margin: 0 var(--space-3) 0 0;
+  }
+
+  .layout .sidebar a.sub {
+    padding-left: var(--space-3);
+  }
+
+  .layout .disclaimer {
+    display: none; /* the reports say it too */
+  }
+
+  main {
+    padding: var(--space-4);
+  }
 }
 
 h1 {
-  font-size: 24px;
+  font-size: 1.714rem;
   margin: 0 0 var(--space-6);
 }
 
 h2 {
-  font-size: 16px;
+  font-size: 1.143rem;
   margin: 0 0 var(--space-3);
 }
 
@@ -156,7 +204,7 @@ h2 {
 .grid {
   display: grid;
   gap: var(--space-4);
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.571rem), 1fr));
 }
 
 .stack {
@@ -227,13 +275,13 @@ label.inline {
 .metric {
   font-family: var(--font-metric);
   font-variant-numeric: tabular-nums;
-  font-size: 28px;
+  font-size: 2rem;
   font-weight: 600;
 }
 
 .metric .unit {
   color: var(--ink-muted);
-  font-size: 16px;
+  font-size: 1.143rem;
   margin-left: var(--space-1);
 }
 
@@ -241,9 +289,9 @@ label.inline {
   display: inline-flex;
   gap: var(--space-1);
   align-items: center;
-  padding: 2px var(--space-2);
+  padding: 0.143rem var(--space-2);
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: 0.857rem;
   font-weight: 600;
 }
 
@@ -294,7 +342,7 @@ label.inline {
 }
 
 .progress {
-  height: 6px;
+  height: 0.429rem;
   background: var(--surface-sunken);
   border-radius: 3px;
   overflow: hidden;
@@ -312,7 +360,7 @@ label.inline {
 
 /* Analyse page and its sub-pages (issue #59) */
 .breadcrumb {
-  font-size: 13px;
+  font-size: 0.929rem;
 }
 
 .header-row,
@@ -334,7 +382,7 @@ label.inline {
 
 .field-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.429rem), 1fr));
   align-items: end;
   gap: var(--space-3);
 }
@@ -353,7 +401,7 @@ ul.plain > .job-row {
 
 .analysis-link {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 80px 110px 60px;
+  grid-template-columns: minmax(0, 1fr) 5.7rem 7.9rem 4.3rem;
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-4);
@@ -371,7 +419,7 @@ ul.plain > .job-row {
 
 .start-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18.571rem), 1fr));
   gap: var(--space-4);
 }
 
@@ -389,7 +437,7 @@ ul.plain > .job-row {
 }
 
 .start-card strong {
-  font-size: 16px;
+  font-size: 1.143rem;
 }
 
 /* Analysis in progress, on every page (issue #58) */
@@ -427,7 +475,7 @@ ul.plain > .job-row {
 
 .range-bar {
   position: relative;
-  height: 8px;
+  height: 0.571rem;
   background: var(--surface-sunken);
   border-radius: 4px;
   margin-top: var(--space-2);
@@ -446,7 +494,7 @@ ul.plain > .job-row {
   position: absolute;
   top: -3px;
   width: 4px;
-  height: 14px;
+  height: 1rem;
   background: var(--ink);
   border-radius: 2px;
 }
@@ -483,15 +531,15 @@ ul.plain li {
 
 .eyebrow {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.929rem;
 }
 
 .caption {
-  font-size: 12px;
+  font-size: 0.857rem;
 }
 
 .section-title {
-  font-size: 18px;
+  font-size: 1.286rem;
   margin-top: var(--space-4);
 }
 
@@ -500,7 +548,7 @@ ul.plain li {
 }
 
 .metric-lg {
-  font-size: 44px;
+  font-size: 3.143rem;
   line-height: 1;
 }
 
@@ -527,7 +575,7 @@ ul.facts {
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.714rem), 1fr));
   gap: var(--space-2) var(--space-6);
 }
 
@@ -549,14 +597,14 @@ ol.advice-list {
 
 ol.advice-list li {
   display: grid;
-  grid-template-columns: 28px 1fr;
+  grid-template-columns: 2rem minmax(0, 1fr);
   gap: var(--space-3);
   counter-increment: advice;
 }
 
 .advice-mark {
-  width: 28px;
-  height: 28px;
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -584,7 +632,7 @@ ol.advice-list p {
 details.why summary {
   color: var(--info);
   cursor: pointer;
-  font-size: 13px;
+  font-size: 0.929rem;
   margin-top: var(--space-2);
 }
 
@@ -611,7 +659,7 @@ svg.chart {
 
 .chart-label {
   fill: var(--ink-muted);
-  font-size: 12px;
+  font-size: 0.857rem;
   font-family: var(--font-metric);
 }
 
@@ -632,7 +680,7 @@ svg.chart {
   grid-template-columns: 2fr 1fr;
 }
 
-@media (max-width: 900px) {
+@container page (max-width: 50rem) {
   .home-grid {
     grid-template-columns: 1fr;
   }
@@ -640,7 +688,7 @@ svg.chart {
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.857rem), 1fr));
   gap: var(--space-4);
 }
 
@@ -677,21 +725,149 @@ a {
 }
 
 .stage {
-  max-height: 62vh;
+  max-height: 70vh;
 }
 
 /* Live and bike mode (docs/design/maquettes/Live, BikeMode) ------------------------------- */
 
+.live-page {
+  gap: var(--space-3);
+}
+
+.live-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+}
+
+.live-head h1 {
+  margin: 0;
+}
+
+.live-head .field-grid {
+  flex: 1 1 46rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+}
+
+.live-head select {
+  width: 100%;
+  min-width: 0;
+}
+
+.live-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+/* The start delay reads above the button, like the labels of the fields beside it. */
+.record-ready {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.record-ready .caption {
+  order: -1;
+}
+
+.record-ready .error {
+  margin: 0;
+}
+
 .live-grid {
   display: grid;
-  gap: var(--space-4);
-  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, 28%, 29rem);
   align-items: start;
 }
 
-@media (max-width: 900px) {
+.live-grid .stack {
+  gap: var(--space-3);
+}
+
+.live-grid .stack.tight {
+  gap: var(--space-1);
+}
+
+.live-grid aside p,
+.live-grid aside h2 {
+  margin: 0;
+}
+
+.live-grid .tile {
+  padding: var(--space-2) var(--space-3);
+  gap: 0;
+}
+
+.live-grid .tile .metric {
+  font-size: 1.6rem;
+  line-height: 1.25;
+}
+
+/* The video takes what is left above the curve: no scrolling in full screen (issue #73). */
+.live-stage {
+  max-height: max(16rem, calc(100vh - 28rem));
+  width: 100%;
+}
+
+/* The buttons go under the fields: one more row. */
+@media (max-width: 1500px) {
+  .live-stage {
+    max-height: max(16rem, calc(100vh - 32rem));
+  }
+}
+
+.stage-note {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  padding: var(--space-4);
+  text-align: center;
+}
+
+.stage-framing {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.phone-line {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+}
+
+.phone-received {
+  display: block;
+}
+
+.qr-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.qr-row ol {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+svg.qr {
+  flex: none;
+  width: 12rem;
+  height: 12rem;
+  border-radius: var(--radius-sm);
+}
+
+@container page (max-width: 52rem) {
   .live-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -732,8 +908,8 @@ a {
   z-index: 100;
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 32px;
+  gap: 1.714rem;
+  padding: 2.286rem;
   background: #080a0c;
   color: var(--ink);
 }
@@ -743,22 +919,22 @@ a {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 24px;
-  font-size: 22px;
+  gap: 1.714rem;
+  font-size: 1.571rem;
   color: var(--ink-muted);
 }
 
 .bike-foot strong {
   color: var(--ink);
   font-family: var(--font-metric);
-  font-size: 32px;
+  font-size: 2.286rem;
 }
 
 .bike-values {
   flex: 1;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
+  gap: 1.714rem;
 }
 
 @media (max-width: 900px) {
@@ -771,8 +947,8 @@ a {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 12px;
-  padding: 28px;
+  gap: 0.857rem;
+  padding: 2rem;
   border-radius: 14px;
   background: #0f1215;
   border: 3px solid var(--line);
@@ -787,14 +963,14 @@ a {
 }
 
 .bike-label {
-  font-size: 30px;
+  font-size: 2.143rem;
   color: var(--ink-muted);
 }
 
 .bike-number {
   font-family: var(--font-metric);
   font-variant-numeric: tabular-nums;
-  font-size: clamp(72px, 11vw, 160px);
+  font-size: clamp(5.143rem, 11vw, 11.429rem);
   line-height: 1;
   color: var(--ink);
 }
@@ -804,8 +980,8 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 32px;
-  padding: 20px 28px;
+  gap: 2.286rem;
+  padding: 1.429rem 2rem;
   border-radius: 14px;
   background: #0f1215;
   border: 3px solid var(--warn);
@@ -816,28 +992,28 @@ a {
 }
 
 .bike-status {
-  font-size: 34px;
+  font-size: 2.429rem;
   font-weight: 700;
   min-height: 1.2em;
 }
 
 .bike-target {
-  font-size: 24px;
+  font-size: 1.714rem;
   color: var(--ink-muted);
 }
 
 .rec {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.571rem;
   font-family: var(--font-metric);
   font-weight: 700;
   color: var(--bad);
 }
 
 .rec-dot {
-  width: 12px;
-  height: 12px;
+  width: 0.857rem;
+  height: 0.857rem;
   border-radius: 50%;
   background: var(--bad);
   animation: rec-blink 1s steps(2, start) infinite;
@@ -853,53 +1029,6 @@ a {
   .rec-dot {
     animation: none;
   }
-}
-
-/* Complete review: questionnaire and advice (features/fit) */
-.checks {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: var(--space-2);
-}
-
-.check {
-  gap: var(--space-2);
-  align-items: flex-start;
-}
-
-.row.wrap {
-  flex-wrap: wrap;
-}
-
-input.narrow {
-  width: 5rem;
-}
-
-fieldset.card > legend {
-  font-weight: 600;
-  padding: 0 var(--space-2);
-}
-
-.plan {
-  display: grid;
-  gap: var(--space-2);
-  padding-left: var(--space-5, 1.5rem);
-}
-
-.plan li.now {
-  font-size: 1.05em;
-}
-
-.hypotheses {
-  display: grid;
-  gap: var(--space-1, 0.25rem);
-  padding-left: 0;
-  list-style: none;
-}
-
-.referral {
-  border-color: var(--bad);
-  background: var(--bad-soft);
 }
 
 pre.config {
@@ -922,6 +1051,269 @@ blockquote {
   margin: 0;
   font-family: var(--font-metric);
   font-variant-numeric: tabular-nums;
-  font-size: 96px;
+  font-size: 6.857rem;
   line-height: 1;
+}
+
+/* Shared pieces of the pages (issues #69 to #72) ------------------------------------------ */
+
+.split {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+
+ul.differences {
+  display: grid;
+  column-gap: var(--space-8);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+
+ul.differences > li {
+  border-top: 1px solid var(--line);
+  flex-wrap: nowrap;
+}
+
+ul.differences .badge {
+  flex: none;
+}
+
+.card.stack > label {
+  max-width: 32rem;
+}
+
+/* Curve and video side by side once each stays readable. */
+.report-visuals {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 44rem), 1fr));
+  align-items: start;
+}
+
+.card-grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
+}
+
+.row.spread {
+  justify-content: space-between;
+}
+
+/* Deleting (issue #70) */
+.session-row {
+  display: flex;
+  align-items: center;
+}
+
+.session-row > .analysis-link {
+  flex: 1;
+  min-width: 0;
+}
+
+.session-row > .delete-analysis {
+  padding-right: var(--space-3);
+}
+
+.delete-analysis {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: none;
+}
+
+button.quiet-danger {
+  border-color: transparent;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  padding: var(--space-1) var(--space-2);
+}
+
+button.quiet-danger:hover,
+button.quiet-danger:focus-visible {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+
+.confirm-delete {
+  border-color: var(--bad);
+  background: var(--surface);
+}
+
+.confirm-delete p {
+  margin: 0;
+}
+
+@container page (max-width: 44rem) {
+  .analysis-link {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .analysis-link .open-link {
+    display: none;
+  }
+}
+
+/* Choices: segmented (views of a page) and pills (items) */
+.segmented,
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.segmented {
+  width: fit-content;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.segmented button {
+  border-color: transparent;
+  color: var(--ink-muted);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--surface-raised);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.pills button {
+  border-color: var(--line);
+  border-radius: 999px;
+  color: var(--ink-muted);
+  padding: var(--space-1) var(--space-3);
+}
+
+.pills button[aria-pressed="true"] {
+  border-color: var(--accent-ink);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+button.link {
+  border: 0;
+  padding: 0;
+  color: var(--info);
+  text-align: left;
+}
+
+/* Fit profiles (issue #72) */
+.profile-hero {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: minmax(16rem, 2fr) 3fr;
+  align-items: center;
+}
+
+.profile-about p,
+.profile-about h2 {
+  margin: 0;
+}
+
+svg.posture {
+  width: 100%;
+  max-height: 55vh;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.posture path,
+.posture circle {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.posture-bike {
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.posture-rider {
+  stroke: var(--pose);
+  stroke-width: 4;
+}
+
+.posture .posture-label circle {
+  fill: var(--accent-ink);
+}
+
+.posture-label text {
+  fill: var(--ink);
+  font-family: var(--font-metric);
+  font-size: 7px; /* in drawing units: scales with the sketch */
+  paint-order: stroke;
+  stroke: var(--surface-sunken);
+  stroke-width: 3px;
+}
+
+ol.order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+  margin: var(--space-1) 0 0;
+  padding-left: 1.2rem;
+}
+
+.profile-ranges {
+  gap: var(--space-2);
+}
+
+li.band-row,
+.band-row > summary {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr) 6rem;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.band-row > summary {
+  cursor: pointer;
+}
+
+.band {
+  position: relative;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+}
+
+.band > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: var(--accent-ink);
+}
+
+.band-range {
+  text-align: right;
+}
+
+@container page (max-width: 50rem) {
+  .profile-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  li.band-row,
+  .band-row > summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .band {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+ol.steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.4rem;
 }

@@ -4322,6 +4322,7 @@
     },
     "/bikes/{bike_id}": {
       "delete": {
+        "description": "The bike alone (its analyses stay, without a bike), or with its analyses: their\nmeasures and videos are deleted too. Refused while an analysis of the bike is under way.",
         "operationId": "delete_bike_bikes__bike_id__delete",
         "parameters": [
           {
@@ -4331,6 +4332,16 @@
             "schema": {
               "title": "Bike Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "analyses",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Analyses",
+              "type": "boolean"
             }
           },
           {

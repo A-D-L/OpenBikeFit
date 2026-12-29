@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { useAnalysisTitle } from "../../shared/analysisTitle";
 import { useEngine } from "../../shared/api/context";
 import type { BikeOut, JobOut, SessionListItem } from "../../shared/api/types";
+import { DeleteAnalysisButton } from "../../shared/deleteAnalysis";
 import { formatDate, formatNumber } from "../../shared/format";
 import { Badge } from "../../shared/ui/Badge";
 import { QueryState } from "../../shared/ui/QueryState";
@@ -79,6 +80,7 @@ function AnalysisRow({ item }: { item: SessionListItem }) {
         </span>
         <span className="open-link">{t("sessions.open")}</span>
       </Link>
+      <DeleteAnalysisButton id={item.session.id} title={title(item.session)} />
     </li>
   );
 }

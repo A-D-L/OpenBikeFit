@@ -5,13 +5,11 @@ import { useEngine } from "../../shared/api/context";
 import { formatBytes } from "../../shared/format";
 import { QueryState } from "../../shared/ui/QueryState";
 import { ModelDownload, useModels } from "../models/ModelDownload";
-import { AgentConnection } from "./AgentConnection";
 
 export function SettingsPage() {
   const { t } = useTranslation();
   const engine = useEngine();
   const models = useModels();
-  const profiles = useQuery({ queryKey: ["profiles"], queryFn: engine.profiles });
   const storage = useQuery({ queryKey: ["storage"], queryFn: engine.storage });
   const version = useQuery({ queryKey: ["version"], queryFn: engine.version });
 
@@ -46,36 +44,6 @@ export function SettingsPage() {
           )}
         </QueryState>
       </section>
-
-      <section className="card">
-        <h2>{t("settings.profiles")}</h2>
-        <QueryState query={profiles}>
-          {(list) => (
-            <ul className="plain">
-              {list.map((p) => (
-                <li key={p.id}>
-                  <strong>{p.name}</strong>
-                  <p className="muted">{p.description}</p>
-                  <ul>
-                    {Object.entries(p.ranges).map(([metric, r]) => (
-                      <li key={metric}>
-                        {t(`metric.${metric}`)} : {r.low}–{r.high}°{" "}
-                        {r.sources.length > 0 && (
-                          <span className="muted">
-                            ({t("settings.sources")} : {r.sources.join(" ; ")})
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          )}
-        </QueryState>
-      </section>
-
-      <AgentConnection />
 
       <section className="card">
         <QueryState query={storage}>

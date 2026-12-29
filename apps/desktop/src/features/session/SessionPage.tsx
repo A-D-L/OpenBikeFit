@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useAnalysisTitle } from "../../shared/analysisTitle";
 import { useEngine } from "../../shared/api/context";
 import type { CaptureOut, ProvenanceOut, SessionDetailOut } from "../../shared/api/types";
+import { useDeleteAnalysis } from "../../shared/deleteAnalysis";
 import { formatDate, formatSetting, formatStamp } from "../../shared/format";
 import { DifferenceList } from "../../shared/ui/DifferenceList";
 import { QueryState } from "../../shared/ui/QueryState";
@@ -13,7 +14,6 @@ import { BikeSelect } from "../bikes/BikeSelect";
 import { ComparisonView, useSettingUnits } from "../bikes/ComparisonView";
 import { SettingsForm } from "../bikes/SettingsForm";
 import { CalibrationPanel } from "../calibration/CalibrationPanel";
-import { FitReview } from "../fit/FitReview";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { KneeChart } from "./KneeChart";
 import { VideoOverlay } from "./VideoOverlay";
@@ -358,25 +358,27 @@ function CaptureSection({ sessionId, capture }: { sessionId: string; capture: Ca
         />
       )}
       {capture.analysis ? (
-        <>
-          <AnalysisPanel
-            analysis={capture.analysis}
-            mmPerPx={capture.camera.mm_per_px}
-            profileName={profileName}
-          />
-          {capture.track_id && <KneeChart captureId={capture.id} band={kneeBand} />}
-        </>
+        <AnalysisPanel
+          analysis={capture.analysis}
+          mmPerPx={capture.camera.mm_per_px}
+          profileName={profileName}
+        />
       ) : (
         <p className="muted">{t("session.noAnalysis")}</p>
       )}
-      <section className="stack">
-        <h2>{t("report.video")}</h2>
-        {capture.has_video ? (
-          <VideoOverlay capture={capture} />
-        ) : (
-          <p className="muted">{t("session.noVideo")}</p>
+      <div className="report-visuals">
+        {capture.analysis && capture.track_id && (
+          <KneeChart captureId={capture.id} band={kneeBand} />
         )}
-      </section>
+        <section className="card">
+          <h2>{t("report.video")}</h2>
+          {capture.has_video ? (
+            <VideoOverlay capture={capture} />
+          ) : (
+            <p className="muted">{t("session.noVideo")}</p>
+          )}
+        </section>
+      </div>
       {capture.provenance && <Provenance p={capture.provenance} profileName={profileName} />}
     </section>
   );
@@ -386,20 +388,13 @@ export function SessionPage() {
   const { t } = useTranslation();
   const { sessionId = "" } = useParams();
   const engine = useEngine();
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const detail = useQuery({
     queryKey: ["session", sessionId],
     queryFn: () => engine.session(sessionId),
   });
-  const deleteSession = useMutation({
-    mutationFn: () => engine.deleteSession(sessionId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["sessions"] });
-      await navigate("/analyses");
-    },
-  });
+  const deleteSession = useDeleteAnalysis(() => navigate("/analyses"));
   const exportSession = useMutation({
     mutationFn: () => engine.exportSession(sessionId),
     onSuccess: (doc) => {
@@ -445,12 +440,17 @@ export function SessionPage() {
                 <button
                   className="danger"
                   onClick={() => {
-                    if (window.confirm(t("session.confirmDelete"))) deleteSession.mutate();
+                    deleteSession.ask(sessionId);
                   }}
                 >
                   {t("session.deleteSession")}
                 </button>
               </div>
+              {deleteSession.error && (
+                <p className="error" role="alert">
+                  {t("common.error", { message: deleteSession.error.message })}
+                </p>
+              )}
             </header>
             <BikeCard detail={data} />
             {asymmetry.length > 0 && (
@@ -463,7 +463,15 @@ export function SessionPage() {
             {data.captures.map((capture) => (
               <CaptureSection key={capture.id} sessionId={sessionId} capture={capture} />
             ))}
-            <FitReview sessionId={sessionId} />
+            <section className="card row spread" data-testid="agent-link">
+              <span>
+                <strong>{t("report.agentTitle")}</strong>{" "}
+                <span className="muted">{t("report.agentHelp")}</span>
+              </span>
+              <Link className="button" to="/agent">
+                {t("report.agentLink")}
+              </Link>
+            </section>
           </div>
         );
       }}

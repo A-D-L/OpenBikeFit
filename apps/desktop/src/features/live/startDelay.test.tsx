@@ -54,13 +54,13 @@ describe("start delay of the reference recording", () => {
       },
     });
     render(<App client={client} initialPath="/analyses/live" />);
-    const delay = screen.getByLabelText("Délai avant l'enregistrement");
+    const delay = screen.getByLabelText("Délai de départ");
     expect(delay).toHaveValue("10");
     fireEvent.change(delay, { target: { value: "5" } });
     expect(loadStartDelay()).toBe(5);
     fireEvent.click(screen.getByRole("button", { name: "Démarrer" }));
     fireEvent.click(
-      await screen.findByRole("button", { name: "Enregistrer la mesure de référence (30 s)" }),
+      await screen.findByRole("button", { name: "Enregistrer 30 s" }),
     );
     expect(await screen.findByTestId("countdown")).toHaveTextContent("5");
     const record = calls.find((c) => c.method === "POST" && c.path === "/live/record");
